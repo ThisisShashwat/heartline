@@ -31,6 +31,9 @@ class InvalidTime(ValueError):
 
 def normalize_time(value: object) -> float:
     """Return epoch seconds for a number, a numeric string or an ISO 8601 string with an offset."""
+    kind = value.__class__
+    if (kind is float or kind is int) and EPOCH_MIN <= value < EPOCH_MAX:
+        return float(value)  # the common case, kept free of the checks below
     return _repair_scale(_as_float(value))
 
 
@@ -64,14 +67,13 @@ def _parse_iso(text: str) -> float:
 
 
 def _repair_scale(seconds: float) -> float:
-    candidates = (
-        seconds,
-        *(seconds / scale for scale in SUBSECOND_SCALES),
-        seconds - WINDOWS_EPOCH_OFFSET,
-    )
-    for candidate in candidates:
-        if EPOCH_MIN <= candidate < EPOCH_MAX:
-            return candidate
+    if EPOCH_MIN <= seconds < EPOCH_MAX:
+        return seconds
+    for scale in SUBSECOND_SCALES:
+        if EPOCH_MIN <= seconds / scale < EPOCH_MAX:
+            return seconds / scale
+    if EPOCH_MIN <= seconds - WINDOWS_EPOCH_OFFSET < EPOCH_MAX:
+        return seconds - WINDOWS_EPOCH_OFFSET
     raise InvalidTime(
         f"time {seconds!r} is not epoch seconds in [{EPOCH_MIN}, {EPOCH_MAX}), "
         "nor milliseconds, microseconds, nanoseconds or a 1601-based timestamp of such a time"
