@@ -20,7 +20,7 @@ URLs, all read through raw GitHub or the GitHub contents API:
 - https://github.com/hackclub/hackatime (`https://raw.githubusercontent.com/hackclub/hackatime/main/<path>`)
 - https://github.com/muety/wakapi (`https://raw.githubusercontent.com/muety/wakapi/master/<path>`)
 - https://wakatime.com/developers and https://wakatime.com/faq
-- DuckDB 2.0 storage change: https://duckdb.org/2026/10/21/announcing-duckdb-200 and https://duckdb.org/docs/2.0/operations_manual/migration (taken from search results, pages not opened)
+- DuckDB 2.0 storage change: https://duckdb.org/2026/10/21/announcing-duckdb-200 and https://duckdb.org/docs/2.0/operations_manual/migration (the announcement is from search results, T004 read the migration page)
 
 Method caveat. T001 ran in a session where WebFetch was not available, so the files were read through research subagents that return model-processed text. Excerpts quoted here were copied from that output and not byte-compared against git, and no line numbers were available. Anything heartline vendors (the reference SQL above all) must be re-fetched raw by the worker who vendors it, and stored with its commit and blob SHA. Line numbers in [hackatime-tracking.md](hackatime-tracking.md) (`heartbeatable.rb:44-45, 57`) come from an earlier read of `main`. In the pinned blob, cite by method name (`with_capped_duration`, `durations_by_day`, `duration_seconds`).
 
@@ -133,9 +133,11 @@ src/heartline/
   __init__.py        __version__, read from package metadata (pyproject.toml is the single source)
   cli.py             Typer root app: global options, registers command groups, no logic
   commands/          thin Typer modules, one per group: db, importing, inspect, durations,
-                     sessions, transcripts, features, flags, privacy, serve, synth
+                     sessions, transcripts, features, flags, privacy, serve, synth;
+                     options.py holds the shared option types (--db)
   model/             heartbeat.py (pydantic Heartbeat, normalize_time), vocab.py (categories, types)
-  store/             connection.py, migrations/NNNN_*.sql, insert.py (dedupe insert), queries.py
+  store/             connect.py, migrate.py, info.py, migrations/NNNN_*.sql, insert.py and
+                     imports.py (T005), queries.py
   ingest/            container.py (zip/gzip/plain), detect.py, useragent.py,
                      formats/{hackatime_export,hackatime_api,wakatime_dump,wakatime_cli}.py,
                      runner.py (file -> parsed batches -> store)
@@ -188,7 +190,12 @@ Rejected:
 - **pandas, in memory only.** Memory bound for large dumps, no persistence.
 
 Risks and how they are handled:
-- **DuckDB 2.0 storage format.** Files created by 2.0 use storage version 69 and cannot be opened by DuckDB before 2.0 unless created with an explicit older storage version (from the 2.0 announcement and migration guide, not opened by T001). So the `.duckdb` file is a rebuildable cache. The user keeps the source exports, `imports` records each file's SHA-256, and rebuilding means running `heartline import` again. `heartline db info` prints the DuckDB version and the storage version. Parquet export is the durable form.
+- **DuckDB 2.0 storage format.** DuckDB before 2.0 cannot open a file written in the 2.0 format. So the `.duckdb` file is a rebuildable cache. The user keeps the source exports, `imports` records each file's SHA-256, and rebuilding means running `heartline import` again. `heartline db info` prints the DuckDB version and the storage version label. Parquet export is the durable form. What T004 found (migration guide https://duckdb.org/docs/2.0/operations_manual/migration read through WebFetch, so short quotes and a model summary, plus probes on duckdb 2.0.0 on Windows):
+  - The guide says: "DuckDB versions before 2.0.0 *cannot read* database files that use the DuckDB 2.0.0 storage format." It also says 2.0.0 reads and writes files from earlier versions, that those files "keep their storage version when v2.0.0 writes to them" (so there is no automatic upgrade), and that moving a 1.x database means `EXPORT DATABASE` with the old binary and `IMPORT DATABASE` with the new one. Opening a newer file with v1.5.6 fails with "Trying to read a database file with version number 69, but we can only read versions between 64 and 68."
+  - `storage_compatibility_version` is a DuckDB configuration option. It is set with `duckdb.connect(path, config={"storage_compatibility_version": "v1.5.0"})` or `ATTACH ... (STORAGE_VERSION 'v1.5.0')`. The default is `latest`. `duckdb_settings()` describes it as "Sets the DuckDB version for which data is serialized to the DuckDB file during checkpointing. Can differ from the version of the DuckDB instance." The accepted values are the release names from `v0.0.4` through `v2.0.0` plus `latest`, and any other string raises `InvalidInputException` listing them.
+  - It decides the format version written into the file. Version numbers read from bytes 12 to 19 of the file (little-endian, after the 8 byte checksum and the `DUCK` magic): `v1.0.0` gives 64, `v1.4.0` gives 67, `v1.5.0` and `v1.5.6` give 68, `v2.0.0` and `latest` give 999. The guide says 69 for 2.0 files, and this build wrote 999. That is unresolved (the guide may describe a different build, or 999 may be how `latest` is marked). Offsets 64 to 68 agree with the guide's error message, so the reading of the header is right for the older versions.
+  - `duckdb_databases()` has a `tags` map with a `storage_version` label for a file database: `v1.0.0+`, `v1.4.0+`, `v1.5.0+` (for both 1.5.x) and `v2.0.0+` for the files above. `heartline db info` prints that label, because it is a SQL surface and the raw header number is not stable. A file created with `latest` and reopened with the default settings stays `v2.0.0+` after a write.
+  - Decision: heartline does not set the option, so files use `latest`. On this build `v2.0.0` and `latest` write the same header, so pinning gains nothing today, and the file is a rebuildable cache. Revisit if a later 2.x starts writing a newer format and users need one file to open on two 2.x versions.
 - **Single writer.** One process writes at a time. The web server opens the database `read_only=True`. Several read-only processes are fine while no writer is active.
 - **No unique index on `dedupe_key`.** DuckDB's ART indexes add memory and slow bulk loads. Instead, each import stages its batch in a temp table and runs `INSERT ... SELECT ... WHERE NOT EXISTS` against `(subject, dedupe_key)`, inside one transaction, ordered by `(time, seq)` so zone maps stay tight. T006 benchmarks this against a primary key at 5 million rows before locking it in. I did not benchmark either.
 - **Default location.** `./heartline.duckdb`, gitignored, overridable with `--db` or `HEARTLINE_DB`. No `platformdirs` dependency.
@@ -385,7 +392,7 @@ Each item names what settles it.
 | `ai_session` equals the Claude `session_id` | T028 and T034 |
 | Frontend toolchain compatibility (TypeScript 7, Vite 8, React 19, ECharts 6) | T048 builds it |
 | Docs-site tool (mkdocs-material maintenance status) | T063 |
-| DuckDB 2.0 storage compatibility details | T004 reads the migration guide and records the exact `storage_compatibility_version` behaviour |
+| DuckDB 2.0 storage format version: the guide says 69, this build wrote 999 for `latest` and `v2.0.0` | the DuckDB docs or a DuckDB maintainer. The rest of `storage_compatibility_version` is settled in section 5 (T004) |
 | License for the package | the user. No LICENSE file is added until the user chooses. T061 lists this in the worklog as a question |
 
 **Parked: reading the raw wakatime-cli offline queue (`offline_heartbeats.bdb`).** It is a bbolt file. No maintained Python reader was found, and the queue only holds heartbeats that have not been sent yet. `wakatime-cli --print-offline-heartbeats N` already prints it as JSON that the `wakatime-cli-json` reader accepts. If a raw reader is ever wanted: write a minimal read-only bbolt page parser and validate it against a `.bdb` taken from wakatime-cli's own test data, if such a file exists at the pinned tag (unchecked).
