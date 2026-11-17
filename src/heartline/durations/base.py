@@ -12,6 +12,8 @@ from typing import ClassVar, Literal, Protocol
 
 import duckdb
 
+from heartline.model.heartbeat import Heartbeat
+
 Fidelity = Literal["reference-sql", "reference-code", "documented"]
 
 # `first` starts a partition and credits 0. `joined` credits the whole gap, `capped` the timeout
@@ -22,6 +24,10 @@ OUTCOMES = ("first", "joined", "capped", "dropped", "split")
 # `owner_seq` is the heartbeat whose attributes receive the credit. Engines disagree about that:
 # Hackatime credits the later heartbeat of a pair, Wakapi the duration being extended.
 CREDIT_COLUMNS = ("owner_seq", "prev_seq", "time", "gap_s", "credit_s", "outcome")
+
+# The heartbeat columns a credit table can be grouped by. They go into SQL text, so the list is
+# fixed here and `time` is left out because the credit table has a column of that name already.
+GROUPABLE = tuple(column for column in Heartbeat.model_fields if column not in CREDIT_COLUMNS)
 
 
 @dataclass(frozen=True)
@@ -35,6 +41,9 @@ class EngineParams:
     def __post_init__(self):
         if self.timeout_s is not None and not (0 < self.timeout_s < math.inf):
             raise ValueError(f"timeout_s must be a positive number, got {self.timeout_s!r}")
+        unknown = [column for column in self.group_by if column not in GROUPABLE]
+        if unknown or len(set(self.group_by)) != len(self.group_by):
+            raise ValueError(f"cannot group by {self.group_by}, available: {', '.join(GROUPABLE)}")
 
 
 class DurationEngine(Protocol):

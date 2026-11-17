@@ -3,7 +3,13 @@ from dataclasses import FrozenInstanceError
 
 import pytest
 
-from heartline.durations.base import CREDIT_COLUMNS, OUTCOMES, EngineParams, timeout_of
+from heartline.durations.base import (
+    CREDIT_COLUMNS,
+    GROUPABLE,
+    OUTCOMES,
+    EngineParams,
+    timeout_of,
+)
 from heartline.durations.hackatime import Hackatime
 
 
@@ -21,6 +27,20 @@ def test_params_are_immutable():
 def test_a_timeout_must_be_a_positive_number(bad):
     with pytest.raises(ValueError, match="timeout_s"):
         EngineParams(timeout_s=bad)
+
+
+def test_group_columns_are_heartbeat_columns_except_time():
+    assert EngineParams(group_by=("project", "language")).group_by == ("project", "language")
+    assert "project" in GROUPABLE
+    assert "time" not in GROUPABLE
+
+
+@pytest.mark.parametrize(
+    "bad", [("nope",), ("project", "project"), ("time",), ("project; DROP TABLE heartbeats",)]
+)
+def test_an_unknown_or_repeated_group_column_is_refused(bad):
+    with pytest.raises(ValueError, match="cannot group by"):
+        EngineParams(group_by=bad)
 
 
 def test_timeout_falls_back_to_the_engines_default():

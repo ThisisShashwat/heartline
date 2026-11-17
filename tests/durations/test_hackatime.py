@@ -4,7 +4,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from durations.spec import BARE, credit_rows, spec_credits
+from durations.spec import BARE, credit_rows, grouped_rows, spec_credits, spec_grouped_credits
 from factories import EPOCH, TICK, dyadic_times, heartbeat, heartbeat_lists
 from heartline.durations.base import CREDIT_COLUMNS, EngineParams
 from heartline.durations.hackatime import Hackatime
@@ -148,10 +148,108 @@ def test_default_timeout_is_two_minutes():
     assert ENGINE.default_timeout_s == 120.0
 
 
-def test_grouping_is_refused_until_r2(load, shared):
-    load(beats(0, 10))
-    with pytest.raises(ValueError, match="group"):
-        ENGINE.credits(shared, "heartbeats", EngineParams(group_by=("project",)))
+def in_projects(*points):
+    """Heartbeats from (project, offset) pairs, each with its own entity."""
+    return [
+        heartbeat(time=EPOCH + offset, entity=f"/f{n}.py", project=project)
+        for n, (project, offset) in enumerate(points)
+    ]
+
+
+def grouped(load, shared, points, **params):
+    seqs = load(in_projects(*points))
+    return seqs, ENGINE.credits(shared, "heartbeats", EngineParams(**params))
+
+
+def test_a_grouped_table_leads_with_the_group_columns(load, shared):
+    _, credits = grouped(load, shared, [("a", 0), ("a", 5)], group_by=("project", "language"))
+    assert tuple(credits.columns) == ("project", "language", *CREDIT_COLUMNS)
+
+
+def test_a_gap_across_groups_is_credited_to_nobody(load, shared):
+    # a at 0, b at 100, a at 200. Group a has the gap 0 to 200, capped at 120. Group b has one
+    # heartbeat and earns 0. The gaps 0 to 100 and 100 to 200 belong to neither, so the groups sum
+    # to 120 where the ungrouped total is 100 + 100 = 200: 80 s are lost.
+    s, credits = grouped(load, shared, [("a", 0), ("b", 100), ("a", 200)], group_by=("project",))
+    assert grouped_rows(credits, "project") == [
+        ("a", s[0], None, None, 0.0, "first"),
+        ("b", s[1], None, None, 0.0, "first"),
+        ("a", s[2], s[0], 200.0, 120.0, "capped"),
+    ]
+    assert total(credits) == 120.0
+    assert total(ENGINE.credits(shared, "heartbeats", EngineParams())) == 200.0
+
+
+def test_interleaved_groups_can_sum_to_more_than_the_ungrouped_total(load, shared):
+    # a at 0, 20, 40 and b at 10, 30. Ungrouped: four gaps of 10, total 40. Group a: 20 + 20 = 40.
+    # Group b: 20. The groups sum to 60 because each counts the time the other one spans.
+    points = [("a", 0), ("b", 10), ("a", 20), ("b", 30), ("a", 40)]
+    s, credits = grouped(load, shared, points, group_by=("project",))
+    assert grouped_rows(credits, "project") == [
+        ("a", s[0], None, None, 0.0, "first"),
+        ("b", s[1], None, None, 0.0, "first"),
+        ("a", s[2], s[0], 20.0, 20.0, "joined"),
+        ("b", s[3], s[1], 20.0, 20.0, "joined"),
+        ("a", s[4], s[2], 20.0, 20.0, "joined"),
+    ]
+    assert total(credits) == 60.0
+    assert total(ENGINE.credits(shared, "heartbeats", EngineParams())) == 40.0
+
+
+def test_a_null_group_value_is_a_group_of_its_own(load, shared):
+    # No project at 0 and 10 (gap 10), project a at 5 (alone, earns 0). Total 10.
+    s, credits = grouped(load, shared, [(None, 0), ("a", 5), (None, 10)], group_by=("project",))
+    assert grouped_rows(credits, "project") == [
+        (None, s[0], None, None, 0.0, "first"),
+        ("a", s[1], None, None, 0.0, "first"),
+        (None, s[2], s[0], 10.0, 10.0, "joined"),
+    ]
+
+
+def test_two_group_columns_partition_by_the_pair(load, shared):
+    # Python and Go in project a at 0, 10, 30. By (project, language) the Python rows 0 and 30
+    # form one chain with a gap of 30, the Go row is alone: total 30.
+    seqs = load(
+        [
+            heartbeat(time=EPOCH, entity="/x.py", language="Python"),
+            heartbeat(time=EPOCH + 10, entity="/y.go", language="Go"),
+            heartbeat(time=EPOCH + 30, entity="/z.py", language="Python"),
+        ]
+    )
+    credits = ENGINE.credits(shared, "heartbeats", EngineParams(group_by=("project", "language")))
+    assert grouped_rows(credits, "project", "language") == [
+        ("demo", "Python", seqs[0], None, None, 0.0, "first"),
+        ("demo", "Go", seqs[1], None, None, 0.0, "first"),
+        ("demo", "Python", seqs[2], seqs[0], 30.0, 30.0, "joined"),
+    ]
+
+
+def test_the_coding_scope_drops_other_categories_before_gaps_are_measured(load, shared):
+    # coding at 0, debugging at 100, coding at 200. All: 100 + 100 = 200. Coding only: the two
+    # coding rows are 200 apart, capped at 120.
+    load(
+        [
+            heartbeat(time=EPOCH, entity="/a", category="coding"),
+            heartbeat(time=EPOCH + 100, entity="/b", category="debugging"),
+            heartbeat(time=EPOCH + 200, entity="/c", category="coding"),
+        ]
+    )
+    scoped = ENGINE.credits(shared, "heartbeats", EngineParams(scope="coding_only"))
+    assert total(scoped) == 120.0
+    assert total(ENGINE.credits(shared, "heartbeats", EngineParams())) == 200.0
+
+
+def test_the_valid_timestamp_scope_drops_times_outside_the_server_range(load_bare, shared):
+    # Times -10, 0, 10 and 253,402,300,800 (one second past the last valid one). Only 0 and 10
+    # are kept: credit 10.
+    rows = in_projects(("a", 0), ("a", 0), ("a", 10), ("a", 0))
+    times = [-10.0, 0.0, 10.0, 253_402_300_800.0]
+    load_bare(
+        [row.model_copy(update={"time": time}) for row, time in zip(rows, times, strict=True)]
+    )
+    scoped = ENGINE.credits(shared, BARE, EngineParams(scope="with_valid_timestamps"))
+    assert total(scoped) == 10.0
+    assert scoped.count("owner_seq").fetchall() == [(2,)]
 
 
 # Timeouts that are multiples of 1/1024 s keep every sum exact, so the comparisons below use `==`.
@@ -169,6 +267,26 @@ def test_credit_table_equals_the_spec(load_bare, shared, rows, timeout):
     expected = spec_credits(shared.execute(f"SELECT seq, time FROM {BARE}").fetchall(), timeout)
     assert credit_rows(credits) == expected
     assert total(credits) == sum(row[3] for row in expected)
+
+
+PROJECTS = ("a", "b", "c", None)
+
+
+@given(rows=heartbeat_lists(projects=PROJECTS), timeout=TIMEOUTS)
+def test_grouped_credit_table_equals_the_spec_per_group(load_bare, shared, rows, timeout):
+    load_bare(rows)
+    params = EngineParams(timeout_s=timeout, group_by=("project",))
+    credits = ENGINE.credits(shared, BARE, params)
+    stored = shared.execute(f"SELECT seq, time, project FROM {BARE}").fetchall()
+    assert grouped_rows(credits, "project") == spec_grouped_credits(stored, timeout)
+
+
+@given(rows=heartbeat_lists(projects=("only",)), timeout=TIMEOUTS)
+def test_with_one_group_the_grouped_table_is_the_ungrouped_one(load_bare, shared, rows, timeout):
+    load_bare(rows)
+    ungrouped = ENGINE.credits(shared, BARE, EngineParams(timeout_s=timeout))
+    one_group = ENGINE.credits(shared, BARE, EngineParams(timeout_s=timeout, group_by=("project",)))
+    assert credit_rows(one_group) == credit_rows(ungrouped)
 
 
 @given(rows=heartbeat_lists())

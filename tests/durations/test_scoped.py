@@ -5,20 +5,29 @@ from factories import EPOCH, heartbeat
 from heartline.durations.base import EngineParams
 from heartline.durations.hackatime import Hackatime
 from heartline.durations.scoped import quote_identifier, scoped_rows
+from heartline.durations.scopes import SCOPES
 
 
-def test_without_a_window_every_row_is_selected():
-    assert scoped_rows("heartbeats", EngineParams()) == ('SELECT * FROM "heartbeats"', {})
+def test_without_a_window_every_row_in_scope_is_selected():
+    sql, parameters = scoped_rows("heartbeats", EngineParams())
+    assert sql == 'SELECT * FROM "heartbeats" WHERE (TRUE)'
+    assert parameters == {}
 
 
 def test_a_window_is_half_open_and_passed_as_parameters():
     sql, parameters = scoped_rows("heartbeats", EngineParams(window=(1.5, 9.0)))
-    assert "time >= $window_start AND time < $window_end" in sql
+    assert "(time >= $window_start AND time < $window_end)" in sql
     assert parameters == {"window_start": 1.5, "window_end": 9.0}
 
 
+def test_a_scope_and_a_window_are_both_applied():
+    sql, _ = scoped_rows("heartbeats", EngineParams(scope="coding_only", window=(1.0, 2.0)))
+    assert "(category = 'coding') AND (time >= $window_start" in sql
+
+
 def test_an_unknown_scope_names_the_known_ones():
-    with pytest.raises(ValueError, match="unknown scope 'nope', available: all"):
+    known = ", ".join(SCOPES)
+    with pytest.raises(ValueError, match=f"unknown scope 'nope', available: {known}"):
         scoped_rows("heartbeats", EngineParams(scope="nope"))
 
 

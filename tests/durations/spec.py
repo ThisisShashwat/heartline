@@ -26,6 +26,25 @@ def spec_credits(rows, timeout):
     return table
 
 
+def spec_grouped_credits(rows, timeout):
+    """`rows` are (seq, time, group) triples. The spec above inside each group, by `owner_seq`.
+
+    A gap between two groups belongs to neither, so it earns nothing, and a gap inside a group
+    may span another group's heartbeats. A group value of None is a group like any other.
+    """
+    table = []
+    for group in {row[2] for row in rows}:
+        members = [(seq, time) for seq, time, member in rows if member == group]
+        table += [(group, *credit) for credit in spec_credits(members, timeout)]
+    return sorted(table, key=lambda row: row[1])
+
+
+def grouped_rows(credits, *columns):
+    """A grouped credit table as (*columns, owner_seq, prev_seq, gap_s, credit_s, outcome)."""
+    shown = ", ".join([*columns, "owner_seq", "prev_seq", "gap_s", "credit_s", "outcome"])
+    return credits.order("owner_seq").project(shown).fetchall()
+
+
 def credit_rows(credits):
     """A credit table as (owner_seq, prev_seq, gap_s, credit_s, outcome) in (time, seq) order."""
     ordered = credits.order("time, owner_seq")

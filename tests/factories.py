@@ -46,13 +46,18 @@ def dyadic_gaps() -> st.SearchStrategy[float]:
 
 
 @st.composite
-def heartbeat_lists(draw, max_size: int = 40) -> list[Heartbeat]:
+def heartbeat_lists(draw, max_size: int = 40, projects: tuple = ("demo",)) -> list[Heartbeat]:
     """Heartbeats at dyadic times, in shuffled order, with ties and gaps at every edge.
 
     Each has its own entity, so none is a duplicate and a store keeps them all. Loaded in list
-    order they get shuffled `seq` values, ties included.
+    order they get shuffled `seq` values, ties included. Each takes a project drawn from
+    `projects`, where None is a heartbeat with no project.
     """
     gaps = draw(st.lists(dyadic_gaps(), max_size=max_size))
     times = list(accumulate(gaps, initial=draw(dyadic_times())))[1:]
-    beats = [heartbeat(time=time, entity=f"/src/file{n}.py") for n, time in enumerate(times)]
+    names = draw(st.lists(st.sampled_from(projects), min_size=len(times), max_size=len(times)))
+    beats = [
+        heartbeat(time=time, entity=f"/src/file{n}.py", project=project)
+        for n, (time, project) in enumerate(zip(times, names, strict=True))
+    ]
     return draw(st.permutations(beats))

@@ -17,23 +17,34 @@ def shared():
     con.close()
 
 
+def literal(text):
+    """A SQL string literal for test text, or NULL."""
+    return "NULL" if text is None else "'" + text.replace("'", "''") + "'"
+
+
 @pytest.fixture(scope="module")
 def load_bare(shared):
-    """`load_bare(rows)` fills `BARE` from the rows' times and returns their `seq` values.
+    """`load_bare(rows)` fills `BARE` from the rows' time, project and category, and returns `seq`s.
 
-    An engine needs only `seq` and `time` from a relation, and filling this table takes about 3 ms
-    where `heartbeats` takes 13 ms and `insert_batch` 65 ms, so the Hypothesis tests use it.
+    An engine needs only `seq`, `time` and the columns it groups or scopes by from a relation, and
+    filling this table takes about 3 ms where `heartbeats` takes 13 ms and `insert_batch` 65 ms,
+    so the Hypothesis tests use it. A time outside the model's band is built with `model_copy`.
     `seq` is the list position plus one, which is what `insert_batch` assigns to a fresh table. The
     rows are stored in reverse of `seq`, so an engine that forgets the `seq` tie-break puts equal
     times in storage order and fails instead of matching by accident.
     """
-    shared.execute(f"CREATE TABLE {BARE} (seq BIGINT, time DOUBLE)")
+    shared.execute(
+        f"CREATE TABLE {BARE} (seq BIGINT, time DOUBLE, project VARCHAR, category VARCHAR)"
+    )
 
     def load_rows(rows):
         shared.execute(f"DELETE FROM {BARE}")
         if rows:
             numbered = reversed(list(enumerate(rows, 1)))
-            values = ", ".join(f"({seq}, {row.time!r})" for seq, row in numbered)
+            values = ", ".join(
+                f"({seq}, {row.time!r}, {literal(row.project)}, {literal(row.category)})"
+                for seq, row in numbered
+            )
             shared.execute(f"INSERT INTO {BARE} VALUES {values}")
         return list(range(1, len(rows) + 1))
 
