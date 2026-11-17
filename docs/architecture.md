@@ -272,4 +272,36 @@ Five layers, strongest last. A layer a worker cannot build is stated, not skippe
 
 **Explaining differences (T019).** `compare(a, b, params)` joins two credit tables by heartbeat and reports, per `(outcome_a, outcome_b)` pair, the count and the seconds, for example `(capped, dropped)`: Hackatime credited the timeout where Wakapi credited nothing. Grouped Hackatime credits pair differently from the global order, so comparison runs ungrouped.
 
+## 8. Test strategy
+
+Gate before every commit: `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .`. Tests run offline, deterministically, in well under a minute, and never touch real data.
+
+**Ground rules.**
+- A `conftest.py` autouse fixture makes `socket.socket.connect` raise, so a test that tries the network fails loudly.
+- Every database test gets its own DuckDB file under `tmp_path`. No shared state.
+- Fixtures are synthetic and say so. Each `tests/fixtures/<format>/README.md` states what the fixture is shaped from (the source file and commit from section 1) and lists which fields are `?` readings. Real exports are never committed. The `.gitignore` already blocks `*.duckdb` and `/data/`.
+- Containers (zip, gzip) are built from the plain JSON fixtures at test time in `tmp_path`, so the repo holds only text.
+- `tests/factories.py` has `heartbeat(**overrides)` and the Hypothesis strategies (`dyadic_times()`, `heartbeat_lists()`).
+
+**Layers.**
+1. **Unit tests**, mirroring `src/heartline`.
+2. **Golden fixtures.** For each input format, one or more fixture files plus a syrupy snapshot of the canonical rows after import. Update with `uv run pytest --snapshot-update` and review the snapshot diff in the commit. Goldens for engines are hand-computed expected numbers, not snapshots (section 7.3), because a snapshot only proves the code still does what it did.
+3. **Property tests (Hypothesis)**, where an invariant exists:
+   - `normalize_time`: seconds in the band are unchanged, `value * 1e3`, `* 1e6` and `* 1e9` normalise back to it, anything outside every band is rejected.
+   - Ingest: importing a batch twice inserts nothing, and importing it in any split equals importing it whole. Reading a file gives the same rows for any read buffer size.
+   - Engines: equal to the executable spec (section 7.3), invariant under input shuffle, under permuting `seq` among ties, and under shifting every time by a constant.
+   - Sessionizer: sessions partition the heartbeats, are ordered and disjoint, every internal gap is at most the threshold, every boundary gap is above it.
+   - Privacy: the pseudonymiser is deterministic, collision-free on the test sample, keeps path depth and the final extension, and engine totals and sessions are unchanged by redaction.
+4. **CLI tests** run in process with Typer's `CliRunner` against a temp database, asserting exit code, output and database state.
+5. **Architecture tests**: the import-linter contracts from section 4, and a schema-sync test (pydantic `Heartbeat` fields against `information_schema.columns`).
+6. **Web**: FastAPI `TestClient` against a temp database. Frontend: vitest unit tests. A smoke test checks that the built `index.html` ships in the wheel.
+7. **Slow tests** carry `@pytest.mark.slow` and are excluded by default (`-m "not slow"` in `addopts`, marker registered because `--strict-markers` is on). They hold the 5 million row benchmark and assert only generous ceilings.
+8. **Optional Postgres oracle** (section 7.3), skipped unless `HEARTLINE_PG_DSN` is set.
+
+**Hypothesis settings.** A `ci` profile with `derandomize=True` and 200 examples, a local default of 100. The `.hypothesis/` directory is gitignored. A failing example found by Hypothesis becomes an explicit `@example(...)` in the same commit that fixes it.
+
+**Coverage.** `pytest-cov` reports only. Target 90% for `durations/`, `ingest/` and `privacy/`. No repo-wide gate until T063.
+
+**First contact with real files is the biggest risk.** Every parser here was written from reading source code, not from a real file. When a worker or the user runs `heartline import` on a real export, the result must be zero rejects or each reject explained. Every surprise goes into `docs/formats.md` (created in T006) together with a minimal synthetic fixture that reproduces it.
+
 <!-- end -->
