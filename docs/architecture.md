@@ -59,7 +59,7 @@ Library versions were resolved against PyPI with `uv pip compile` and against np
 
 ## 3. Canonical heartbeat schema
 
-One DuckDB table, `heartbeats`, holds every source. The DDL lives in `store/migrations/0001_init.sql`. The pydantic model `heartline.model.heartbeat.Heartbeat` mirrors it field for field, and a test compares the model's fields and types with `information_schema.columns` so the two cannot drift. No code generation.
+One DuckDB table, `heartbeats`, holds every source. The DDL lives in `store/migrations/0001_init.sql`. The pydantic model `heartline.model.heartbeat.Heartbeat` mirrors every column a source can carry, and a test compares the model's fields and types with `information_schema.columns` so the two cannot drift. No code generation. The store sets four columns itself, so they are not model fields: `seq`, `subject` and `import_id` come from the import (`insert_batch` takes `subject` as an argument, so a parser never needs to know it) and `dedupe_key` is computed in SQL.
 
 | Column | DuckDB type | Meaning |
 |---|---|---|
@@ -86,7 +86,7 @@ Supporting tables: `imports` (id, subject, source_format, file name, file SHA-25
 
 Value rules, applied by the model for every source:
 1. **No invented values.** A column is NULL when the source did not carry it. Parsers do not default `category` to `coding` the way Hackatime ingest does. The only derivations allowed are explicit ones: editor, OS and `ai_model` from a user agent (a port of `WakatimeUserAgentParser`), and editor and OS from a user-agent lookup file the user supplies for WakaTime dumps.
-2. **Time.** Accept a number or an ISO 8601 string. Numbers are normalised the way Hackatime's `normalize_epoch_time` does it: seconds when in `[1e9, 2e9)`, else try dividing by 1e3, 1e6, 1e9, then try subtracting the 1601 offset `11644473600`. Anything else is rejected with a reason, not clamped.
+2. **Time.** Accept a number or an ISO 8601 string. Numbers are normalised the way Hackatime's `normalize_epoch_time` does it: seconds when in `[1e9, 2e9)`, else try dividing by 1e3, 1e6, 1e9, then try subtracting the 1601 offset `11644473600`. Anything else is rejected with a reason, not clamped. Re-read raw at the pinned commit by T003: the band is `[1_000_000_000, 2_000_000_000)` (Hackatime's `EPOCH_SANE_MIN` and `EPOCH_SANE_MAX`), so times before 2001-09-09 or from 2033-05-18 on are rejected, as the server does. A numeric string counts as a number. An ISO 8601 string must carry a UTC offset (Hackatime's `Time.parse` assumes the server's local zone, which would make an import depend on the machine), and the parsed time goes through the same band check. Booleans are rejected. `created_at` follows the same rule, and a `created_at` that fails it rejects the row.
 3. **Strings.** Strip NUL bytes. Empty string becomes NULL.
 4. **Rejected rows** go to `rejects` with the raw JSON. They never abort an import. The import summary prints the reject count.
 5. **Dedupe key.** `md5` over the unit-separator-joined text of `subject`, `time`, `entity`, `type`, `category`, `project`, `branch`, `language`, `editor`, `operating_system`, `machine`, `user_agent`, `is_write`, `lineno`, `lines`, `cursorpos`, `line_additions`, `line_deletions`, `project_root_count`, `dependencies` and the nine `ai_*` fields, with NULL as `\x00`. This mirrors Hackatime's `fields_hash` closely enough that heartline counts and the server counts agree. It is implemented once, as a SQL macro, and unit tested. Re-importing the same file inserts nothing.
