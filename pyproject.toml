@@ -8,6 +8,7 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
+    "pydantic>=2.14.3",
     "typer>=0.29.1",
 ]
 
@@ -30,7 +31,8 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra --strict-markers --strict-config -m 'not slow'"
+addopts = "-ra --strict-markers --strict-config --import-mode=importlib -m 'not slow'"
+pythonpath = ["tests"]
 markers = ["slow: benchmarks and other long tests, excluded by default (run with -m slow)"]
 
 [tool.importlinter]
