@@ -171,3 +171,59 @@ the user-agents response is a list or a single object (the docs show an object),
 is paginated, and whether `os` and `editor` there are the values a user agent string implies. The first real
 dump settles these.
 
+## hackatime-api
+
+The response of `GET /api/v1/my/heartbeats?start_time=...&end_time=...`, saved with `curl` (heartline
+never calls the API). Reader: `heartline.ingest.formats.hackatime_api`. Fixture:
+`tests/fixtures/hackatime-api/`.
+
+**Container.** Plain or gzipped JSON (a zip opens too).
+
+**Layout.** One object, written in this order by Rails: `start_time`, `end_time`, `total_seconds`, then
+`heartbeats`, an array. Rows are read from `heartbeats.item`. The controller selects
+`current_user.heartbeats` with `time >= start_time AND time <= end_time`, ordered by `time`, with no
+pagination and no limit (read from `heartbeats_controller.rb`).
+
+**Header.** `read_header(stream)` returns the values of `start_time`, `end_time` and `total_seconds`
+that precede the rows, without reading the rows, as a dict for `imports.meta` (T012 stores it, and
+calls `open_dump` a second time for the rows). `total_seconds` is the server's own `duration_seconds`
+for the window, an integer, so it is the oracle `heartline verify` compares the duration engines
+with (T022). A header key written after the rows is reported missing and not read.
+
+**Rows.** Rails' default `to_json` of a `Heartbeat`, so every column of the table: `id`, the `ai_*`
+columns (not `ai_cached_input_tokens`), `branch`, `category`, `created_at`, `cursorpos`,
+`dependencies` (a list), `editor`, `entity`, `is_write`, `language`, `line_additions`,
+`line_deletions`, `lineno`, `lines`, `machine`, `operating_system`, `project`, `project_root_count`,
+`source_type`, `time` (a float), `type`, `user_agent`, `human_line_changes`, and the ones below.
+
+| Listing key | Canonical column |
+|---|---|
+| `id` | `source_row_id` |
+| `source_type` | `origin` (the enum's name as text, see unverified) |
+| `time`, `created_at` | `time` as a float, `created_at` as epoch seconds from ISO 8601 with milliseconds |
+| `fields_hash`, `user_id`, `updated_at` | dropped: the server's dedupe hash, the account id and a modification time |
+| `ip_address` | **dropped, never stored**: it is personal data. It is also removed from the raw copy of a rejected row |
+| `ja4_id`, `ysws_program` | dropped: a TLS fingerprint reference and a Hack Club program attribution, not canonical columns |
+| `deleted_at` | a row with it set is **rejected** ("deleted on the server at ..."): the server no longer counts it |
+| every other key | the same name |
+
+**Rejects.** A row that is not an object, a server-deleted row, a key that is not a column of the
+table (named in the reason, so a column Hackatime adds later is not silently dropped), and any model
+failure with every bad field listed.
+
+**Quirks.** The listing has fractional `time`, so the same heartbeat read from the whole-second
+export has a different dedupe key (architecture.md section 3, rule 6). A listing is bounded by the
+window the user asked for, so a `total_seconds` comparison only holds for a window that starts and ends
+where the heartbeats do (T022).
+
+**Unverified.** All of it comes from `heartbeats_controller.rb` and `db/schema.rb` at `64955ee0`,
+none from a captured response:
+- `source_type` is a string. `schema.rb` says the column is an integer, and `as_json` of a Rails enum
+  gives the name, which the model is believed to declare. If a listing shows an integer, every row is
+  rejected with `origin: Input should be a valid string`.
+- The exact form of `start_time` and `end_time` (the parsed `Time` through `as_json`), and that
+  `total_seconds` is an integer.
+- Whether `current_user.heartbeats` already hides rows with `deleted_at` set, which decides whether
+  the deleted-row reject ever fires.
+- That there is no row limit in practice (a reverse proxy may impose one).
+

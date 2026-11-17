@@ -9,7 +9,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from heartline.ingest.container import open_dump
-from heartline.ingest.stream import iter_items
+from heartline.ingest.stream import iter_items, read_header
 
 ROWS = [
     {"time": 1_700_000_000.5, "entity": "/a.py", "lineno": 12, "is_write": True, "branch": None},
@@ -123,3 +123,51 @@ def test_the_rows_do_not_depend_on_the_buffer_size_in_any_container(
             archive.writestr("export.json", content)
     with open_dump(path) as stream:
         assert list(iter_items(stream, "heartbeats.item", read_size)) == rows
+
+
+HEADER_KEYS = ("start_time", "total_seconds")
+
+
+def header_of(document, read_size=65536):
+    return read_header(stream_of(document), HEADER_KEYS, "heartbeats", read_size)
+
+
+class TestReadHeader:
+    def test_values_before_the_rows_are_returned_with_their_types(self):
+        document = {"start_time": "2023-11-14", "total_seconds": 90, "heartbeats": ROWS}
+        assert header_of(document) == {"start_time": "2023-11-14", "total_seconds": 90}
+
+    def test_a_fraction_is_a_float_and_null_is_kept(self):
+        document = {"start_time": None, "total_seconds": 90.5, "heartbeats": []}
+        assert header_of(document) == {"start_time": None, "total_seconds": 90.5}
+
+    def test_a_key_that_is_not_asked_for_is_left_out(self):
+        document = {"user_id": 1, "start_time": "x", "total_seconds": 2, "heartbeats": []}
+        assert header_of(document) == {"start_time": "x", "total_seconds": 2}
+
+    def test_a_missing_key_is_missing_and_not_an_error(self):
+        assert header_of({"start_time": "x", "heartbeats": []}) == {"start_time": "x"}
+
+    def test_a_value_written_after_the_rows_is_not_read(self):
+        document = {"start_time": "x", "heartbeats": ROWS, "total_seconds": 2}
+        assert header_of(document) == {"start_time": "x"}
+
+    def test_it_does_not_read_a_big_array_it_does_not_need(self):
+        head = b'{"start_time": "x", "total_seconds": 2, "heartbeats": ['
+        stream = io.BytesIO(head + json.dumps(ROWS[0]).encode() * 50_000)
+        found = read_header(stream, HEADER_KEYS, "heartbeats", read_size=64)
+        assert found == {"start_time": "x", "total_seconds": 2}
+        assert stream.tell() < 1_000
+
+    def test_an_object_value_is_ignored(self):
+        document = {"start_time": {"nested": 1}, "total_seconds": 2, "heartbeats": []}
+        assert header_of(document) == {"total_seconds": 2}
+
+    def test_a_nested_key_of_the_same_name_is_not_a_header_value(self):
+        document = {"info": {"start_time": "inner"}, "start_time": "outer", "heartbeats": []}
+        assert header_of(document) == {"start_time": "outer"}
+
+    @given(st.integers(1, 200))
+    def test_the_read_size_does_not_change_the_result(self, read_size):
+        document = {"start_time": "2023-11-14", "total_seconds": 90, "heartbeats": ROWS}
+        assert header_of(document, read_size) == header_of(document)
