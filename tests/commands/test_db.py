@@ -7,7 +7,7 @@ from typer.testing import CliRunner
 from factories import heartbeat
 from heartline.cli import app
 from heartline.store.connect import connect
-from heartline.store.migrate import migrate
+from heartline.store.migrate import load_migrations, migrate
 
 runner = CliRunner()
 
@@ -17,6 +17,10 @@ def db(tmp_path):
     return tmp_path / "test.duckdb"
 
 
+VERSIONS = [migration.version for migration in load_migrations()]
+LATEST = max(VERSIONS)
+
+
 def run(*args, **kwargs):
     return runner.invoke(app, ["db", *args], **kwargs)
 
@@ -24,7 +28,7 @@ def run(*args, **kwargs):
 def test_init_creates_the_database(db):
     result = run("init", "--db", str(db))
     assert result.exit_code == 0, result.output
-    assert "applied migrations [1], schema version 1" in result.output
+    assert f"applied migrations {VERSIONS}, schema version {LATEST}" in result.output
     assert db.exists()
 
 
@@ -34,10 +38,10 @@ def test_init_twice_is_idempotent(db):
         con.execute("INSERT INTO imports (subject, source_format) VALUES ('kept', 'f')")
     result = run("init", "--db", str(db))
     assert result.exit_code == 0, result.output
-    assert "already up to date, schema version 1" in result.output
+    assert f"already up to date, schema version {LATEST}" in result.output
     with connect(db) as con:
         assert con.execute("SELECT subject FROM imports").fetchall() == [("kept",)]
-        assert con.execute("SELECT count(*) FROM schema_version").fetchone() == (1,)
+        assert con.execute("SELECT count(*) FROM schema_version").fetchone() == (len(VERSIONS),)
 
 
 def test_init_refuses_a_database_from_a_newer_heartline(db):
@@ -56,7 +60,7 @@ def test_info_on_a_fresh_database(db):
     assert result.exit_code == 0, result.output
     assert f"duckdb:          {duckdb.__version__}" in result.output
     assert re.search(r"storage version: +v\d+\.\d+\.\d+\+", result.output)
-    assert "schema version:  1" in result.output
+    assert f"schema version:  {LATEST}" in result.output
     for table in ("heartbeats", "imports", "rejects"):
         assert f"{table}:{' ' * (16 - len(table))}0" in result.output
 

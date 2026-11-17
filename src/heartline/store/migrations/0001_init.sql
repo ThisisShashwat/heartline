@@ -2,6 +2,7 @@
 -- The columns after dedupe_key mirror heartline.model.heartbeat.Heartbeat, and
 -- tests/store/test_schema.py fails if the two drift apart.
 -- No foreign keys and no indexes: bulk inserts stay cheap (architecture.md section 5).
+-- Timestamps are UTC TIMESTAMP, not TIMESTAMPTZ: DuckDB's Python client needs pytz to return the latter.
 
 CREATE SEQUENCE seq;
 CREATE SEQUENCE imports_id;
@@ -12,7 +13,7 @@ CREATE TABLE imports (
     source_format VARCHAR NOT NULL,
     file_name VARCHAR,
     file_sha256 VARCHAR,
-    imported_at TIMESTAMPTZ NOT NULL DEFAULT current_timestamp,
+    imported_at TIMESTAMP NOT NULL DEFAULT (current_timestamp AT TIME ZONE 'UTC'),
     rows_read BIGINT NOT NULL DEFAULT 0,
     rows_inserted BIGINT NOT NULL DEFAULT 0,
     rows_duplicate BIGINT NOT NULL DEFAULT 0,

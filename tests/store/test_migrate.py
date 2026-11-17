@@ -14,6 +14,7 @@ from heartline.store.migrate import (
 )
 
 TABLES = {"heartbeats", "imports", "rejects", "schema_version"}
+ALL = [migration.version for migration in load_migrations()]
 
 
 @pytest.fixture
@@ -34,20 +35,22 @@ def test_bundled_migrations_start_at_one_and_have_no_gaps():
 
 
 def test_migrate_creates_the_tables(con):
-    assert migrate(con) == [1]
+    assert migrate(con) == ALL
     assert table_names(con) == TABLES
 
 
 def test_migrate_records_each_migration_once(con):
     migrate(con)
-    assert applied_versions(con) == {1}
-    assert con.execute("SELECT name FROM schema_version").fetchall() == [("0001_init.sql",)]
+    assert applied_versions(con) == set(ALL)
+    rows = con.execute("SELECT name FROM schema_version ORDER BY version").fetchall()
+    names = [name for (name,) in rows]
+    assert names == [migration.name for migration in load_migrations()]
 
 
 def test_migrate_twice_applies_nothing_the_second_time(con):
     migrate(con)
     assert migrate(con) == []
-    assert current_version(con) == 1
+    assert current_version(con) == max(ALL)
 
 
 def test_migrate_survives_reopening_the_file(tmp_path):
