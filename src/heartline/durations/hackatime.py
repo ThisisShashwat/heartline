@@ -7,11 +7,10 @@ totals (R3) arrive with T017.
 
 from __future__ import annotations  # keeps duckdb types out of the class, see decisions.md (T014)
 
-from importlib.resources import files
 from typing import TYPE_CHECKING, ClassVar
 
 from heartline.durations.base import EngineParams, Fidelity, timeout_of
-from heartline.durations.scoped import quote_identifier, scoped_rows
+from heartline.durations.render import render
 
 if TYPE_CHECKING:
     import duckdb
@@ -23,20 +22,16 @@ class Hackatime:
     # test of T015a exists.
     fidelity: ClassVar[Fidelity] = "documented"
     default_timeout_s: ClassVar[float] = 120.0
+    description: ClassVar[str] = (
+        "Every gap between consecutive heartbeats earns the lesser of the gap and the timeout, "
+        "so a long gap still earns the timeout. Written from the rule in Hackatime's source, "
+        "not yet compared with its query."
+    )
 
     def credits(
         self, con: duckdb.DuckDBPyConnection, relation: str, params: EngineParams
     ) -> duckdb.DuckDBPyRelation:
-        scoped, parameters = scoped_rows(relation, params)
-        parameters["timeout"] = timeout_of(self, params)
-        columns = [quote_identifier(column) for column in params.group_by]
-        sql = _template().format(
-            scoped=scoped,
-            groups="".join(f"{column}, " for column in columns),
-            partition=f"PARTITION BY {', '.join(columns)}" if columns else "",
+        sql, parameters = render(
+            "hackatime_credits.sql", relation, params, timeout_of(self, params)
         )
         return con.sql(sql, params=parameters)
-
-
-def _template() -> str:
-    return files("heartline.durations").joinpath("sql/hackatime_credits.sql").read_text("utf-8")

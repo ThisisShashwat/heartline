@@ -26,6 +26,20 @@ def spec_credits(rows, timeout):
     return table
 
 
+def spec_wakatime_credits(rows, timeout):
+    """The same table for the WakaTime rule: a gap within the timeout earns all of it, else 0."""
+    ordered = sorted(rows, key=lambda row: (row[1], row[0]))
+    table = [(ordered[0][0], None, None, 0.0, "first")] if ordered else []
+    for (prev_seq, prev_time), (seq, time) in pairwise(ordered):
+        gap = time - prev_time
+        table.append(
+            (seq, prev_seq, gap, gap, "joined")
+            if gap <= timeout
+            else (seq, prev_seq, gap, 0.0, "dropped")
+        )
+    return table
+
+
 def spec_grouped_credits(rows, timeout):
     """`rows` are (seq, time, group) triples. The spec above inside each group, by `owner_seq`.
 

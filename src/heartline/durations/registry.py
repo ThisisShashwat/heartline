@@ -2,8 +2,9 @@
 
 from heartline.durations.base import DurationEngine
 from heartline.durations.hackatime import Hackatime
+from heartline.durations.wakatime import WakaTime
 
-ENGINES: dict[str, DurationEngine] = {engine.name: engine for engine in (Hackatime(),)}
+ENGINES: dict[str, DurationEngine] = {engine.name: engine for engine in (Hackatime(), WakaTime())}
 
 
 def get_engine(name: str) -> DurationEngine:

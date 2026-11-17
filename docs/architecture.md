@@ -293,6 +293,7 @@ class DurationEngine(Protocol):
     name: ClassVar[str]
     fidelity: ClassVar[Literal["reference-sql", "reference-code", "documented"]]
     default_timeout_s: ClassVar[float]
+    description: ClassVar[str]  # for the CLI: the rule in a sentence, and how far to trust it
 
     def credits(self, con, relation: str, params: EngineParams) -> DuckDBPyRelation: ...
 ```

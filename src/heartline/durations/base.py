@@ -50,6 +50,7 @@ class DurationEngine(Protocol):
     name: ClassVar[str]
     fidelity: ClassVar[Fidelity]
     default_timeout_s: ClassVar[float]
+    description: ClassVar[str]  # one or two sentences for the CLI, with how far to trust it
 
     def credits(
         self, con: duckdb.DuckDBPyConnection, relation: str, params: EngineParams
