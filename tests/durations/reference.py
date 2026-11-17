@@ -1,8 +1,21 @@
 """Load the queries copied from Hackatime's source (src/heartline/durations/reference/)."""
 
+import re
 from importlib.resources import files
+from pathlib import Path
 
 from heartline.durations.scoped import double
+
+HEARTBEATABLE = (
+    Path(__file__).parents[2] / "vendor-src/hackatime/app/models/concerns/heartbeatable.rb"
+)
+
+
+def upstream_day_expression(zone: str) -> str:
+    """The group expression of `daily_durations`, read out of the vendored Ruby for `zone`."""
+    found = re.search(r'day_trunc = Arel\.sql\("(.*?)"\)', HEARTBEATABLE.read_text("utf-8"))
+    assert found, "daily_durations no longer builds `day_trunc` like this"
+    return found[1].replace("#{timezone}", zone)
 
 
 def reference_sql(name: str, **fill: str) -> str:

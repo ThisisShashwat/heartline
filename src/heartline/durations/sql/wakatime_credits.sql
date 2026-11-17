@@ -5,13 +5,14 @@
 -- which is the opposite of Hackatime, whose long gap still earns the timeout.
 -- The first heartbeat of a group earns 0. The row that earns the credit is the later one.
 --
--- Filled in by str.format (so the braces in this comment are doubled): {{scoped}}, {{groups}},
--- {{partition}} and {{timeout}} as in hackatime_credits.sql, and {{within}}, the comparison that
--- decides whether a gap equal to the timeout still counts (BOUNDARY in wakatime.py).
+-- Filled in by str.format (so the braces in this comment are doubled): {{scoped}},
+-- {{group_values}}, {{groups}}, {{partition}} and {{timeout}} as in hackatime_credits.sql, and
+-- {{within}}, the comparison that decides whether a gap equal to the timeout still counts
+-- (BOUNDARY in wakatime.py).
 
 WITH paired AS (
     SELECT
-        {groups}
+        {group_values}
         seq AS owner_seq,
         lag(seq) OVER ordered AS prev_seq,
         time,

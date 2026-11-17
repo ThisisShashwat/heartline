@@ -4,12 +4,23 @@ The reference files are plain Postgres SQL and DuckDB runs them unchanged. Over 
 they must give the same totals as the engine, to the last bit.
 """
 
+from datetime import date
+
 import pytest
 from hypothesis import given
+from hypothesis import strategies as st
 
-from durations.reference import reference_rows, reference_total
+from durations.reference import reference_rows, reference_total, upstream_day_expression
 from durations.spec import BARE
-from factories import EPOCH, TIMEOUTS, heartbeat, heartbeat_lists
+from factories import (
+    EPOCH,
+    KOLKATA,
+    KOLKATA_MIDNIGHT,
+    TIMEOUTS,
+    ZONES,
+    heartbeat,
+    heartbeat_lists,
+)
 from heartline.durations.base import EngineParams
 from heartline.durations.hackatime import Hackatime
 
@@ -37,9 +48,10 @@ def upstream_total(shared, timeout=120.0):
     return reference_total(shared, UNGROUPED, WITH_ID, timeout)
 
 
-def engine_groups(shared, timeout=None, group_by=("project",)):
+def engine_groups(shared, timeout=None, group_by=("project",), tz="UTC"):
     """Each group's credited seconds from the engine, keyed by the group value."""
-    credits = ENGINE.credits(shared, BARE, EngineParams(timeout_s=timeout, group_by=group_by))
+    params = EngineParams(timeout_s=timeout, group_by=group_by, tz=tz)
+    credits = ENGINE.credits(shared, BARE, params)
     keys = ", ".join(f'"{column}"' for column in group_by)
     rows = credits.aggregate(f"{keys}, coalesce(sum(credit_s), 0)", keys).fetchall()
     return {row[0]: row[1] for row in rows}
@@ -118,3 +130,41 @@ def test_a_group_can_span_the_heartbeats_of_another_in_both(load_bare, shared, w
 def test_every_generated_grouping_totals_the_same(load_bare, shared, with_id, rows, timeout):
     load_bare(rows)
     assert engine_groups(shared, timeout) == upstream_groups(shared, timeout=timeout)
+
+
+def engine_days(shared, timeout, zone):
+    return engine_groups(shared, timeout, group_by=("day",), tz=zone)
+
+
+def upstream_days(shared, timeout, zone):
+    """`daily_durations`' groups: its day is a timestamp at local midnight, so keep the date."""
+    groups = upstream_groups(shared, upstream_day_expression(zone), timeout)
+    return {day.date(): total for day, total in groups.items()}
+
+
+def test_the_day_expression_is_read_from_the_vendored_ruby():
+    assert upstream_day_expression(KOLKATA) == (
+        "DATE_TRUNC('day', to_timestamp(time) AT TIME ZONE 'Asia/Kolkata')"
+    )
+
+
+def test_a_gap_across_local_midnight_is_lost_in_both(load_bare, shared, with_id):
+    # Kolkata midnight is 1,699,986,600. Heartbeats at -60, -30, +30 and +90 s from it: the days
+    # earn 30 and 60 and the 60 s gap across midnight belongs to neither.
+    load_at(load_bare, [KOLKATA_MIDNIGHT + at for at in (-60, -30, 30, 90)])
+    expected = {date(2023, 11, 14): 30.0, date(2023, 11, 15): 60.0}
+    assert upstream_days(shared, 120.0, KOLKATA) == expected
+    assert engine_days(shared, 120.0, KOLKATA) == expected
+
+
+@given(
+    rows=heartbeat_lists(),
+    timeout=TIMEOUTS,
+    zone=st.sampled_from(ZONES),
+    shift=st.integers(-250 * 86_400, 100 * 86_400),
+)
+def test_every_generated_day_grouping_totals_the_same(
+    load_bare, shared, with_id, rows, timeout, zone, shift
+):
+    load_bare([row.model_copy(update={"time": row.time + shift}) for row in rows])
+    assert engine_days(shared, timeout, zone) == upstream_days(shared, timeout, zone)

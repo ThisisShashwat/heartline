@@ -9,6 +9,7 @@ promised, so a caller that needs one sorts.
 import math
 from dataclasses import dataclass
 from typing import ClassVar, Literal, Protocol
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import duckdb
 
@@ -29,6 +30,10 @@ CREDIT_COLUMNS = ("owner_seq", "prev_seq", "time", "gap_s", "credit_s", "outcome
 # fixed here and `time` is left out because the credit table has a column of that name already.
 GROUPABLE = tuple(column for column in Heartbeat.model_fields if column not in CREDIT_COLUMNS)
 
+# A group that is not a column: the local calendar day of `time` in `EngineParams.tz`, which is
+# what Hackatime's `daily_durations` groups by. A gap is measured inside a day only.
+DAY = "day"
+
 
 @dataclass(frozen=True)
 class EngineParams:
@@ -41,9 +46,20 @@ class EngineParams:
     def __post_init__(self):
         if self.timeout_s is not None and not (0 < self.timeout_s < math.inf):
             raise ValueError(f"timeout_s must be a positive number, got {self.timeout_s!r}")
-        unknown = [column for column in self.group_by if column not in GROUPABLE]
+        unknown = [column for column in self.group_by if column not in (*GROUPABLE, DAY)]
         if unknown or len(set(self.group_by)) != len(self.group_by):
-            raise ValueError(f"cannot group by {self.group_by}, available: {', '.join(GROUPABLE)}")
+            available = ", ".join((*GROUPABLE, DAY))
+            raise ValueError(f"cannot group by {self.group_by}, available: {available}")
+        if DAY in self.group_by:
+            _check_zone(self.tz)
+
+
+def _check_zone(name: str) -> None:
+    """Raises ValueError unless `name` is an IANA zone, since it goes into SQL text."""
+    try:
+        ZoneInfo(name)
+    except (ZoneInfoNotFoundError, ValueError):
+        raise ValueError(f"unknown time zone {name!r}, use a name such as Asia/Kolkata") from None
 
 
 class DurationEngine(Protocol):

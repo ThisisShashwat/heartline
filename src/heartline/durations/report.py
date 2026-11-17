@@ -41,6 +41,7 @@ class Report(NamedTuple):
     timeout_s: float
     total: Total  # ungrouped, whatever `group_by` says
     group_by: tuple[str, ...]
+    tz: str  # the zone of a `day` group
     groups: list[tuple[tuple, Total]]  # the group values and totals, most credited first
 
 
@@ -57,7 +58,15 @@ def build_report(
     timeout = timeout_of(engine, params)
     description = engine.description
     return Report(
-        subject, engine.name, engine.fidelity, description, timeout, total, params.group_by, groups
+        subject,
+        engine.name,
+        engine.fidelity,
+        description,
+        timeout,
+        total,
+        params.group_by,
+        params.tz,
+        groups,
     )
 
 

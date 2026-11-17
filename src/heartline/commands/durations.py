@@ -8,7 +8,7 @@ import typer
 from heartline.commands.opening import open_readonly
 from heartline.commands.options import DEFAULT_DB, DbOption, instant
 from heartline.commands.render import console, fail, plain, table
-from heartline.durations.base import EngineParams, server_integer
+from heartline.durations.base import DAY, EngineParams, server_integer
 from heartline.durations.compare import Comparison, Side, explain
 from heartline.durations.registry import ENGINES
 from heartline.durations.report import Report, Total, build_comparison, build_report
@@ -45,9 +45,13 @@ def durations(
     group_by: Annotated[
         list[str] | None,
         typer.Option(
-            help="A heartbeat column to measure gaps within, such as project. Repeatable."
+            help="A heartbeat column to measure gaps within, such as project, or day for the "
+            "local day (see --tz). Repeatable."
         ),
     ] = None,
+    tz: Annotated[
+        str, typer.Option(help="Time zone of the days for --group-by day, such as Asia/Kolkata.")
+    ] = "UTC",
     scope: ScopeOption = "all",
     since: SinceOption = None,
     until: UntilOption = None,
@@ -61,14 +65,14 @@ def durations(
         return
     try:
         params = EngineParams(
-            timeout, tuple(group_by or ()), window=_window(since, until), scope=scope
+            timeout, tuple(group_by or ()), tz, window=_window(since, until), scope=scope
         )
         with open_readonly(db) as con:
             report = build_report(con, subject, engine, params)
     except ValueError as error:
         fail(str(error))
     if as_json:
-        typer.echo(json.dumps(_as_dict(report), indent=2))
+        typer.echo(json.dumps(_as_dict(report), indent=2, default=str))
     else:
         _print(report, limit)
 
@@ -198,6 +202,8 @@ def _cells(total: Total) -> list[str]:
 
 def _group_note(report: Report, limit: int) -> str:
     note = "Gaps are measured inside each group, so the groups do not add up to the total."
+    if DAY in report.group_by:
+        note += f" Days are in {report.tz}, and a gap across midnight is credited to no day."
     hidden = len(report.groups) - limit
     return note if hidden <= 0 else f"{note} {hidden} more groups, see --limit or --json."
 
@@ -211,6 +217,7 @@ def _as_dict(report: Report) -> dict:
         "timeout_s": report.timeout_s,
         "total": _total_dict(report.total),
         "group_by": list(report.group_by),
+        "tz": report.tz,
         "groups": [
             {"group": dict(zip(report.group_by, values, strict=True)), **_total_dict(total)}
             for values, total in report.groups

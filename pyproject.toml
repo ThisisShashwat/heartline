@@ -13,6 +13,7 @@ dependencies = [
     "pydantic>=2.14.3",
     "rich>=15",
     "typer>=0.29.1",
+    "tzdata>=2026.1 ; sys_platform == 'win32'",
 ]
 
 [project.scripts]

@@ -19,14 +19,14 @@ if TYPE_CHECKING:
 
 class Hackatime:
     name: ClassVar[str] = "hackatime"
-    # The ungrouped total is held to the vendored query in durations/reference/ on every generated
-    # input (tests/durations/test_reference.py). Grouping is compared in T016a.
+    # The ungrouped and the grouped totals are held to the vendored queries in durations/reference/
+    # on every generated input (tests/durations/test_reference.py), the day grouping included.
     fidelity: ClassVar[Fidelity] = "reference-sql"
     default_timeout_s: ClassVar[float] = 120.0
     description: ClassVar[str] = (
         "Every gap between consecutive heartbeats earns the lesser of the gap and the timeout, "
-        "so a long gap still earns the timeout. The total matches Hackatime's own query, copied "
-        "from its source, on every input tested."
+        "so a long gap still earns the timeout. The totals, grouped or not, match Hackatime's own "
+        "queries, copied from its source, on every input tested."
     )
 
     def credits(

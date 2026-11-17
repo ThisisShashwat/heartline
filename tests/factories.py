@@ -13,6 +13,12 @@ TICK = 1024  # generated times are multiples of 1/TICK second, see `dyadic_times
 # 900 s) with a tick either side of Hackatime's, and a gap of three hours.
 EDGE_GAPS = (0.0, 1 / TICK, 119.0, 120 - 1 / TICK, 120.0, 120 + 1 / TICK, 600.0, 900.0, 10_800.0)
 
+# Local midnight in Asia/Kolkata (UTC+5:30, no daylight saving) at the start of 15 November 2023,
+# which is 18:30:00 UTC on the 14th: 1,700,000,000 (22:13:20 UTC) less 3 h 43 min 20 s.
+KOLKATA = "Asia/Kolkata"
+KOLKATA_MIDNIGHT = 1_699_986_600
+ZONES = ("UTC", KOLKATA, "America/New_York", "Pacific/Auckland")
+
 # Timeouts that are multiples of 1/1024 s keep every sum exact, so engine tests compare with `==`.
 TIMEOUTS = st.sampled_from([1 / TICK, 0.5, 60.0, 120.0, 600.0, 900.0])
 

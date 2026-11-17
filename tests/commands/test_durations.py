@@ -76,7 +76,7 @@ class TestTotals:
     def test_the_engine_and_how_far_to_trust_it_are_printed(self, db):
         output = " ".join(durations(db).output.split())  # Rich wraps long lines
         assert "hackatime (reference-sql), timeout 120 s, subject me" in output
-        assert "matches Hackatime's own query" in output
+        assert "match Hackatime's own queries" in output
 
     def test_the_wakatime_engine(self, db):
         # Gaps within 900 s count whole: 30 + 30 + 30 + 310 + 10 = 410. The 29,590 s gap is dropped.
@@ -160,6 +160,28 @@ class TestGroups:
         result = durations(db, "--group-by", "project", "--limit", "1")
         assert ["b", "2", "120.000", "120", "230.000"] not in table_rows(result.output)
         assert "1 more groups" in result.output
+
+    def test_days_in_utc(self, db):
+        # EPOCH is 22:13:20Z on 14 November. The first six rows (offsets 0 to 410) are that day:
+        # gaps 30, 30, 30, 310, 10 give 30 + 30 + 30 + 120 + 10 = 220, lost 190. The row at 30,000 s
+        # is 06:33:20Z on the 15th, alone, and earns 0.
+        result = durations(db, "--group-by", "day")
+        rows = table_rows(result.output)
+        assert ["2023-11-14", "6", "220.000", "220", "190.000"] in rows
+        assert ["2023-11-15", "1", "0.000", "0", "0.000"] in rows
+        assert "Days are in UTC" in result.output
+
+    def test_days_in_another_zone(self, db):
+        # In Kolkata (UTC+5:30) EPOCH is 03:43:20 on the 15th and +30,000 s is 12:03:20 the same
+        # day, so all seven rows are one day and it earns the whole ungrouped total of 340.
+        result = durations(db, "--group-by", "day", "--tz", "Asia/Kolkata")
+        assert ["2023-11-15", "7", "340.000", "340", "29660.000"] in table_rows(result.output)
+        assert "Days are in Asia/Kolkata" in result.output
+
+    def test_days_in_json_are_dates(self, db):
+        data = as_json(db, "--group-by", "day", "--tz", "Asia/Kolkata")
+        assert data["tz"] == "Asia/Kolkata"
+        assert [group["group"] for group in data["groups"]] == [{"day": "2023-11-15"}]
 
 
 class TestJson:
@@ -334,6 +356,11 @@ class TestErrors:
         result = durations(db, "--group-by", "nope")
         assert result.exit_code == 1
         assert "cannot group by" in result.output
+
+    def test_a_time_zone_that_does_not_exist(self, db):
+        result = durations(db, "--group-by", "day", "--tz", "Nowhere/City")
+        assert result.exit_code == 1
+        assert "unknown time zone 'Nowhere/City'" in result.output
 
     def test_several_subjects_need_a_choice(self, db, tmp_path):
         path = tmp_path / "two.duckdb"
