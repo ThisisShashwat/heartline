@@ -1,0 +1,18 @@
+{
+  "start_time": "2023-11-14T09:00:00.000Z",
+  "end_time": "2023-11-14T12:47:30.000Z",
+  "total_seconds": 750,
+  "heartbeats": [
+    {"id": 1, "time": 1699952400.0, "entity": "/src/app.py", "type": "file", "category": "coding", "project": "demo", "language": "Python", "editor": "vscode", "is_write": true, "source_type": "direct_entry", "deleted_at": null, "ip_address": "203.0.113.7", "user_id": 1, "fields_hash": "synthetic-1"},
+    {"id": 2, "time": 1699952430.0, "entity": "/src/app.py", "type": "file", "category": "coding", "project": "demo", "language": "Python", "editor": "vscode", "is_write": true, "source_type": "direct_entry", "deleted_at": null, "ip_address": "203.0.113.7", "user_id": 1, "fields_hash": "synthetic-2"},
+    {"id": 3, "time": 1699952460.0, "entity": "/src/models.py", "type": "file", "category": "coding", "project": "demo", "language": "Python", "editor": "vscode", "is_write": true, "source_type": "direct_entry", "deleted_at": null, "ip_address": "203.0.113.7", "user_id": 1, "fields_hash": "synthetic-3"},
+    {"id": 4, "time": 1699952490.0, "entity": "/src/models.py", "type": "file", "category": "coding", "project": "demo", "language": "Python", "editor": "vscode", "is_write": true, "source_type": "direct_entry", "deleted_at": null, "ip_address": "203.0.113.7", "user_id": 1, "fields_hash": "synthetic-4"},
+    {"id": 5, "time": 1699952790.0, "entity": "/src/models.py", "type": "file", "category": "coding", "project": "demo", "language": "Python", "editor": "vscode", "is_write": true, "source_type": "direct_entry", "deleted_at": null, "ip_address": "203.0.113.7", "user_id": 1, "fields_hash": "synthetic-5"},
+    {"id": 6, "time": 1699952820.0, "entity": "/src/views.py", "type": "file", "category": "coding", "project": "demo", "language": "Python", "editor": "vscode", "is_write": true, "source_type": "direct_entry", "deleted_at": null, "ip_address": "203.0.113.7", "user_id": 1, "fields_hash": "synthetic-6"},
+    {"id": 7, "time": 1699954020.0, "entity": "/src/views.py", "type": "file", "category": "coding", "project": "demo", "language": "Python", "editor": "vscode", "is_write": true, "source_type": "direct_entry", "deleted_at": null, "ip_address": "203.0.113.7", "user_id": 1, "fields_hash": "synthetic-7"},
+    {"id": 8, "time": 1699954620.0, "entity": "/src/views.py", "type": "file", "category": "coding", "project": "demo", "language": "Python", "editor": "vscode", "is_write": false, "source_type": "direct_entry", "deleted_at": null, "ip_address": "203.0.113.7", "user_id": 1, "fields_hash": "synthetic-8"},
+    {"id": 9, "time": 1699955220.0, "entity": "/src/views.py", "type": "file", "category": "coding", "project": "demo", "language": "Python", "editor": "vscode", "is_write": false, "source_type": "direct_entry", "deleted_at": null, "ip_address": "203.0.113.7", "user_id": 1, "fields_hash": "synthetic-9"},
+    {"id": 10, "time": 1699966020.0, "entity": "/src/app.py", "type": "file", "category": "coding", "project": "demo", "language": "Python", "editor": "vscode", "is_write": true, "source_type": "direct_entry", "deleted_at": null, "ip_address": "203.0.113.7", "user_id": 1, "fields_hash": "synthetic-10"},
+    {"id": 11, "time": 1699966050.0, "entity": "/src/app.py", "type": "file", "category": "coding", "project": "demo", "language": "Python", "editor": "vscode", "is_write": true, "source_type": "direct_entry", "deleted_at": null, "ip_address": "203.0.113.7", "user_id": 1, "fields_hash": "synthetic-11"}
+  ]
+}

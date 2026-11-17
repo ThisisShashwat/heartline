@@ -1,11 +1,12 @@
 import typer
 
 from heartline import __version__
-from heartline.commands import db, durations, importing, inspect
+from heartline.commands import db, durations, importing, inspect, verify
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
 app.add_typer(db.app, name="db")
 app.add_typer(durations.app, name="durations")
+app.command(name="verify")(verify.verify)
 app.add_typer(inspect.app, name="inspect")
 app.command(name="import")(importing.import_files)
 

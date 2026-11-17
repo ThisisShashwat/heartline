@@ -95,6 +95,54 @@ Difference is wakatime minus hackatime, in seconds.
 
 With the same 900 s timeout the engines agree on every gap that fits (8 heartbeats, 1,650 s). The only disagreement left is the rule itself: a gap over the timeout earns the timeout (900 s each, 1,800 s) in Hackatime and nothing in WakaTime. That is the whole 1,800 s difference. So under Hackatime a long break is never free, and under WakaTime it is.
 
+## Checking against the server
+
+Hackatime's API listing is the one place the server states its own total. `GET /api/v1/my/heartbeats` returns `{start_time, end_time, total_seconds, heartbeats}`, where `total_seconds` is the whole number of seconds the server credits for exactly those heartbeats. `heartline verify` imports the listing into a throwaway database, runs the `hackatime` engine over the same window and compares the two. The window includes both ends, because the server selects `time >= start_time AND time <= end_time`.
+
+heartline never calls the API. You fetch the listing with your own key and give heartline the file:
+
+```sh
+curl -sS -H "Authorization: Bearer $HACKATIME_API_KEY" \
+  "https://<your Hackatime host>/api/v1/my/heartbeats" -o listing.json
+```
+
+What is and is not checked here: the path comes from Hackatime's routes and controller (architecture.md section 2). The authentication header and the query parameters that set `start_time` and `end_time` were not verified, so read your Hackatime's API documentation before relying on that command. Keep the file out of any repository. It holds your real heartbeats, one `ip_address` per row among them. `heartline verify` reads only the file, stores nothing and drops `ip_address` on import.
+
+[examples/synthetic-listing.json](examples/synthetic-listing.json) is the synthetic day again, in the listing's shape, with `total_seconds` set to the 750 s the `hackatime` engine credits for it. It verifies (exit status 0):
+
+```text
+$ heartline verify docs/examples/synthetic-listing.json
+MATCH: heartline reaches the server's total.
+┌──────────────────────┬─────────────┬───────────────────┬────────────┐
+│ server total_seconds │ heartline s │ heartline whole s │ difference │
+├──────────────────────┼─────────────┼───────────────────┼────────────┤
+│ 750                  │ 750.000     │ 750               │ +0         │
+└──────────────────────┴─────────────┴───────────────────┴────────────┘
+window 2023-11-14 09:00:00Z to 2023-11-14 12:47:30Z (both ends included)
+11 heartbeats counted
+engine hackatime (documented), timeout 120 s
+```
+
+A difference exits with status 1, names the larger side and lists what to look at. Trying another timeout is the quickest way to see whether a mismatch is a timeout question:
+
+```text
+$ heartline verify docs/examples/synthetic-listing.json --timeout 900
+DIFFERENT: heartline is larger by 2700 s.
+┌──────────────────────┬─────────────┬───────────────────┬────────────┐
+│ server total_seconds │ heartline s │ heartline whole s │ difference │
+├──────────────────────┼─────────────┼───────────────────┼────────────┤
+│ 750                  │ 3450.000    │ 3450              │ +2700      │
+└──────────────────────┴─────────────┴───────────────────┴────────────┘
+window 2023-11-14 09:00:00Z to 2023-11-14 12:47:30Z (both ends included)
+11 heartbeats counted
+engine hackatime (documented), timeout 900 s
+  - The server computes the rows and the total from one query, so look at the window, whether the file was cut short, and the 
+timeout (try --timeout).
+  - The engine is only `documented`: it has not been compared with the upstream query.
+```
+
+How to read a result. The server's total is a whole number, so heartline rounds its own float total the same way before comparing (half to the even neighbour, see above). Rows the server had soft-deleted (`deleted_at` set) are left out on import and reported as `deleted`, since the server does not count them either. Any other rejected row is reported too, because it is missing from heartline's total. A match on a real listing is the strongest evidence that the port is right. A mismatch is not proof the server is wrong: until the engine is compared with the upstream query (backlog T014a) it can be the port.
+
 ## Limits of this page
 
 - Only two engines are described. A third, ported from Wakapi's `getLive`, is planned (backlog T019) and will add outcomes such as `split`, a duration cut at midnight or on a change of project.

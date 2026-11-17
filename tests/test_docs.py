@@ -8,7 +8,8 @@ from typer.testing import CliRunner
 
 from heartline.cli import app
 
-DOCS = Path(__file__).parents[1] / "docs"
+ROOT = Path(__file__).parents[1]
+DOCS = ROOT / "docs"
 BLOCK = re.compile(r"```text\n(\$ heartline [^\n]*)\n(.*?)```", re.DOTALL)
 
 # The width the example output in docs/durations.md was captured at.
@@ -30,12 +31,19 @@ def synthetic_day(tmp_path_factory):
 
 
 def test_the_durations_page_has_examples():
-    assert len(examples("durations.md")) == 2
+    assert len(examples("durations.md")) == 4
 
 
 @pytest.mark.parametrize(("command", "shown"), examples("durations.md"))
 def test_durations_examples_match_the_command(synthetic_day, command, shown):
     arguments = command.removeprefix("$ heartline ").split()
-    result = runner.invoke(app, [*arguments, "--db", str(synthetic_day)])
-    assert result.exit_code == 0, result.output
+    if arguments[0] == "verify":
+        # `verify` reads a file named relative to the repository and has no database. A mismatch
+        # exits with status 1, which the page says.
+        arguments = [str(ROOT / part) if part.startswith("docs/") else part for part in arguments]
+        result = runner.invoke(app, arguments)
+        assert result.exit_code in (0, 1), result.output
+    else:
+        result = runner.invoke(app, [*arguments, "--db", str(synthetic_day)])
+        assert result.exit_code == 0, result.output
     assert result.output.rstrip() == shown.rstrip()
