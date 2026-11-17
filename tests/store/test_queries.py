@@ -1,0 +1,113 @@
+import pytest
+
+from factories import heartbeat
+from heartline.store.imports import create_import, record_rejects
+from heartline.store.insert import insert_batch
+from heartline.store.queries import HEAD_COLUMNS, Reject, head, rejects, stats
+
+BASE = 1_700_000_000.0
+
+
+@pytest.fixture
+def loaded(migrated):
+    """Four heartbeats for `me` (one without an editor) and one for `other`."""
+    mine = create_import(migrated, "me", "hackatime-export")
+    insert_batch(
+        migrated,
+        mine,
+        "me",
+        [
+            heartbeat(time=BASE + 30, editor="vscode", category="coding"),
+            heartbeat(time=BASE, editor="vscode", category="coding"),
+            heartbeat(time=BASE + 10, editor="claude-code", category="ai coding", type="app"),
+            heartbeat(time=BASE + 20, editor=None, category="coding"),
+        ],
+    )
+    other = create_import(migrated, "other", "wakatime-dump")
+    insert_batch(
+        migrated, other, "other", [heartbeat(time=BASE + 99, source_format="wakatime-dump")]
+    )
+    return migrated
+
+
+class TestStats:
+    def test_totals_and_the_time_range(self, loaded):
+        result = stats(loaded, "me")
+        assert (result.rows, result.first, result.last) == (4, BASE, BASE + 30)
+
+    def test_counts_most_common_first_with_a_null_group(self, loaded):
+        counts = stats(loaded, "me").counts
+        assert counts["editor"] == [("vscode", 2), ("claude-code", 1), (None, 1)]
+        assert counts["category"] == [("coding", 3), ("ai coding", 1)]
+        assert counts["type"] == [("file", 3), ("app", 1)]
+        assert counts["source_format"] == [("hackatime-export", 4)]
+
+    def test_ties_are_in_alphabetical_order(self, loaded):
+        insert_batch(
+            loaded,
+            create_import(loaded, "t", "x"),
+            "t",
+            [heartbeat(time=BASE, editor="b"), heartbeat(time=BASE + 1, editor="a")],
+        )
+        assert stats(loaded, "t").counts["editor"] == [("a", 1), ("b", 1)]
+
+    def test_no_subject_means_every_subject(self, loaded):
+        result = stats(loaded)
+        assert (result.rows, result.last) == (5, BASE + 99)
+        assert dict(result.counts["source_format"]) == {"hackatime-export": 4, "wakatime-dump": 1}
+
+    def test_a_subject_with_no_rows(self, loaded):
+        result = stats(loaded, "nobody")
+        assert (result.rows, result.first, result.last) == (0, None, None)
+        assert all(group == [] for group in result.counts.values())
+
+
+class TestHead:
+    def test_rows_come_in_time_order_with_the_head_columns(self, loaded):
+        rows = head(loaded, "me", 10)
+        assert [row[0] for row in rows] == [BASE, BASE + 10, BASE + 20, BASE + 30]
+        assert len(rows[0]) == len(HEAD_COLUMNS)
+
+    def test_the_limit_is_honoured(self, loaded):
+        assert len(head(loaded, "me", 2)) == 2
+
+    def test_equal_times_keep_file_order(self, loaded):
+        batch = [heartbeat(time=BASE, entity=f"/f{i}.py") for i in range(3)]
+        insert_batch(loaded, create_import(loaded, "ties", "x"), "ties", batch)
+        assert [row[3] for row in head(loaded, "ties")] == ["/f0.py", "/f1.py", "/f2.py"]
+
+    def test_no_subject_means_every_subject(self, loaded):
+        assert len(head(loaded, None, 50)) == 5
+
+
+class TestRejects:
+    @pytest.fixture
+    def with_rejects(self, migrated):
+        first, second = create_import(migrated, "me", "x"), create_import(migrated, "me", "x")
+        record_rejects(migrated, first, [(4, "b", {"n": 4}), (1, "a", {"n": 1})])
+        record_rejects(migrated, second, [(0, "c", [1])])
+        return migrated, first, second
+
+    def test_ordered_by_import_then_row(self, with_rejects):
+        con, first, second = with_rejects
+        assert [(r.import_id, r.row_index) for r in rejects(con)] == [
+            (first, 1),
+            (first, 4),
+            (second, 0),
+        ]
+
+    def test_filtered_to_one_import(self, with_rejects):
+        con, first, _ = with_rejects
+        assert [r.error for r in rejects(con, first)] == ["a", "b"]
+
+    def test_the_limit_is_honoured(self, with_rejects):
+        con, _, _ = with_rejects
+        assert len(rejects(con, limit=2)) == 2
+
+    def test_the_raw_row_comes_back_as_json_text(self, with_rejects):
+        con, _, second = with_rejects
+        assert rejects(con, second) == [Reject(second, 0, "c", "[1]")]
+
+    def test_an_import_without_rejects(self, with_rejects):
+        con, _, _ = with_rejects
+        assert rejects(con, 999) == []
