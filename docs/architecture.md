@@ -193,4 +193,83 @@ Risks and how they are handled:
 - **No unique index on `dedupe_key`.** DuckDB's ART indexes add memory and slow bulk loads. Instead, each import stages its batch in a temp table and runs `INSERT ... SELECT ... WHERE NOT EXISTS` against `(subject, dedupe_key)`, inside one transaction, ordered by `(time, seq)` so zone maps stay tight. T004 benchmarks this against a primary key at 5 million rows before locking it in. I did not benchmark either.
 - **Default location.** `./heartline.duckdb`, gitignored, overridable with `--db` or `HEARTLINE_DB`. No `platformdirs` dependency.
 
+## 6. Libraries
+
+Versions are the ones resolved on 2026-11-18. A library is added to `pyproject.toml` by the first item that needs it, not before. Today only `typer`, `pytest` and `ruff` are installed.
+
+| Need | Choice | Why | Rejected |
+|---|---|---|---|
+| CLI | Typer 0.29.1 (Rich output included) | Type-hint driven, about 20 subcommands without boilerplate. Built on Click. | argparse (verbose at this size), plain Click (more boilerplate for the same result), Fire and cyclopts (less familiar, so more worker mistakes) |
+| Models and validation | pydantic 2.14.3 | Coercion plus per-field error messages for the `rejects` table, JSON Schema, and FastAPI uses the same models. It already came in as a typer dependency in the scaffold, and T002 adds it directly. | hand-written dataclasses (no coercion or error reporting), msgspec (faster, less familiar, revisit only if the ingest benchmark in T004 misses its target) |
+| Store and query | duckdb 2.0.0 | Section 5. | see section 5 |
+| Dataframes | polars 2.1.0, only where SQL is awkward (feature assembly, Parquet metadata). pyarrow 26.0.1 for DuckDB's Arrow conversions. | Lazy, fast, good Parquet support, converts to and from DuckDB without copying. | pandas (heavier and copy-heavy, no one needs it), Dask and Spark (wrong scale). T-items confirm pyarrow is actually required before keeping it. |
+| Streaming JSON | ijson 3.6.0 plus stdlib `zipfile` and `gzip` | Dumps can be gigabytes. Hackatime itself streams imports (Oj SAJ, batches of 50,000). Whether the fast C backend has a Windows wheel is unchecked, T005 checks. | `json.load` (memory), DuckDB `read_json` (one object per file is capped by `maximum_object_size` and parsed whole, and a zip needs unpacking anyway) |
+| Time zones | stdlib `zoneinfo` plus `tzdata 2026.6` on Windows | `ZoneInfo('Asia/Kolkata')` raised `ZoneInfoNotFoundError` on this Windows machine without `tzdata`. Dependency line: `tzdata; sys_platform == 'win32'`. DuckDB SQL uses its own bundled ICU, verified here. | pytz, pendulum |
+| Web API (milestone 7) | FastAPI 0.163.2, uvicorn 0.54.0, httpx 0.28.1 (test client, dev only) | Pydantic models become an OpenAPI spec that generates the frontend's TypeScript types. | Flask (types by hand), Django (heavy), Streamlit, Dash and marimo (repo rules call for an npm frontend, and the zoomable timeline needs custom interaction) |
+| Frontend (milestone 7) | Vite 8.3.8, React 19.3.1, TypeScript 7.0.2, ECharts 6.1.0, vitest 5.1.0, openapi-typescript 7.13.0 | ECharts draws on canvas, has `dataZoom` and a `large` mode, and supports custom series for session bands. React is chosen because it is the most familiar stack to later workers. Whether these versions work together is unchecked, T046 finds out by building. | uPlot (great line charts, no bands), vis-timeline (DOM-based, tends to struggle with tens of thousands of items, not tested here), Plotly.js (large bundle), raw D3 (more code to write), Vue or Svelte (no gain) |
+| Tests | pytest 9.2.0, hypothesis 6.170.15, syrupy 7.0.2 (snapshots for goldens), pytest-cov 7.1.0, import-linter 2.16 | Section 8. | unittest, hand-rolled golden helpers |
+| Lint and format | ruff 0.17.5, already configured | One tool for both. | black, isort, flake8 |
+| Docs site (milestone 9) | decide in T061 | `mkdocs-material` resolves to 9.8.1, but I recall its maintainers moving to a successor project in late 2025. That is from memory and unverified, so check before choosing. | choosing now |
+
+Deliberately not added: a logging framework (stdlib `logging` only), a config library (CLI options and env vars are enough), an ORM (SQL is the product), retry helpers, `orjson` (add only if profiling shows `json` is the bottleneck), `platformdirs`.
+
+## 7. Duration engines
+
+### 7.1 Contract
+
+An engine takes a heartbeat relation and returns a **credit table**: one row per heartbeat except the first of each partition, saying how many seconds that heartbeat's gap earned. Totals, per-project breakdowns and per-day numbers are plain SQL aggregates on top of the credit table, so every engine gets them for free and engines differ only in how credit is assigned.
+
+```python
+@dataclass(frozen=True)
+class EngineParams:
+    timeout_s: float | None = None        # None means the engine's default
+    group_by: tuple[str, ...] = ()        # heartbeat columns, e.g. ("project",)
+    tz: str = "UTC"                       # engines that split on local midnight
+    window: tuple[float, float] | None = None   # [start, end) epoch seconds
+    scope: str = "all"                    # named predicate, section 7.2
+
+class DurationEngine(Protocol):
+    name: ClassVar[str]
+    fidelity: ClassVar[Literal["reference-sql", "reference-code", "documented"]]
+    default_timeout_s: ClassVar[float]
+    def credits(self, con, relation: str, params: EngineParams) -> DuckDBPyRelation: ...
+```
+
+Credit table columns: the `group_by` columns, `owner_seq` (the heartbeat whose attributes receive the credit), `prev_seq`, `time`, `gap_s`, `credit_s`, and `outcome` (`first`, `joined`, `capped`, `dropped`, `split`). `lost_s = gap_s - credit_s` is derived. `owner_seq` is explicit because engines disagree about ownership: Hackatime credits the later heartbeat of a pair (the row whose `time` is `duration_end`), Wakapi credits the duration that is being extended, which belongs to the earlier one. Per-project numbers depend on that.
+
+`registry.py` holds `ENGINES: dict[str, DurationEngine]`. The CLI's `--engine` choices come from it. Entry-point plugins are not built until someone needs them.
+
+### 7.2 Engines
+
+| Engine | Rule | Default timeout | Fidelity | Implementation |
+|---|---|---|---|---|
+| `hackatime` | `credit = LEAST(gap, timeout)` for every gap. `first` credits 0. Order by `(time, seq)`. | 120 s | `reference-sql`: three vendored queries (below) | SQL in DuckDB |
+| `wakatime` | `credit = gap` when `gap <= timeout`, else 0 (`dropped`). The `<=` is a reading of "within" in the docs and is flagged as an assumption. | 900 s | `documented`: no open reference. Checked against the FAQ example only. | SQL in DuckDB |
+| `wakapi` | Port of `getLive`: `credit = gap` when `dur < timeout`, else 0. Gap measured from the end of the current duration. A new duration starts on a timeout, a change of project, language, editor, OS, machine, category, AI model, branch or file extension, or a local-midnight crossing (credit 0 across midnight). Heartbeats with type `app` and category `ai coding` are removed first. | 600 s | `reference-code`: Go excerpt vendored in a comment, checked with hand traces | Python loop over an ordered Arrow reader (stateful, so slower, acceptable for an auxiliary engine) |
+
+The three Hackatime queries to vendor from `heartbeatable.rb` (blob `d033bd27`), each as its own `.sql` file under `durations/reference/`:
+- **R1** ungrouped `duration_seconds`: `LAG(time) OVER (ORDER BY time, heartbeats.id)` fed through `with_capped_duration` (`CASE WHEN duration_start IS NULL OR duration_end IS NULL THEN 0 ELSE LEAST(duration_end - duration_start, timeout) END`).
+- **R2** grouped `duration_seconds`: the same with `PARTITION BY group_expr`. Used for per-project and per-day totals. Gaps across groups credit nobody, so the group totals can sum to less than R1.
+- **R3** `durations_by_day`: `LEAST(COALESCE(time - LAG(time) OVER (PARTITION BY user_id ORDER BY time, heartbeats.id), 0), timeout)`, day = `FLOOR((time - range.begin) / 86400)`, separate `ai` column through `FILTER (WHERE NOT ai)`, and the 7 day range limit.
+
+**Scopes.** `EngineParams.scope` selects a named predicate that mirrors a Hackatime scope: `all`, `coding_only` (`category = 'coding'`), `leaderboard_eligible` (`category IN ('coding','ai coding')`, not a browser editor, project not `<<LAST_PROJECT>>`, valid timestamps), `with_valid_timestamps` (`time >= 0 AND time <= 253402300799`). The `no_ai_coding` option used by `stats_controller.rb` is not read yet, T014 reads it before defining the scope. Hackatime's default scopes also drop soft-deleted rows and rows matching `HeartbeatExclusion.visibility_predicate`. That model was not read, so T013 reads it and records whether it can change a total.
+
+**Defaults and boundaries.** Each engine's default timeout comes from its source. `--timeout` overrides any of them, so `hackatime` with 900 s and `wakatime` with 120 s are both expressible and show the rule difference without the timeout difference. Hackatime's `LEAST` has no boundary case. Wakapi's is strict `<`. WakaTime's is unknown.
+
+### 7.3 How exactness is checked
+
+Five layers, strongest last. A layer a worker cannot build is stated, not skipped.
+
+1. **Executable spec, tests only.** About ten lines of plain Python: sort by `(time, seq)`, sum `min(t[i] - t[i-1], timeout)`. It is obviously correct, so it is the thing the SQL port is held to. Hypothesis generates heartbeat lists with ties, duplicates, zero gaps, gaps of exactly the timeout, gaps far above it, one heartbeat and none, shuffled input and shuffled `seq` among equal times. The SQL engine and the spec must agree with `==`, no tolerance. This works because the generated times are multiples of `1/1024` second: at epoch magnitude (about 2^31) that needs 41 mantissa bits of 53, so every difference and every partial sum is exactly representable and summation order cannot matter.
+2. **Hand-computed goldens**, at most a dozen heartbeats each, with the arithmetic written in a comment above the expected value: empty, single, ties, gap of exactly 120 s and of 120.001 s, a 3 hour gap (credits 120), grouped by an interleaved project (shows the lost gap), a day boundary in `Asia/Kolkata` for R2 and R3, the 8 day range error, the WakaTime FAQ example at 10, 15 and 30 minute timeouts, and Wakapi traces done line by line against the Go loop.
+3. **Vendored-fragment check.** Each reference `.sql` file starts with a header naming the upstream repo, commit, blob SHA, Ruby method, the fetch date and the exact substitutions made (`#{timeout}` to a parameter, the scope to a relation name, `::integer` removed). A test asserts that the Ruby SQL fragments copied from the raw file appear in the `.sql` after whitespace normalisation, so a later edit cannot silently change the query.
+4. **Oracle fixtures.** The Hackatime API listing carries the server's own `total_seconds` for a window. `heartline verify <listing.json>` imports the listing, runs R1 on the same window and reports the difference. Unit tests use a synthetic listing with `total_seconds` computed from the spec. A real listing needs the user's API key, which heartline never uses (project.md non-goal), so the user fetches it with `curl` and runs `verify` locally. A real listing can only be committed as a test fixture after it has been through the privacy export. Redaction leaves `time` untouched, so the total still holds.
+5. **Optional Postgres job in CI.** The vendored SQL, unmodified except for the parameter substitutions, runs on a real Postgres against a small `heartbeats` table, and its results must equal the DuckDB port on every golden and property input. Tests skip unless `HEARTLINE_PG_DSN` is set. This is the only way to settle the remaining Postgres-versus-DuckDB questions.
+
+**Rounding.** The server total is `SUM(...)::integer` over float seconds. The vendored SQL drops the cast and Python applies `round()`, which rounds half to even. Observed on duckdb 2.0.0 here: casting a DOUBLE of 0.5, 1.5, 2.5 gives 0, 2, 2 (half to even), while casting a DECIMAL sum of 0.5 gives 1 (half away from zero). So `time` is DOUBLE, never DECIMAL, and a test pins both behaviours. That Postgres rounds `float8::integer` half to even is an assumption, settled by the Postgres job.
+
+**Ties.** Within a partition equal timestamps give zero gaps, so the total depends only on the multiset of times and not on how ties are ordered. `seq` therefore matters only for deterministic per-heartbeat output, and a property test permutes `seq` among ties and expects the same total.
+
+**Explaining differences (T019).** `compare(a, b, params)` joins two credit tables by heartbeat and reports, per `(outcome_a, outcome_b)` pair, the count and the seconds, for example `(capped, dropped)`: Hackatime credited the timeout where Wakapi credited nothing. Grouped Hackatime credits pair differently from the global order, so comparison runs ungrouped.
+
 <!-- end -->
