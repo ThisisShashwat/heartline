@@ -222,16 +222,18 @@ An engine takes a heartbeat relation and returns a **credit table**: one row per
 ```python
 @dataclass(frozen=True)
 class EngineParams:
-    timeout_s: float | None = None        # None means the engine's default
-    group_by: tuple[str, ...] = ()        # heartbeat columns, e.g. ("project",)
-    tz: str = "UTC"                       # engines that split on local midnight
-    window: tuple[float, float] | None = None   # [start, end) epoch seconds
-    scope: str = "all"                    # named predicate, section 7.2
+    timeout_s: float | None = None  # None means the engine's default
+    group_by: tuple[str, ...] = ()  # heartbeat columns, e.g. ("project",)
+    tz: str = "UTC"  # engines that split on local midnight
+    window: tuple[float, float] | None = None  # [start, end) epoch seconds
+    scope: str = "all"  # named predicate, section 7.2
+
 
 class DurationEngine(Protocol):
     name: ClassVar[str]
     fidelity: ClassVar[Literal["reference-sql", "reference-code", "documented"]]
     default_timeout_s: ClassVar[float]
+
     def credits(self, con, relation: str, params: EngineParams) -> DuckDBPyRelation: ...
 ```
 

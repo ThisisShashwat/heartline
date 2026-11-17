@@ -4,7 +4,7 @@ Read these in order to get caught up:
 
 1. [../CLAUDE.md](../CLAUDE.md): the purpose of the repo and the rules every agent follows.
 2. [project.md](project.md): what heartline is, who it is for, and its scope.
-3. [architecture.md](architecture.md): how heartline is built (written by the first worker).
+3. [architecture.md](architecture.md): how heartline is built: research findings, schema, storage, engines, tests, privacy. Written by T001 and binding for later workers.
 4. [backlog.md](backlog.md): what's done, what's next.
 5. [worklog.md](worklog.md): the chronological log of every run, with failures and reasons.
 6. [decisions.md](decisions.md): decisions and rejected options.
