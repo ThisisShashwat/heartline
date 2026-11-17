@@ -20,13 +20,28 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "hypothesis>=6.170.15",
+    "import-linter>=2.16",
     "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
     "ruff>=0.17.5",
+    "syrupy>=7.0.2",
 ]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra --strict-markers --strict-config"
+addopts = "-ra --strict-markers --strict-config -m 'not slow'"
+markers = ["slow: benchmarks and other long tests, excluded by default (run with -m slow)"]
+
+[tool.importlinter]
+root_package = "heartline"
+
+# Dependencies point down this list and never up or sideways (architecture.md section 4).
+# Only packages that exist are listed. Each item that adds a package adds it here.
+[[tool.importlinter.contracts]]
+name = "Layered packages"
+type = "layers"
+layers = ["heartline.cli"]
 
 [tool.ruff]
 line-length = 100
