@@ -59,7 +59,10 @@ class BatchResult(NamedTuple):
 def insert_batch(
     con: duckdb.DuckDBPyConnection, import_id: int, subject: str, rows: Iterable[Heartbeat]
 ) -> BatchResult:
-    """Insert the rows the subject does not have, return how many went in and how many did not."""
+    """Insert the rows the subject does not have, return how many went in and how many did not.
+
+    The batch is one transaction of its own, so call this outside any other transaction.
+    """
     documents = [row.model_dump_json() for row in rows]
     if not documents:
         return BatchResult(0, 0)

@@ -1,0 +1,53 @@
+"""Sample rows for the validation benchmarks. Synthetic."""
+
+# The shape of a Hackatime export row: every column present, most of them null, ISO times.
+EXPORT_ROW = {
+    "source_format": "hackatime-export",
+    "source_row_id": 123456,
+    "time": "2023-11-14T22:13:20+00:00",
+    "created_at": "2023-11-14T22:13:25+00:00",
+    "origin": "direct_entry",
+    "entity": "/home/user/project/src/module/app.py",
+    "type": "file",
+    "category": "coding",
+    "project": "project",
+    "branch": "main",
+    "language": "Python",
+    "editor": "claude-code",
+    "operating_system": "linux",
+    "machine": "workstation",
+    "user_agent": "wakatime/v2.28.4 (linux-6.1-x86_64) go1.24 claude-code/2.1",
+    "is_write": True,
+    "lineno": 12,
+    "lines": 340,
+    "cursorpos": 7,
+    "line_additions": None,
+    "line_deletions": None,
+    "project_root_count": None,
+    "dependencies": [],
+    "ai_model": None,
+    "ai_session": None,
+    "ai_subscription_plan": None,
+    "ai_input_tokens": None,
+    "ai_output_tokens": None,
+    "ai_cached_input_tokens": None,
+    "ai_prompt_length": None,
+    "ai_line_changes": None,
+    "human_line_changes": None,
+}
+
+# The shape of a wakatime-cli row: only the keys that were sent, float time.
+CLI_ROW = {
+    "source_format": "wakatime-cli-json",
+    "time": 1_700_000_000.5,
+    "entity": "/home/user/project/src/module/app.py",
+    "type": "file",
+    "category": "ai coding",
+    "project": "project",
+    "branch": "main",
+    "language": "Python",
+    "is_write": False,
+    "lineno": 12,
+    "lines": 340,
+    "user_agent": "wakatime/v2.28.4 (linux-6.1-x86_64) go1.24 claude-code/2.1",
+}
