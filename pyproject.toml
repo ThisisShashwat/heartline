@@ -9,6 +9,7 @@ authors = [
 requires-python = ">=3.12"
 dependencies = [
     "duckdb>=2,<3",
+    "ijson>=3.6",
     "pydantic>=2.14.3",
     "typer>=0.29.1",
 ]
@@ -44,7 +45,13 @@ root_package = "heartline"
 [[tool.importlinter.contracts]]
 name = "Layered packages"
 type = "layers"
-layers = ["heartline.cli", "heartline.commands", "heartline.store", "heartline.model"]
+layers = [
+    "heartline.cli",
+    "heartline.commands",
+    "heartline.ingest",
+    "heartline.store",
+    "heartline.model",
+]
 
 [tool.ruff]
 line-length = 100

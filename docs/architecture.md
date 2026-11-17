@@ -138,7 +138,7 @@ src/heartline/
   model/             heartbeat.py (pydantic Heartbeat, normalize_time), vocab.py (categories, types)
   store/             connect.py, migrate.py, info.py, migrations/NNNN_*.sql, insert.py,
                      imports.py, sql/*.sql (queries too long to inline), queries.py
-  ingest/            container.py (zip/gzip/plain), detect.py, useragent.py,
+  ingest/            container.py (zip/gzip/plain), stream.py (ijson), detect.py, useragent.py,
                      formats/{hackatime_export,hackatime_api,wakatime_dump,wakatime_cli}.py,
                      runner.py (file -> parsed batches -> store)
   durations/         base.py (EngineParams, DurationEngine), registry.py, hackatime.py,
@@ -259,7 +259,7 @@ Versions are the ones resolved on 2026-11-18. A library is added to `pyproject.t
 | Models and validation | pydantic 2.14.3 | Coercion plus per-field error messages for the `rejects` table, JSON Schema, and FastAPI uses the same models. It already came in as a typer dependency in the scaffold, and T003 adds it directly. | hand-written dataclasses (no coercion or error reporting), msgspec (measured in T006: its core is 4 to 6 times faster than pydantic's, but the cleaning in front of it caps both and its gain behind the same cleaner is not established, 0.8 to 2.5 times over three runs in T006, and 1.5 to 1.6 times on an export row after T006a, under the 2 times bar, see section 5) |
 | Store and query | duckdb 2.0.0 | Section 5. | see section 5 |
 | Dataframes | polars 2.1.0, only where SQL is awkward (feature assembly, Parquet metadata). pyarrow 26.0.1 for DuckDB's Arrow conversions. | Lazy, fast, good Parquet support, converts to and from DuckDB without copying. | pandas (heavier and copy-heavy, no one needs it), Dask and Spark (wrong scale). T-items confirm pyarrow is actually required before keeping it. |
-| Streaming JSON | ijson 3.6.0 plus stdlib `zipfile` and `gzip` | Dumps can be gigabytes. Hackatime itself streams imports (Oj SAJ, batches of 50,000). Whether the fast C backend has a Windows wheel is unchecked, T007 checks. | `json.load` (memory), DuckDB `read_json` (one object per file is capped by `maximum_object_size` and parsed whole, and a zip needs unpacking anyway) |
+| Streaming JSON | ijson 3.6.0 plus stdlib `zipfile` and `gzip` | Dumps can be gigabytes. Hackatime itself streams imports (Oj SAJ, batches of 50,000). On Windows, T007 found that ijson 3.6.0 installs from a wheel and its C backend (`yajl2_c`) is the active one. `iter_items` passes `use_float=True` (ijson returns `Decimal` for fractions otherwise) and a `read_size` that sets ijson's `buf_size`. | `json.load` (memory), DuckDB `read_json` (one object per file is capped by `maximum_object_size` and parsed whole, and a zip needs unpacking anyway) |
 | Time zones | stdlib `zoneinfo` plus `tzdata 2026.6` on Windows | `ZoneInfo('Asia/Kolkata')` raised `ZoneInfoNotFoundError` on this Windows machine without `tzdata`. Dependency line: `tzdata; sys_platform == 'win32'`. DuckDB SQL uses its own bundled ICU, verified here. | pytz, pendulum |
 | Web API (milestone 7) | FastAPI 0.163.2, uvicorn 0.54.0, httpx 0.28.1 (test client, dev only) | Pydantic models become an OpenAPI spec that generates the frontend's TypeScript types. | Flask (types by hand), Django (heavy), Streamlit, Dash and marimo (repo rules call for an npm frontend, and the zoomable timeline needs custom interaction) |
 | Frontend (milestone 7) | Vite 8.3.8, React 19.3.1, TypeScript 7.0.2, ECharts 6.1.0, vitest 5.1.0, openapi-typescript 7.13.0 | ECharts draws on canvas, has `dataZoom` and a `large` mode, and supports custom series for session bands. React is chosen because it is the most familiar stack to later workers. Whether these versions work together is unchecked, T048 finds out by building. | uPlot (great line charts, no bands), vis-timeline (DOM-based, tends to struggle with tens of thousands of items, not tested here), Plotly.js (large bundle), raw D3 (more code to write), Vue or Svelte (no gain) |
@@ -436,8 +436,8 @@ Each item names what settles it.
 | `no_ai_coding` predicate in `stats_controller.rb` | T016 |
 | Postgres `float8::integer` rounding and window semantics versus DuckDB | Postgres CI job, T062 |
 | WakaTime server algorithm, including whether the boundary is `<` or `<=` | cannot be settled, only documented |
-| ijson C backend wheel on Windows | T007 |
-| Dedupe by anti-join versus a primary key at 5 million rows | T006 benchmark |
+| ijson C backend wheel on Windows | settled in T007: wheel installs, `yajl2_c` active (Windows 10, CPython 3.12) |
+| Dedupe by anti-join versus a primary key at 5 million rows | settled in T006 (anti-join) and T006b (time range), section 5 |
 | `ai_session` equals the Claude `session_id` | T028 and T034 |
 | Frontend toolchain compatibility (TypeScript 7, Vite 8, React 19, ECharts 6) | T048 builds it |
 | Docs-site tool (mkdocs-material maintenance status) | T063 |
