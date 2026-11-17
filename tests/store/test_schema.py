@@ -55,6 +55,15 @@ def test_every_model_field_is_a_column_with_the_same_type_and_nullability(column
     assert stored == model_columns()
 
 
+def test_no_column_in_the_database_uses_timestamptz(migrated):
+    # DuckDB's Python client needs pytz, which is not a dependency, to return TIMESTAMPTZ values.
+    found = migrated.execute(
+        "SELECT table_name, column_name FROM information_schema.columns "
+        "WHERE data_type = 'TIMESTAMP WITH TIME ZONE'"
+    ).fetchall()
+    assert found == []
+
+
 def test_store_owned_columns_are_exactly_the_ones_the_model_lacks(columns):
     assert set(columns) - set(model_columns()) == set(STORE_OWNED)
     for name, data_type in STORE_OWNED.items():
