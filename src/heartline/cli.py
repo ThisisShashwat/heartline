@@ -1,8 +1,10 @@
 import typer
 
 from heartline import __version__
+from heartline.commands import db
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
+app.add_typer(db.app, name="db")
 
 
 def _print_version(value: bool) -> None:
