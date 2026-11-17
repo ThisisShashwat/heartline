@@ -5,8 +5,9 @@ stdin array, and of a `heartbeats.bulk` request body. Every element is the JSON 
 `heartbeat.Heartbeat` in `pkg/heartbeat/heartbeat.go`, read at wakatime-cli v2.28.4. Fields tagged
 `omitempty` are absent when empty, and absent means NULL here.
 
-`editor`, `operating_system` and `ai_model` are not in the JSON. They come from `user_agent`, and
-the parser for that is T009a, so until it exists they stay NULL for this format.
+`editor`, `operating_system` and `ai_model` are not in the JSON. Hackatime derives them from
+`user_agent`, so this reader does too, with a port of its parser (`ingest/useragent.py`). A user
+agent that does not parse leaves all three NULL.
 """
 
 from collections.abc import Iterator
@@ -14,6 +15,7 @@ from typing import BinaryIO
 
 from heartline.ingest.rows import Rejected, map_row
 from heartline.ingest.stream import iter_items
+from heartline.ingest.useragent import derived_columns
 from heartline.model.heartbeat import Heartbeat
 
 SOURCE_FORMAT = "wakatime-cli-json"
@@ -55,4 +57,8 @@ def read(stream: BinaryIO) -> Iterator[Heartbeat | Rejected]:
 
 
 def parse_row(index: int, raw: object) -> Heartbeat | Rejected:
-    return map_row(index, raw, SOURCE_FORMAT, ACCEPTED)
+    return map_row(index, raw, SOURCE_FORMAT, ACCEPTED, derive=derive_from_user_agent)
+
+
+def derive_from_user_agent(raw: dict) -> dict:
+    return derived_columns(raw.get("user_agent"), raw.get("category"))
