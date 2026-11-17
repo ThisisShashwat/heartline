@@ -9,9 +9,15 @@ from factories import heartbeat
 from heartline.model.heartbeat import Heartbeat
 from heartline.store.imports import create_import
 from heartline.store.insert import MODEL_COLUMNS, BatchResult, insert_batch
-from heartline.store.migrate import migrate
 
 BASE = 1_700_000_000.0
+
+
+@pytest.fixture
+def migrated(shared):
+    """Shadows the conftest fixture: the module's shared database with its heartbeats cleared."""
+    shared.execute("DELETE FROM heartbeats")
+    return shared
 
 
 def stored(con, columns="time"):
@@ -184,14 +190,6 @@ KEY_FREE_FIELDS = {"source_format", "source_row_id", "created_at", "origin"}
 # Each insert_batch call costs about 50 ms of DuckDB planning however small the batch is, so the
 # properties below run 25 examples on one shared connection instead of the profile's 100 or 200.
 SLOW_PROPERTY = settings(deadline=None, max_examples=25)
-
-
-@pytest.fixture(scope="module")
-def shared():
-    con = duckdb.connect()
-    migrate(con)
-    yield con
-    con.close()
 
 
 def empty(con) -> int:

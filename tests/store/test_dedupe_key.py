@@ -40,6 +40,13 @@ PAIRS = {
 }  # fmt: skip
 
 
+@pytest.fixture
+def migrated(shared):
+    """Shadows the conftest fixture: the module's shared database with its heartbeats cleared."""
+    shared.execute("DELETE FROM heartbeats")
+    return shared
+
+
 def key(con, parts):
     return con.execute("SELECT dedupe_key(?)", [parts]).fetchone()[0]
 
