@@ -49,6 +49,7 @@ type = "layers"
 layers = [
     "heartline.cli",
     "heartline.commands",
+    "heartline.durations",
     "heartline.ingest",
     "heartline.store",
     "heartline.model",

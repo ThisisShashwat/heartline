@@ -1,0 +1,53 @@
+"""The engine contract (architecture.md section 7.1).
+
+An engine reads a relation of ONE subject's heartbeats and returns a credit table with a row for
+every heartbeat: the seconds its gap earned and why. Totals, breakdowns and per-day numbers are
+plain SQL aggregates on top, so engines differ only in how credit is assigned. No row order is
+promised, so a caller that needs one sorts.
+"""
+
+import math
+from dataclasses import dataclass
+from typing import ClassVar, Literal, Protocol
+
+import duckdb
+
+Fidelity = Literal["reference-sql", "reference-code", "documented"]
+
+# `first` starts a partition and credits 0. `joined` credits the whole gap, `capped` the timeout
+# in place of a longer gap (Hackatime). `dropped` credits nothing for a gap beyond the timeout and
+# `split` is a gap an engine cuts for another reason, such as a change of project (Wakapi).
+OUTCOMES = ("first", "joined", "capped", "dropped", "split")
+
+# `owner_seq` is the heartbeat whose attributes receive the credit. Engines disagree about that:
+# Hackatime credits the later heartbeat of a pair, Wakapi the duration being extended.
+CREDIT_COLUMNS = ("owner_seq", "prev_seq", "time", "gap_s", "credit_s", "outcome")
+
+
+@dataclass(frozen=True)
+class EngineParams:
+    timeout_s: float | None = None  # None means the engine's default
+    group_by: tuple[str, ...] = ()  # heartbeat columns, e.g. ("project",)
+    tz: str = "UTC"  # engines that split on local midnight
+    window: tuple[float, float] | None = None  # [start, end) epoch seconds
+    scope: str = "all"  # a named predicate, architecture.md section 7.2
+
+    def __post_init__(self):
+        if self.timeout_s is not None and not (0 < self.timeout_s < math.inf):
+            raise ValueError(f"timeout_s must be a positive number, got {self.timeout_s!r}")
+
+
+class DurationEngine(Protocol):
+    name: ClassVar[str]
+    fidelity: ClassVar[Fidelity]
+    default_timeout_s: ClassVar[float]
+
+    def credits(
+        self, con: duckdb.DuckDBPyConnection, relation: str, params: EngineParams
+    ) -> duckdb.DuckDBPyRelation:
+        """The credit table (`CREDIT_COLUMNS`) of the heartbeats in `relation`, a table or view."""
+        ...
+
+
+def timeout_of(engine: DurationEngine, params: EngineParams) -> float:
+    return engine.default_timeout_s if params.timeout_s is None else params.timeout_s

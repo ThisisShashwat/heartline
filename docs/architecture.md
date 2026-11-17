@@ -277,7 +277,7 @@ Deliberately not added: a logging framework (stdlib `logging` only), a config li
 
 ### 7.1 Contract
 
-An engine takes a heartbeat relation and returns a **credit table**: one row per heartbeat except the first of each partition, saying how many seconds that heartbeat's gap earned. Totals, per-project breakdowns and per-day numbers are plain SQL aggregates on top of the credit table, so every engine gets them for free and engines differ only in how credit is assigned.
+An engine takes a relation holding one subject's heartbeats (a table or view name, narrowed by `window` and `scope`) and returns a **credit table**: one row per heartbeat, saying how many seconds that heartbeat's gap earned. The first heartbeat of each partition has outcome `first` and credits 0 (T014 fixed an earlier "except the first", which contradicted the outcome list). No row order is promised. Totals, per-project breakdowns and per-day numbers are plain SQL aggregates on top of the credit table, so every engine gets them for free and engines differ only in how credit is assigned.
 
 ```python
 @dataclass(frozen=True)
@@ -305,7 +305,7 @@ Credit table columns: the `group_by` columns, `owner_seq` (the heartbeat whose a
 
 | Engine | Rule | Default timeout | Fidelity | Implementation |
 |---|---|---|---|---|
-| `hackatime` | `credit = LEAST(gap, timeout)` for every gap. `first` credits 0. Order by `(time, seq)`. | 120 s | `reference-sql`: three vendored queries (below) | SQL in DuckDB |
+| `hackatime` | `credit = LEAST(gap, timeout)` for every gap. `first` credits 0. Order by `(time, seq)`. | 120 s | `reference-sql`: three vendored queries (below). **Until T014a vendors R1 the label is `documented`**: R1 is a port of the rule above, tested against the executable spec (`durations/sql/hackatime_ungrouped.sql`) | SQL in DuckDB |
 | `wakatime` | `credit = gap` when `gap <= timeout`, else 0 (`dropped`). The `<=` is a reading of "within" in the docs and is flagged as an assumption. | 900 s | `documented`: no open reference. Checked against the FAQ example only. | SQL in DuckDB |
 | `wakapi` | Port of `getLive`: `credit = gap` when `dur < timeout`, else 0. Gap measured from the end of the current duration. A new duration starts on a timeout, a change of project, language, editor, OS, machine, category, AI model, branch or file extension, or a local-midnight crossing (credit 0 across midnight). Heartbeats with type `app` and category `ai coding` are removed first. | 600 s | `reference-code`: Go excerpt vendored in a comment, checked with hand traces | Python loop over an ordered Arrow reader (stateful, so slower, acceptable for an auxiliary engine) |
 
