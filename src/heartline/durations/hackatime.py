@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, ClassVar
 
 from heartline.durations.base import EngineParams, Fidelity, timeout_of
 from heartline.durations.render import render
+from heartline.durations.scopes import VALID_TIMESTAMPS
 
 if TYPE_CHECKING:
     import duckdb
@@ -18,18 +19,24 @@ if TYPE_CHECKING:
 
 class Hackatime:
     name: ClassVar[str] = "hackatime"
-    # Becomes "reference-sql" when T014a and T016a vendor the upstream queries and the fragment
-    # test of T015a exists.
-    fidelity: ClassVar[Fidelity] = "documented"
+    # The ungrouped total is held to the vendored query in durations/reference/ on every generated
+    # input (tests/durations/test_reference.py). Grouping is compared in T016a.
+    fidelity: ClassVar[Fidelity] = "reference-sql"
     default_timeout_s: ClassVar[float] = 120.0
     description: ClassVar[str] = (
         "Every gap between consecutive heartbeats earns the lesser of the gap and the timeout, "
-        "so a long gap still earns the timeout. Written from the rule in Hackatime's source, "
-        "not yet compared with its query."
+        "so a long gap still earns the timeout. The total matches Hackatime's own query, copied "
+        "from its source, on every input tested."
     )
 
     def credits(
         self, con: duckdb.DuckDBPyConnection, relation: str, params: EngineParams
     ) -> duckdb.DuckDBPyRelation:
-        sql = render("hackatime_credits.sql", relation, params, timeout_of(self, params))
+        sql = render(
+            "hackatime_credits.sql",
+            relation,
+            params,
+            timeout_of(self, params),
+            valid=VALID_TIMESTAMPS,
+        )
         return con.sql(sql)

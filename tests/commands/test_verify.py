@@ -42,7 +42,7 @@ def test_a_matching_listing_exits_zero(tmp_path):
     assert "MATCH: heartline reaches the server's total." in result.output
     assert ["190", "190.000", "190", "+0"] in table_rows(result.output)
     assert "5 heartbeats counted" in result.output
-    assert "engine hackatime (documented), timeout 120 s" in result.output
+    assert "engine hackatime (reference-sql), timeout 120 s" in result.output
 
 
 def test_a_tampered_listing_exits_one_and_says_who_is_larger(tmp_path):
@@ -52,7 +52,7 @@ def test_a_tampered_listing_exits_one_and_says_who_is_larger(tmp_path):
     assert ["200", "190.000", "190", "-10"] in table_rows(result.output)
     flat = " ".join(result.output.split())
     assert "look at the window" in flat
-    assert "only `documented`" in flat
+    assert "only `" not in flat  # the engine is held to the upstream query, so no caveat
 
 
 def test_when_heartline_is_larger(tmp_path):
@@ -84,7 +84,7 @@ def test_json(tmp_path):
     assert data["difference_s"] == -10
     assert data["window"] == [EPOCH - 10, EPOCH + 1000]
     assert (data["heartbeats"], data["deleted"], data["rejected"]) == (5, 0, 0)
-    assert data["fidelity"] == "documented"
+    assert data["fidelity"] == "reference-sql"
 
 
 def test_rejected_rows_are_named_as_a_possible_cause(tmp_path):

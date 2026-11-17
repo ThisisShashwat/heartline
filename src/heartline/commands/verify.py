@@ -82,10 +82,6 @@ def _causes(result: Verification) -> list[str]:
         "The server computes the rows and the total from one query, so look at the window, "
         "whether the file was cut short, and the timeout (try --timeout)."
     )
-    if result.fidelity == "documented":
-        causes.append(
-            "The engine is only `documented`: it has not been compared with the upstream query."
-        )
     return [f"  - {cause}" for cause in causes]
 
 

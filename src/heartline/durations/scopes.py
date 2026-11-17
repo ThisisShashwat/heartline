@@ -5,8 +5,11 @@ Each mirrors a Hackatime scope. The SQL is a fixed string chosen by name, never 
 the upstream code (backlog T016a).
 """
 
+# Hackatime's `with_valid_timestamps`. Its `duration_seconds` applies it first, under every scope.
+VALID_TIMESTAMPS = "time >= 0 AND time <= 253402300799"
+
 SCOPES = {
     "all": "TRUE",
     "coding_only": "category = 'coding'",
-    "with_valid_timestamps": "time >= 0 AND time <= 253402300799",
+    "with_valid_timestamps": VALID_TIMESTAMPS,
 }

@@ -50,7 +50,7 @@ def test_a_listing_whose_total_comes_from_the_spec_matches(tmp_path):
     assert (result.server_s, result.computed_whole_s, result.difference_s) == (190, 190, 0)
     assert result.matches
     assert (result.heartbeats, result.deleted, result.rejected) == (5, 0, 0)
-    assert result.fidelity == "documented"
+    assert result.fidelity == "reference-sql"
 
 
 def test_a_tampered_total_does_not_match(tmp_path):
@@ -103,7 +103,7 @@ def test_an_empty_listing_totals_zero(tmp_path):
     # No heartbeat in the file is a valid listing: the server's total is 0 and so is ours.
     result = verify_listing(listing(tmp_path, [], total=0))
     assert (result.heartbeats, result.computed_s, result.matches) == (0, 0.0, True)
-    assert result.fidelity == "documented"
+    assert result.fidelity == "reference-sql"
     assert not verify_listing(listing(tmp_path, [], total=7)).matches
 
 

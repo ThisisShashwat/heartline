@@ -39,7 +39,7 @@ def test_the_sides_carry_totals_labels_and_timeouts(day):
     result = compare(day, "heartbeats", "hackatime", "wakatime", EngineParams())
     assert (result.a.engine, result.a.fidelity, result.a.timeout_s, result.a.credited_s) == (
         "hackatime",
-        "documented",
+        "reference-sql",
         120.0,
         750.0,
     )

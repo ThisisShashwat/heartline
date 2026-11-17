@@ -75,8 +75,8 @@ class TestTotals:
 
     def test_the_engine_and_how_far_to_trust_it_are_printed(self, db):
         output = " ".join(durations(db).output.split())  # Rich wraps long lines
-        assert "hackatime (documented), timeout 120 s, subject me" in output
-        assert "not yet compared with its query" in output
+        assert "hackatime (reference-sql), timeout 120 s, subject me" in output
+        assert "matches Hackatime's own query" in output
 
     def test_the_wakatime_engine(self, db):
         # Gaps within 900 s count whole: 30 + 30 + 30 + 310 + 10 = 410. The 29,590 s gap is dropped.
@@ -167,7 +167,7 @@ class TestJson:
         data = as_json(db)
         assert data["subject"] == "me"
         assert data["engine"] == "hackatime"
-        assert data["fidelity"] == "documented"
+        assert data["fidelity"] == "reference-sql"
         assert data["timeout_s"] == 120.0
         assert data["total"] == {
             "heartbeats": 7,
@@ -230,8 +230,8 @@ class TestCompare:
     def test_the_labels_and_timeouts_are_printed(self, db):
         output = " ".join(compared(db, "hackatime", "wakatime").output.split())
         assert (
-            "hackatime (documented, timeout 120 s) against wakatime (documented, timeout 900 s), "
-            "subject me" in output
+            "hackatime (reference-sql, timeout 120 s) against "
+            "wakatime (documented, timeout 900 s), subject me" in output
         )
 
     def test_one_timeout_for_both(self, db):
@@ -271,7 +271,7 @@ class TestCompare:
         assert data["subject"] == "me"
         assert data["a"] == {
             "engine": "hackatime",
-            "fidelity": "documented",
+            "fidelity": "reference-sql",
             "timeout_s": 120.0,
             "credited_s": 340.0,
             "server_s": 340,

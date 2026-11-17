@@ -8,7 +8,7 @@ An engine looks at one subject's heartbeats in time order and gives each one a c
 
 | Engine | A gap earns | Default timeout | How far to trust it |
 |---|---|---|---|
-| `hackatime` | the lesser of the gap and the timeout, so a long gap still earns the timeout | 120 s | `documented`: written from Hackatime's rule, not yet compared with its query (backlog T014a) |
+| `hackatime` | the lesser of the gap and the timeout, so a long gap still earns the timeout | 120 s | `reference-sql`: the total is held to the query copied from Hackatime's source (`src/heartline/durations/reference/`) on every generated input. Grouped credits are compared in backlog T016a |
 | `wakatime` | the whole gap when it is within the timeout, and nothing when it is longer | 900 s | `documented`: follows WakaTime's documentation, which cannot be checked against the closed server |
 
 Three labels exist. `reference-sql` means the engine runs a query copied from the upstream code, `reference-code` a port checked against upstream code by hand, and `documented` a reading of documentation or of the rule only. `heartline durations` prints the label next to every number, so the trust level is never out of sight.
@@ -38,7 +38,7 @@ Import it and compare the two engines. Each engine uses its own default timeout:
 
 ```text
 $ heartline durations compare hackatime wakatime
-hackatime (documented, timeout 120 s) against wakatime (documented, timeout 900 s), subject demo
+hackatime (reference-sql, timeout 120 s) against wakatime (documented, timeout 900 s), subject demo
 ┌───────────┬────────────┬──────────┐
 │ engine    │ credited s │ server s │
 ├───────────┼────────────┼──────────┤
@@ -74,7 +74,7 @@ The two defaults differ, so the table above mixes two causes. `--timeout` applie
 
 ```text
 $ heartline durations compare hackatime wakatime --timeout 900
-hackatime (documented, timeout 900 s) against wakatime (documented, timeout 900 s), subject demo
+hackatime (reference-sql, timeout 900 s) against wakatime (documented, timeout 900 s), subject demo
 ┌───────────┬────────────┬──────────┐
 │ engine    │ credited s │ server s │
 ├───────────┼────────────┼──────────┤
@@ -120,7 +120,7 @@ MATCH: heartline reaches the server's total.
 └──────────────────────┴─────────────┴───────────────────┴────────────┘
 window 2023-11-14 09:00:00Z to 2023-11-14 12:47:30Z (both ends included)
 11 heartbeats counted
-engine hackatime (documented), timeout 120 s
+engine hackatime (reference-sql), timeout 120 s
 ```
 
 A difference exits with status 1, names the larger side and lists what to look at. Trying another timeout is the quickest way to see whether a mismatch is a timeout question:
@@ -135,17 +135,16 @@ DIFFERENT: heartline is larger by 2700 s.
 └──────────────────────┴─────────────┴───────────────────┴────────────┘
 window 2023-11-14 09:00:00Z to 2023-11-14 12:47:30Z (both ends included)
 11 heartbeats counted
-engine hackatime (documented), timeout 900 s
+engine hackatime (reference-sql), timeout 900 s
   - The server computes the rows and the total from one query, so look at the window, whether the file was cut short, and the 
 timeout (try --timeout).
-  - The engine is only `documented`: it has not been compared with the upstream query.
 ```
 
-How to read a result. The server's total is a whole number, so heartline rounds its own float total the same way before comparing (half to the even neighbour, see above). Rows the server had soft-deleted (`deleted_at` set) are left out on import and reported as `deleted`, since the server does not count them either. Any other rejected row is reported too, because it is missing from heartline's total. A match on a real listing is the strongest evidence that the port is right. A mismatch is not proof the server is wrong: until the engine is compared with the upstream query (backlog T014a) it can be the port.
+How to read a result. The server's total is a whole number, so heartline rounds its own float total the same way before comparing (half to the even neighbour, see above). Rows the server had soft-deleted (`deleted_at` set) are left out on import and reported as `deleted`, since the server does not count them either. Any other rejected row is reported too, because it is missing from heartline's total. A match on a real listing is the strongest evidence that the port is right. The engine's SQL already agrees with the query copied from Hackatime's source, so a mismatch most likely comes from the data or the window. One thing no local test can rule out is a difference between the server's Postgres and DuckDB in arithmetic or rounding (architecture.md section 7.3, layer 5).
 
 ## Limits of this page
 
 - Only two engines are described. A third, ported from Wakapi's `getLive`, is planned (backlog T019) and will add outcomes such as `split`, a duration cut at midnight or on a change of project.
-- The example uses made-up heartbeats. It shows how the rules differ, not what any real server credits, and the `documented` label means exactly that.
+- The example uses made-up heartbeats. It shows how the rules differ, not what any real server credits. The `reference-sql` label says the SQL agrees with Hackatime's query, not that a server would agree with this data.
 - A real Hackatime total can also differ from heartline's because the server hides some heartbeats from the default scope (see the exclusion finding in architecture.md section 7.2). heartline cannot see those rules.
 - Comparison runs without `--group-by`: grouped Hackatime pairs gaps differently from the global order, so the heartbeats would not line up one to one.

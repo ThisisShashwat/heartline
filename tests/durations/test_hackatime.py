@@ -2,10 +2,9 @@
 
 import pytest
 from hypothesis import given
-from hypothesis import strategies as st
 
 from durations.spec import BARE, credit_rows, grouped_rows, spec_credits, spec_grouped_credits
-from factories import EPOCH, TICK, dyadic_times, heartbeat, heartbeat_lists
+from factories import EPOCH, TIMEOUTS, dyadic_times, heartbeat, heartbeat_lists
 from heartline.durations.base import CREDIT_COLUMNS, EngineParams
 from heartline.durations.hackatime import Hackatime
 
@@ -252,8 +251,18 @@ def test_the_valid_timestamp_scope_drops_times_outside_the_server_range(load_bar
     assert scoped.count("owner_seq").fetchall() == [(2,)]
 
 
-# Timeouts that are multiples of 1/1024 s keep every sum exact, so the comparisons below use `==`.
-TIMEOUTS = st.sampled_from([1 / TICK, 0.5, 60.0, 120.0, 600.0, 900.0])
+def test_the_server_time_range_applies_without_asking(load_bare, shared):
+    # `duration_seconds` begins with `with_valid_timestamps`, so this engine drops times outside
+    # [0, 253,402,300,799] under every scope. Times -10, 0, 10 and 253,402,300,800 leave 0 and 10:
+    # credit 10. Without the filter the gaps would be 10, 10 and a capped 120: 140.
+    rows = in_projects(("a", 0), ("a", 0), ("a", 10), ("a", 0))
+    times = [-10.0, 0.0, 10.0, 253_402_300_800.0]
+    load_bare(
+        [row.model_copy(update={"time": time}) for row, time in zip(rows, times, strict=True)]
+    )
+    credits = ENGINE.credits(shared, BARE, EngineParams())
+    assert total(credits) == 10.0
+    assert credits.count("owner_seq").fetchall() == [(2,)]
 
 
 def bare_total(shared):
