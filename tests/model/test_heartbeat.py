@@ -1,8 +1,10 @@
+import json
+
 import pytest
 from pydantic import ValidationError
 
 from factories import heartbeat
-from heartline.model.heartbeat import Heartbeat
+from heartline.model.heartbeat import LIST_FIELDS, Heartbeat
 
 SECONDS = 1_700_000_000.0
 
@@ -127,3 +129,30 @@ class TestNumbers:
     def test_is_write_accepts_booleans(self):
         assert heartbeat(is_write=True).is_write is True
         assert heartbeat(is_write=False).is_write is False
+
+
+class TestCleaningPass:
+    def test_every_bad_time_is_reported_under_its_own_field(self):
+        errors = errors_of(source_format="x", time="yesterday", created_at="2023-11-14T22:13:20")
+        assert [error["loc"] for error in errors] == [("time",), ("created_at",)]
+
+    def test_cleaning_text_does_not_hide_a_bad_time(self):
+        assert failing_field(project="de\x00mo", created_at=5) == "created_at"
+
+    def test_boolean_is_not_text(self):
+        assert failing_field(project=True) == "project"
+        assert failing_field(source_row_id=True) == "source_row_id"
+
+    def test_an_existing_heartbeat_passes_through(self):
+        beat = heartbeat()
+        assert Heartbeat.model_validate(beat) is beat
+
+    def test_json_input_is_cleaned_too(self):
+        row = {"source_format": "x", "time": "2023-11-14T22:13:20Z", "branch": "", "project": "a\0"}
+        beat = Heartbeat.model_validate_json(json.dumps(row))
+        assert (beat.time, beat.branch, beat.project) == (SECONDS, None, "a")
+
+    def test_list_fields_constant_names_every_list_field(self):
+        properties = Heartbeat.model_json_schema()["properties"]
+        arrays = {name for name, spec in properties.items() if "array" in str(spec)}
+        assert arrays == set(LIST_FIELDS)

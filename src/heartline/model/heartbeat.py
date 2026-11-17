@@ -8,15 +8,32 @@ column type, so one oversized value becomes a reject instead of failing a whole 
 
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    ValidationError,
+    model_validator,
+)
+from pydantic_core import InitErrorDetails
 
 from heartline.model.time import normalize_time
 
-Int32 = Annotated[int, Field(ge=-(2**31), le=2**31 - 1)]  # DuckDB INTEGER
-Int64 = Annotated[int, Field(ge=-(2**63), le=2**63 - 1)]  # DuckDB BIGINT
+NUL = "\x00"
+EPOCH_FIELDS = ("time", "created_at")
+LIST_FIELDS = ("dependencies",)
 
-EPOCH_FIELDS = frozenset({"time", "created_at"})
-BOOLEAN_FIELDS = frozenset({"is_write"})
+
+def _not_boolean(value: object) -> object:
+    """Pydantic would turn True into 1, so integer fields refuse it."""
+    if isinstance(value, bool):
+        raise ValueError("expected a number, not a boolean")
+    return value
+
+
+Int32 = Annotated[int, Field(ge=-(2**31), le=2**31 - 1), BeforeValidator(_not_boolean)]  # INTEGER
+Int64 = Annotated[int, Field(ge=-(2**63), le=2**63 - 1), BeforeValidator(_not_boolean)]  # BIGINT
 
 
 class Heartbeat(BaseModel):
@@ -55,24 +72,50 @@ class Heartbeat(BaseModel):
     ai_line_changes: Int32 | None = None
     human_line_changes: Int32 | None = None
 
-    @field_validator("*", mode="before")
+    @model_validator(mode="before")
     @classmethod
-    def _clean_input(cls, value: object, info: ValidationInfo) -> object:
-        if isinstance(value, bool) and info.field_name not in BOOLEAN_FIELDS:
-            raise ValueError("expected a number or text, not a boolean")
-        value = _clean(value)
-        if info.field_name in EPOCH_FIELDS and value is not None:
-            return normalize_time(value)
-        return value
+    def _clean_input(cls, data: object) -> object:
+        """Strip NUL bytes, turn empty text into None and normalise the times, in one pass.
+
+        One call per row is most of the speed: a validator per field cost about 40 percent of a
+        row's time (architecture.md section 5). Only text goes through the comprehension, the two
+        times and the list field are handled by name afterwards. A time that cannot be normalised
+        is reported under its own field name, as pydantic's errors are.
+        """
+        if not isinstance(data, dict):
+            return data
+        cleaned = {
+            field: (value.replace(NUL, "") or None) if isinstance(value, str) else value
+            for field, value in data.items()
+        }
+        _clean_lists(cleaned)
+        problems = _normalise_times(cleaned)
+        if problems:
+            raise ValidationError.from_exception_data(cls.__name__, problems)
+        return cleaned
 
 
-def _clean(value: object) -> object:
-    if isinstance(value, str):
-        return _strip_nul(value) or None
-    if isinstance(value, list):
-        return [_strip_nul(item) if isinstance(item, str) else item for item in value]
-    return value
+def _clean_lists(row: dict) -> None:
+    for field in LIST_FIELDS:
+        items = row.get(field)
+        if isinstance(items, list):
+            row[field] = [
+                item.replace(NUL, "") if isinstance(item, str) else item for item in items
+            ]
 
 
-def _strip_nul(text: str) -> str:
-    return text.replace("\x00", "")
+def _normalise_times(row: dict) -> list[InitErrorDetails]:
+    problems = []
+    for field in EPOCH_FIELDS:
+        value = row.get(field)
+        if value is None:
+            continue
+        try:
+            row[field] = normalize_time(value)
+        except ValueError as error:
+            problems.append(
+                InitErrorDetails(
+                    type="value_error", loc=(field,), input=value, ctx={"error": error}
+                )
+            )
+    return problems
