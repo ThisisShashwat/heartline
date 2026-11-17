@@ -119,3 +119,55 @@ same heartbeat read from both has different dedupe keys (architecture.md section
 **Unverified.** The struct is read from source. Not seen: a real `--print-offline-heartbeats`
 output (that it is exactly this array with no wrapper), a real bulk body, and whether any wakatime-cli
 version before or after v2.28.4 adds keys, which would reject rows until the list is updated.
+
+## wakatime-dump
+
+The heartbeat data dump from `POST /users/current/data_dumps` with `{"type": "heartbeats"}`. Reader:
+`heartline.ingest.formats.wakatime_dump`. Fixture: `tests/fixtures/wakatime-dump/`.
+
+**Container.** Plain or gzipped JSON (a zip opens too). The download URL is on WakaTime's S3 bucket.
+
+**Layout, unverified.** WakaTime's docs say only that a dump is JSON and, for the `daily` type, that
+it holds summaries. They do not describe the `heartbeats` file. The layout read here is the one Wakapi's
+importer parses: `{"range": {"start", "end"}, "days": [{"date", "heartbeats": [...]}]}`, rows from
+`days.item.heartbeats.item`, numbered across days from 0.
+
+**Rows.** The fields of the documented `GET /users/current/heartbeats` example (`entity`, `type`,
+`category`, `time`, `project`, `project_root_count`, `branch`, `language`, `dependencies`,
+`machine_name_id`, `ai_line_changes`, `human_line_changes`, `ai_session`, `ai_input_tokens`,
+`ai_output_tokens`, `ai_prompt_length`, `ai_subscription_plan`, `lines`, `lineno`, `cursorpos`,
+`is_write`), plus `id`, `created_at` and `user_agent_id`, plus `line_additions`, `line_deletions`,
+`ai_cached_input_tokens` and `ai_model`, which architecture.md section 3 expects in a dump.
+
+| Dump key | Canonical column |
+|---|---|
+| `id` | `source_row_id` |
+| `machine_name_id` | `machine`, the opaque id kept as it is |
+| `user_agent_id` | not stored: looked up, see below |
+| `dependencies` | a list. The docs show a comma-separated string, so a string is split on commas and each name trimmed (an empty one gives NULL). A JSON list is kept as it is |
+| `time` | float epoch seconds (kept as a fraction) |
+| `created_at` | ISO 8601 text with an offset, converted to epoch seconds |
+| every other key | the same name |
+
+**The user-agents lookup.** The dump carries `user_agent_id` and not the user agent, so `user_agent`,
+`editor` and `operating_system` are NULL unless the user supplies the saved response of
+`GET /users/current/user_agents` (T012 and T013 expose it as `--user-agents FILE`).
+`load_user_agents(path)` reads it, keyed by `id`: `value` becomes `user_agent`, `editor` becomes
+`editor`, `os` becomes `operating_system`, all as WakaTime wrote them (no normalisation). An id
+that is not in the file, or a row without one, gives NULL and is not an error. Accepted shapes: `{"data": [...]}`,
+a bare list, and the single object the docs show under `data`. `ai_model`, `ai_model_version` and
+`ai_model_complexity` are in the docs' user-agent item but are not used: `ai_model` comes from the row
+when it has one.
+
+**Rejects.** As for the other formats: a row that is not an object, a key outside the list above
+(named in the reason, including an `editor` or `user_agent` key written directly into a row), and
+any model failure with every bad field listed. A file that is not a user-agents response raises
+`UserAgentFileError` before any row is read.
+
+**Unverified.** The whole file layout (above), the key list of a row (a key not listed rejects the row, so
+a real dump may need the list extended), whether `time` is a float and `created_at` ISO text (architecture.md
+marks both from Wakapi's structs), whether `dependencies` is a string or a list in a dump, whether `data` of
+the user-agents response is a list or a single object (the docs show an object), whether that response
+is paginated, and whether `os` and `editor` there are the values a user agent string implies. The first real
+dump settles these.
+

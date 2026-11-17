@@ -4,6 +4,7 @@ A row that fails validation is never an exception. It becomes a `Rejected` with 
 runner stores it in `rejects` (architecture.md section 3, rule 4).
 """
 
+from collections.abc import Callable
 from typing import NamedTuple
 
 from pydantic import ValidationError
@@ -24,13 +25,16 @@ def map_row(
     accepted: frozenset[str],
     renames: dict[str, str] | None = None,
     ignored: frozenset[str] = frozenset(),
+    derive: Callable[[dict], dict] | None = None,
 ) -> Heartbeat | Rejected:
     """Turn one source row into a heartbeat of `source_format`, or say why it is not one.
 
     A row must be a JSON object whose keys are all in `accepted`, so a column the source adds later
     is rejected by name and never silently dropped. `renames` maps a source key to its canonical
-    name and `ignored` keys are dropped on purpose. `accepted` holds source names, so it never
-    contains `source_format` and a file cannot override the format it was read as.
+    name and `ignored` keys are dropped on purpose. `derive` gets the raw row and returns canonical
+    fields that are added to, or replace, the renamed ones (a lookup, or a value in another shape).
+    `accepted` holds source names, so it never contains `source_format` and a file cannot override
+    the format it was read as.
     """
     if not isinstance(raw, dict):
         return Rejected(index, "row is not a JSON object", raw)
@@ -39,6 +43,8 @@ def map_row(
         return Rejected(index, f"unknown field: {', '.join(sorted(unknown))}", raw)
     renames = renames or {}
     fields = {renames.get(key, key): value for key, value in raw.items() if key not in ignored}
+    if derive:
+        fields |= derive(raw)
     try:
         return Heartbeat.model_validate({**fields, "source_format": source_format})
     except ValidationError as error:

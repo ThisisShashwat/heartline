@@ -105,7 +105,7 @@ Value rules, applied by the model for every source:
 | `entity`, `type`, `category`, `project`, `branch`, `language`, `is_write`, `lineno`, `lines`, `cursorpos` | = | = | = | = (`omitempty`, so absent means NULL) |
 | `line_additions`, `line_deletions` | = | = | = (`?`) | absent |
 | `project_root_count` | absent | = (`?`) | `?` | = |
-| `dependencies` | = | = | `?` | = |
+| `dependencies` | = | = | a comma-separated string in WakaTime's heartbeat docs, split on commas (a list is kept) (`?`) | = |
 | `editor`, `operating_system` | = | = | lookup via `user_agent_id` when the user supplies a user-agents file, else NULL | parsed from `user_agent` |
 | `machine` | = | = | `machine_name_id`, an opaque id, kept as is | absent (the struct has no machine field, Hackatime reads an `X-Machine-Name` header instead) |
 | `user_agent` | = | = | lookup via `user_agent_id`, else NULL | = |

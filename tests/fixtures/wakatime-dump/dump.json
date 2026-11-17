@@ -1,0 +1,58 @@
+{
+  "range": {"start": "2023-11-14T00:00:00Z", "end": "2023-11-15T23:59:59Z"},
+  "days": [
+    {
+      "date": "2023-11-14",
+      "heartbeats": [
+        {
+          "id": "hb-0001", "time": 1700000000.25, "created_at": "2023-11-14T22:13:21Z",
+          "machine_name_id": "machine-aaa", "user_agent_id": "ua-1", "entity": "/home/dev/demo/app.py",
+          "type": "file", "category": "coding", "project": "demo", "project_root_count": 1,
+          "branch": "main", "language": "Python", "dependencies": "flask, requests", "lines": 340,
+          "lineno": 12, "cursorpos": 7, "is_write": true, "ai_line_changes": null,
+          "human_line_changes": 3
+        },
+        {
+          "id": "hb-0002", "time": 1700000030.5, "created_at": "2023-11-14T22:14:00Z",
+          "machine_name_id": "machine-bbb", "user_agent_id": "ua-2", "entity": "/home/dev/demo/app.py",
+          "type": "file", "category": "ai coding", "project": "demo", "branch": "main",
+          "language": "Python", "lines": 352, "is_write": true, "ai_line_changes": 14,
+          "ai_session": "11111111-2222-3333-4444-555555555555", "ai_subscription_plan": "max",
+          "ai_input_tokens": 1200, "ai_output_tokens": 340, "ai_cached_input_tokens": 8000,
+          "ai_model": "claude-sonnet-5-5"
+        },
+        {
+          "id": "hb-0003", "time": 1700000080, "created_at": "2023-11-14T22:14:41Z",
+          "machine_name_id": "machine-bbb", "user_agent_id": "ua-404", "entity": "claude-code",
+          "type": "app", "category": "ai coding", "project": "demo", "ai_prompt_length": 250,
+          "dependencies": ""
+        }
+      ]
+    },
+    {
+      "date": "2023-11-15",
+      "heartbeats": [
+        {
+          "id": "hb-0004", "time": 1700000110.5, "entity": "/home/dev/demo/README.md",
+          "type": "file", "category": "writing docs", "dependencies": ["numpy"]
+        },
+        {
+          "id": "hb-0005", "time": "2023-11-15T10:00:00", "entity": "/home/dev/demo/app.py",
+          "type": "file", "user_agent_id": "ua-1"
+        },
+        {
+          "id": "hb-0006", "time": 1700000170.5, "entity": "/home/dev/demo/app.py",
+          "type": "file", "editor": "vscode"
+        },
+        {
+          "id": "hb-0007", "time": 1700000200.5, "entity": "/home/dev/demo/app.py", "type": "file",
+          "lineno": true, "dependencies": 7
+        },
+        {
+          "id": "hb-0008", "entity": "/home/dev/demo/app.py", "type": "file"
+        },
+        "hb-0009"
+      ]
+    }
+  ]
+}
