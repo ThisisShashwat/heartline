@@ -245,3 +245,55 @@ def test_importing_twice_inserts_nothing_the_second_time(shared, rows):
     second = insert_batch(shared, import_id, "me", rows)
     assert first.inserted == len({row.model_dump_json() for row in rows})
     assert second == BatchResult(inserted=0, duplicate=len(rows))
+
+
+class TestBatchTimeRange:
+    """The duplicate check only looks at stored rows inside the batch's time range (T006b).
+
+    Equal keys have equal times, so nothing outside the range can be a duplicate. These tests make
+    sure the range never hides one: wide, single instant, edges, and stored rows beyond the edges.
+    """
+
+    YEARS = 3 * 365 * 86_400
+
+    def test_a_wide_range_counts_its_duplicates_and_inserts_the_rest(self, migrated, import_id):
+        insert_batch(migrated, import_id, "me", beats(0, 1, self.YEARS // 2, self.YEARS))
+        insert_batch(
+            migrated, import_id, "me", beats(-1_000, self.YEARS + 1_000)
+        )  # beyond the edges
+        batch = beats(0, self.YEARS // 2, self.YEARS, 5)
+        assert insert_batch(migrated, import_id, "me", batch) == BatchResult(1, 3)
+
+    def test_a_single_instant_counts_its_duplicates(self, migrated, import_id):
+        at_once = [heartbeat(time=BASE + 7, entity=f"/f{i}.py") for i in range(4)]
+        insert_batch(migrated, import_id, "me", [*at_once[:2], *beats(6, 8)])
+        assert insert_batch(migrated, import_id, "me", at_once) == BatchResult(2, 2)
+
+    def test_a_single_row_is_its_own_range(self, migrated, import_id):
+        insert_batch(migrated, import_id, "me", beats(0, 1, 2))
+        assert insert_batch(migrated, import_id, "me", beats(1)) == BatchResult(0, 1)
+
+    def test_fractional_times_at_both_edges_of_the_range_are_duplicates(self, migrated, import_id):
+        edges = [BASE + 0.1234567, BASE + 86_400.7654321]
+        rows = [heartbeat(time=t) for t in edges]
+        insert_batch(migrated, import_id, "me", rows)
+        assert insert_batch(migrated, import_id, "me", rows) == BatchResult(0, 2)
+
+    def test_stored_rows_outside_the_range_do_not_count(self, migrated, import_id):
+        insert_batch(migrated, import_id, "me", beats(0, 100))
+        assert insert_batch(migrated, import_id, "me", beats(50, 60)) == BatchResult(2, 0)
+
+
+spread = st.builds(
+    Heartbeat,
+    source_format=st.just("hackatime-export"),
+    time=st.sampled_from([BASE, BASE + 0.5, BASE + 1e6, BASE + 9e7]),
+    entity=st.sampled_from(["/a.py", None]),
+)
+
+
+@SLOW_PROPERTY
+@given(st.lists(spread, max_size=12), st.lists(st.integers(0, 12), max_size=3))
+def test_importing_in_any_split_equals_importing_whole_over_a_wide_time_range(shared, rows, cuts):
+    cuts = [cut for cut in cuts if cut <= len(rows)]
+    assert import_in_pieces(shared, rows, cuts) == import_in_pieces(shared, rows, [])

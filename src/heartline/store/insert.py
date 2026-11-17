@@ -102,13 +102,20 @@ def _structure(con: duckdb.DuckDBPyConnection) -> str:
     return json.dumps({column: types[column] for column in MODEL_COLUMNS})
 
 
-def _insert_new(con: duckdb.DuckDBPyConnection, import_id: int, subject: str) -> int:
+def _insert_sql() -> str:
     template = files("heartline.store").joinpath("sql/insert_new.sql").read_text(encoding="utf-8")
-    sql = template.format(
+    return template.format(
         columns=", ".join(MODEL_COLUMNS),
         key_parts=", ".join(_key_part(column) for column in KEY_COLUMNS),
     )
-    return con.execute(sql, {"subject": subject, "import_id": import_id}).fetchone()[0]
+
+
+def _insert_new(con: duckdb.DuckDBPyConnection, import_id: int, subject: str) -> int:
+    """Insert the staged rows the subject lacks. The batch's time range prunes the stored side."""
+    time_low, time_high = con.execute("SELECT min(time), max(time) FROM batch_stage").fetchone()
+    parameters = {"subject": subject, "import_id": import_id}
+    parameters |= {"time_low": time_low, "time_high": time_high}
+    return con.execute(_insert_sql(), parameters).fetchone()[0]
 
 
 def _key_part(column: str) -> str:
