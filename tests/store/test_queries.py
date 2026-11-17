@@ -3,7 +3,7 @@ import pytest
 from factories import heartbeat
 from heartline.store.imports import create_import, record_rejects
 from heartline.store.insert import insert_batch
-from heartline.store.queries import HEAD_COLUMNS, Reject, head, rejects, stats
+from heartline.store.queries import HEAD_COLUMNS, Reject, head, rejects, stats, subjects
 
 BASE = 1_700_000_000.0
 
@@ -28,6 +28,14 @@ def loaded(migrated):
         migrated, other, "other", [heartbeat(time=BASE + 99, source_format="wakatime-dump")]
     )
     return migrated
+
+
+class TestSubjects:
+    def test_every_subject_once_in_name_order(self, loaded):
+        assert subjects(loaded) == ["me", "other"]
+
+    def test_none_in_an_empty_store(self, migrated):
+        assert subjects(migrated) == []
 
 
 class TestStats:

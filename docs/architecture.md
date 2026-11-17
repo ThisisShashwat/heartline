@@ -142,7 +142,9 @@ src/heartline/
                      formats/{hackatime_export,hackatime_api,wakatime_dump,wakatime_cli}.py,
                      runner.py (file -> parsed batches -> store)
   durations/         base.py (EngineParams, DurationEngine), registry.py, hackatime.py,
-                     wakatime.py, wakapi.py, reference/*.sql (vendored), compare.py
+                     wakatime.py, wakapi.py, scopes.py (named predicates), scoped.py (narrow by
+                     scope and window), render.py (fill the SQL templates), sql/*.sql (the ports),
+                     reference/*.sql (vendored), report.py (totals for the CLI), compare.py
   sessions/          sessionize.py, metrics.py, breakdown.py, days.py, gaps.py
   transcripts/       claude.py (JSONL reader), predict.py, runs.py (runs.jsonl), verify.py
   features/          registry.py, groups/*.py, assemble.py, export.py (Parquet)

@@ -1,18 +1,13 @@
 """`heartline inspect`: look at what is stored without writing a query."""
 
-from collections.abc import Iterator
-from contextlib import closing, contextmanager
-from pathlib import Path
 from typing import Annotated
 
-import duckdb
 import typer
 
+from heartline.commands.opening import open_readonly as _open
 from heartline.commands.options import DEFAULT_DB, DbOption
-from heartline.commands.render import console, fail, plain, span, table, utc
+from heartline.commands.render import console, plain, span, table, utc
 from heartline.store import queries
-from heartline.store.connect import connect
-from heartline.store.migrate import has_schema_version
 
 app = typer.Typer(help="Look at the stored heartbeats and rejects.", no_args_is_help=True)
 
@@ -70,16 +65,6 @@ def rejects(
             plain(_shortened(reject.raw)),
         )
     console().print(listing)
-
-
-@contextmanager
-def _open(db: Path) -> Iterator[duckdb.DuckDBPyConnection]:
-    if not db.exists():
-        fail(f"no database at {db}. Run `heartline import` first.")
-    with closing(connect(db, read_only=True)) as con:
-        if not has_schema_version(con):
-            fail(f"{db} is not a heartline database.")
-        yield con
 
 
 def _shortened(text: str | None) -> str:

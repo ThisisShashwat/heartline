@@ -58,6 +58,12 @@ def rejects(
     return [Reject(*row) for row in rows]
 
 
+def subjects(con: duckdb.DuckDBPyConnection) -> list[str]:
+    """Every subject that has heartbeats, in name order."""
+    rows = con.execute("SELECT DISTINCT subject FROM heartbeats ORDER BY subject").fetchall()
+    return [subject for (subject,) in rows]
+
+
 def _subject_filter(subject: str | None) -> tuple[str, list]:
     return ("", []) if subject is None else ("WHERE subject = ?", [subject])
 

@@ -1,0 +1,258 @@
+"""`heartline durations` through the CLI, on a small imported file with hand-computed totals."""
+
+import json
+
+import pytest
+from typer.testing import CliRunner
+
+from factories import EPOCH
+from heartline.cli import app
+
+runner = CliRunner(env={"COLUMNS": "200"})
+
+# (seconds after EPOCH, project, category). EPOCH is 2023-11-14 22:13:20Z.
+ROWS = [
+    (0, "a", "coding"),
+    (30, "a", "coding"),
+    (60, "b", "coding"),
+    (90, "a", "coding"),
+    (400, "a", "debugging"),
+    (410, "b", "coding"),
+    (30_000, "a", "coding"),
+]
+# Gaps in time order: 30, 30, 30, 310, 10, 29,590.
+
+
+@pytest.fixture(scope="module")
+def db(tmp_path_factory):
+    folder = tmp_path_factory.mktemp("durations")
+    source = folder / "heartbeats.json"
+    source.write_text(
+        json.dumps(
+            [
+                {
+                    "time": EPOCH + offset,
+                    "entity": f"/f{n}.py",
+                    "type": "file",
+                    "category": category,
+                    "project": project,
+                }
+                for n, (offset, project, category) in enumerate(ROWS)
+            ]
+        )
+    )
+    path = folder / "durations.duckdb"
+    result = runner.invoke(app, ["import", str(source), "--subject", "me", "--db", str(path)])
+    assert result.exit_code == 0, result.output
+    return path
+
+
+def durations(db, *args):
+    return runner.invoke(app, ["durations", *args, "--db", str(db)])
+
+
+def as_json(db, *args):
+    result = durations(db, *args, "--json")
+    assert result.exit_code == 0, result.output
+    return json.loads(result.output)
+
+
+def cells(line):
+    return [cell.strip() for cell in line.strip("│ ").split("│")]
+
+
+def table_rows(output):
+    return [cells(line) for line in output.splitlines() if line.startswith("│")]
+
+
+class TestTotals:
+    def test_hackatime_by_default(self, db):
+        # Credits 30 + 30 + 30 + min(310, 120) + 10 + min(29,590, 120) = 340. The two long gaps
+        # lose (310 - 120) + (29,590 - 120) = 29,660.
+        result = durations(db)
+        assert result.exit_code == 0, result.output
+        assert ["7", "340.000", "340", "29660.000"] in table_rows(result.output)
+
+    def test_the_engine_and_how_far_to_trust_it_are_printed(self, db):
+        output = " ".join(durations(db).output.split())  # Rich wraps long lines
+        assert "hackatime (documented), timeout 120 s, subject me" in output
+        assert "not yet compared with its query" in output
+
+    def test_the_wakatime_engine(self, db):
+        # Gaps within 900 s count whole: 30 + 30 + 30 + 310 + 10 = 410. The 29,590 s gap is dropped.
+        result = durations(db, "--engine", "wakatime")
+        assert ["7", "410.000", "410", "29590.000"] in table_rows(result.output)
+        assert "wakatime (documented), timeout 900 s" in result.output
+        assert "Not verified against the server" in result.output
+
+    def test_a_timeout(self, db):
+        # Hackatime at 900 s: 30 + 30 + 30 + 310 + 10 + min(29,590, 900) = 1,310.
+        result = durations(db, "--timeout", "900")
+        assert ["7", "1310.000", "1310", "28690.000"] in table_rows(result.output)
+        assert "timeout 900 s" in result.output
+
+    def test_a_scope(self, db):
+        # Without the debugging row at 400: gaps 30, 30, 30, 320, 29,590. Credits 90 + 120 + 120 =
+        # 330, lost (320 - 120) + (29,590 - 120) = 29,670.
+        result = durations(db, "--scope", "coding_only")
+        assert ["6", "330.000", "330", "29670.000"] in table_rows(result.output)
+
+
+class TestWindow:
+    def test_since_and_until_with_iso_times(self, db):
+        # [22:13:50Z, 22:20:00Z) is offsets 30 to 400, so rows 30, 60 and 90: gaps 30 and 30.
+        result = durations(db, "--since", "2023-11-14T22:13:50Z", "--until", "2023-11-14T22:20:00Z")
+        assert ["3", "60.000", "60", "0.000"] in table_rows(result.output)
+
+    def test_since_alone_takes_epoch_seconds(self, db):
+        # From offset 400 on: rows 400, 410, 30,000. Gaps 10 and 29,590: 10 + 120 = 130.
+        result = durations(db, "--since", str(EPOCH + 400))
+        assert ["3", "130.000", "130", "29470.000"] in table_rows(result.output)
+
+    def test_until_alone_leaves_out_the_time_itself(self, db):
+        # Before offset 90: rows 0, 30, 60. 90 itself is out. Gaps 30 and 30.
+        result = durations(db, "--until", str(EPOCH + 90))
+        assert ["3", "60.000", "60", "0.000"] in table_rows(result.output)
+
+    def test_a_date_is_midnight_utc(self, db):
+        # Only the row at offset 30,000 (2023-11-15 06:33:20Z) is on or after 2023-11-15 00:00Z.
+        result = durations(db, "--since", "2023-11-15")
+        assert ["1", "0.000", "0", "0.000"] in table_rows(result.output)
+
+    def test_a_window_with_nothing_in_it(self, db):
+        result = durations(db, "--since", "2023-11-16")
+        assert ["0", "0.000", "0", "0.000"] in table_rows(result.output)
+
+    def test_something_that_is_not_a_time_is_a_usage_error(self, db):
+        result = durations(db, "--since", "yesterday")
+        assert result.exit_code == 2
+        assert "not epoch seconds" in result.output
+
+
+class TestGroups:
+    def test_per_project_totals_and_the_total_that_ignores_groups(self, db):
+        # a at 0, 30, 90, 400, 30,000: gaps 30, 60, 310, 29,600 give 30 + 60 + 120 + 120 = 330.
+        # b at 60 and 410: one gap of 350 gives 120. The ungrouped total stays 340.
+        result = durations(db, "--group-by", "project")
+        rows = table_rows(result.output)
+        assert ["7", "340.000", "340", "29660.000"] in rows
+        assert ["a", "5", "330.000", "330", "29670.000"] in rows
+        assert ["b", "2", "120.000", "120", "230.000"] in rows
+        assert rows.index(["a", "5", "330.000", "330", "29670.000"]) < rows.index(
+            ["b", "2", "120.000", "120", "230.000"]
+        )
+        assert "the groups do not add up to the total" in result.output
+
+    def test_two_columns(self, db):
+        # (a, coding) at 0, 30, 90, 30,000: gaps 30, 60, 29,910 give 30 + 60 + 120 = 210, lost
+        # 29,790. (b, coding) at 60 and 410: 120, lost 230. (a, debugging) is one row: 0.
+        rows = table_rows(durations(db, "--group-by", "project", "--group-by", "category").output)
+        groups = rows[
+            rows.index(["project", "category", "heartbeats", "credited s", "server s", "lost s"]) :
+        ]
+        assert groups[1:] == [
+            ["a", "coding", "4", "210.000", "210", "29790.000"],
+            ["b", "coding", "2", "120.000", "120", "230.000"],
+            ["a", "debugging", "1", "0.000", "0", "0.000"],
+        ]
+
+    def test_limit_says_how_many_groups_are_hidden(self, db):
+        result = durations(db, "--group-by", "project", "--limit", "1")
+        assert ["b", "2", "120.000", "120", "230.000"] not in table_rows(result.output)
+        assert "1 more groups" in result.output
+
+
+class TestJson:
+    def test_the_totals_and_the_labels(self, db):
+        data = as_json(db)
+        assert data["subject"] == "me"
+        assert data["engine"] == "hackatime"
+        assert data["fidelity"] == "documented"
+        assert data["timeout_s"] == 120.0
+        assert data["total"] == {
+            "heartbeats": 7,
+            "credited_s": 340.0,
+            "server_s": 340,
+            "lost_s": 29660.0,
+        }
+        assert data["groups"] == []
+
+    def test_groups_are_keyed_by_column(self, db):
+        data = as_json(db, "--group-by", "project")
+        assert data["group_by"] == ["project"]
+        assert [group["group"] for group in data["groups"]] == [{"project": "a"}, {"project": "b"}]
+        assert data["groups"][0]["credited_s"] == 330.0
+
+    def test_json_shows_every_group_whatever_the_limit(self, db):
+        assert len(as_json(db, "--group-by", "project", "--limit", "1")["groups"]) == 2
+
+    def test_the_server_style_total_rounds_half_to_even(self, tmp_path):
+        # Two heartbeats 2.5 s apart: 2.5 s credited, shown as 2.
+        source = tmp_path / "half.json"
+        source.write_text(json.dumps([{"time": EPOCH}, {"time": EPOCH + 2.5}]))
+        path = tmp_path / "half.duckdb"
+        assert runner.invoke(app, ["import", str(source), "--db", str(path)]).exit_code == 0
+        data = as_json(path)
+        assert (data["total"]["credited_s"], data["total"]["server_s"]) == (2.5, 2)
+
+
+class TestErrors:
+    def test_an_unknown_engine_lists_the_known_ones(self, db):
+        result = durations(db, "--engine", "nope")
+        assert result.exit_code == 1
+        assert "unknown engine 'nope', available: hackatime, wakatime" in result.output
+
+    def test_an_unknown_scope(self, db):
+        result = durations(db, "--scope", "nope")
+        assert result.exit_code == 1
+        assert "unknown scope 'nope'" in result.output
+
+    def test_a_timeout_that_is_not_positive(self, db):
+        result = durations(db, "--timeout", "0")
+        assert result.exit_code == 1
+        assert "timeout_s must be a positive number" in result.output
+
+    def test_a_group_column_that_does_not_exist(self, db):
+        result = durations(db, "--group-by", "nope")
+        assert result.exit_code == 1
+        assert "cannot group by" in result.output
+
+    def test_several_subjects_need_a_choice(self, db, tmp_path):
+        path = tmp_path / "two.duckdb"
+        source = tmp_path / "rows.json"
+        source.write_text(json.dumps([{"time": EPOCH}, {"time": EPOCH + 10}]))
+        for subject in ("one", "two"):
+            runner.invoke(app, ["import", str(source), "--subject", subject, "--db", str(path)])
+        result = durations(path)
+        assert result.exit_code == 1
+        assert "pass --subject: found one, two" in result.output
+        assert ["2", "10.000", "10", "0.000"] in table_rows(
+            durations(path, "--subject", "two").output
+        )
+
+    def test_a_subject_that_is_not_stored(self, db):
+        result = durations(db, "--subject", "nobody")
+        assert result.exit_code == 1
+        assert "no heartbeats for subject 'nobody' (found: me)" in result.output
+
+    def test_an_empty_database(self, tmp_path):
+        path = tmp_path / "empty.duckdb"
+        assert runner.invoke(app, ["db", "init", "--db", str(path)]).exit_code == 0
+        result = durations(path)
+        assert result.exit_code == 1
+        assert "no heartbeats are stored" in result.output
+
+    def test_a_missing_database_is_not_created(self, tmp_path):
+        path = tmp_path / "missing.duckdb"
+        result = durations(path)
+        assert result.exit_code == 1
+        assert "no database at" in result.output
+        assert not path.exists()
+
+    def test_a_subject_name_with_a_quote_is_safe(self, tmp_path):
+        path = tmp_path / "quote.duckdb"
+        source = tmp_path / "rows.json"
+        source.write_text(json.dumps([{"time": EPOCH}, {"time": EPOCH + 10}]))
+        subject = "it's; DROP TABLE heartbeats"
+        runner.invoke(app, ["import", str(source), "--subject", subject, "--db", str(path)])
+        assert as_json(path, "--subject", subject)["total"]["heartbeats"] == 2
