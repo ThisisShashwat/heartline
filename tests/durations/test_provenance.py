@@ -25,6 +25,7 @@ CONTINUATION = re.compile(r"^-- {4,}(\S.*)$")
 SUBSTITUTIONS = {
     "#{quoted_table_name}": '"heartbeats"',
     "#{timeout}": "{timeout}",
+    "#{group_expr}": "{group_expr}",
     "::integer": "",
 }
 
@@ -59,8 +60,25 @@ R1 = (
     Fragment("where.not(time: nil)", '"heartbeats"."time" IS NOT NULL'),
 )
 
+R2 = (
+    Fragment(
+        "#{group_expr} as grouped_time, "
+        "LAG(time) OVER (PARTITION BY #{group_expr} ORDER BY time, #{quoted_table_name}.id) "
+        "as duration_start, time as duration_end"
+    ),
+    R1[1],  # with_capped_duration
+    Fragment("SELECT grouped_time, COALESCE(SUM(duration), 0)::integer as duration FROM ("),
+    Fragment(") AS durations GROUP BY grouped_time"),
+    R1[4],  # with_valid_timestamps
+    R1[5],  # where.not(time: nil)
+)
+
 # Reference file -> the upstream file under vendor-src/<repo>/ and the fragments copied from it.
-REFERENCES = {"hackatime_ungrouped.sql": ("hackatime/app/models/concerns/heartbeatable.rb", R1)}
+HEARTBEATABLE = "hackatime/app/models/concerns/heartbeatable.rb"
+REFERENCES = {
+    "hackatime_ungrouped.sql": (HEARTBEATABLE, R1),
+    "hackatime_grouped.sql": (HEARTBEATABLE, R2),
+}
 
 
 def squash(text: str) -> str:

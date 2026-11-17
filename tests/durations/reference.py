@@ -16,7 +16,12 @@ def reference_sql(name: str, **fill: str) -> str:
     return code.format(**fill)
 
 
+def reference_rows(con, name: str, relation: str, timeout: float, **fill: str) -> list[tuple]:
+    """What an upstream query gives for `relation`, which needs an `id` column."""
+    sql = reference_sql(name, relation=relation, timeout=double(timeout), **fill)
+    return con.execute(sql).fetchall()
+
+
 def reference_total(con, name: str, relation: str, timeout: float) -> float:
-    """What the upstream ungrouped query gives for `relation`, which needs an `id` column."""
-    sql = reference_sql(name, relation=relation, timeout=double(timeout))
-    return con.execute(sql).fetchall()[0][0]
+    """The one number the ungrouped query gives."""
+    return reference_rows(con, name, relation, timeout)[0][0]

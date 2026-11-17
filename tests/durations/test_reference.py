@@ -1,13 +1,13 @@
-"""The Hackatime engine held to the query copied from Hackatime's source (durations/reference/).
+"""The Hackatime engine held to the queries copied from Hackatime's source (durations/reference/).
 
-The reference file is plain Postgres SQL and DuckDB runs it unchanged. Over the same heartbeats it
-must give the same total as the engine, to the last bit.
+The reference files are plain Postgres SQL and DuckDB runs them unchanged. Over the same heartbeats
+they must give the same totals as the engine, to the last bit.
 """
 
 import pytest
 from hypothesis import given
 
-from durations.reference import reference_total
+from durations.reference import reference_rows, reference_total
 from durations.spec import BARE
 from factories import EPOCH, TIMEOUTS, heartbeat, heartbeat_lists
 from heartline.durations.base import EngineParams
@@ -15,13 +15,17 @@ from heartline.durations.hackatime import Hackatime
 
 ENGINE = Hackatime()
 UNGROUPED = "hackatime_ungrouped.sql"
+GROUPED = "hackatime_grouped.sql"
 WITH_ID = "reference_heartbeats"
+PROJECTS = ("a", "b", "c", None)
 
 
 @pytest.fixture(scope="module")
 def with_id(shared, load_bare):
-    """`BARE` with `seq` as `id`, the column the upstream query orders by."""
-    shared.execute(f"CREATE VIEW {WITH_ID} AS SELECT seq AS id, time FROM {BARE}")
+    """`BARE` with `seq` as `id`, the column the upstream queries order by."""
+    shared.execute(
+        f"CREATE VIEW {WITH_ID} AS SELECT seq AS id, time, project, category FROM {BARE}"
+    )
 
 
 def engine_total(shared, timeout=None):
@@ -33,9 +37,28 @@ def upstream_total(shared, timeout=120.0):
     return reference_total(shared, UNGROUPED, WITH_ID, timeout)
 
 
-def load_at(load_bare, times):
+def engine_groups(shared, timeout=None, group_by=("project",)):
+    """Each group's credited seconds from the engine, keyed by the group value."""
+    credits = ENGINE.credits(shared, BARE, EngineParams(timeout_s=timeout, group_by=group_by))
+    keys = ", ".join(f'"{column}"' for column in group_by)
+    rows = credits.aggregate(f"{keys}, coalesce(sum(credit_s), 0)", keys).fetchall()
+    return {row[0]: row[1] for row in rows}
+
+
+def upstream_groups(shared, group_expr='"project"', timeout=120.0):
+    """The same from the upstream grouped query: `grouped_time` and its sum, as a dict."""
+    return dict(reference_rows(shared, GROUPED, WITH_ID, timeout, group_expr=group_expr))
+
+
+def load_at(load_bare, times, projects=None):
     """Heartbeats at exactly `times`, which may lie outside the model's accepted band."""
-    load_bare([heartbeat().model_copy(update={"time": time}) for time in times])
+    projects = projects or ["demo"] * len(times)
+    load_bare(
+        [
+            heartbeat(project=project).model_copy(update={"time": time})
+            for time, project in zip(times, projects, strict=True)
+        ]
+    )
 
 
 def test_a_working_day_totals_the_same(load_bare, shared, with_id):
@@ -65,3 +88,33 @@ def test_the_query_also_drops_times_outside_the_server_range(load_bare, shared, 
 def test_every_generated_input_totals_the_same(load_bare, shared, with_id, rows, timeout):
     load_bare(rows)
     assert engine_total(shared, timeout) == upstream_total(shared, timeout)
+
+
+def test_groups_lose_the_gap_between_them_in_both(load_bare, shared, with_id):
+    # a at 0, b at 100, a at 200: group a's gap 0 to 200 is capped at 120, group b has one
+    # heartbeat and earns 0. The gaps between the groups belong to nobody.
+    load_at(load_bare, [EPOCH, EPOCH + 100, EPOCH + 200], ["a", "b", "a"])
+    assert upstream_groups(shared) == {"a": 120.0, "b": 0.0}
+    assert engine_groups(shared) == {"a": 120.0, "b": 0.0}
+
+
+def test_a_null_group_is_a_group_in_both(load_bare, shared, with_id):
+    # No project at 0 and 10, project a at 5. NULL partitions and groups together, so the NULL
+    # group earns 10 and a earns 0. This settles the T016 assumption from the upstream query.
+    load_at(load_bare, [EPOCH, EPOCH + 5, EPOCH + 10], [None, "a", None])
+    assert upstream_groups(shared) == {None: 10.0, "a": 0.0}
+    assert engine_groups(shared) == {None: 10.0, "a": 0.0}
+
+
+def test_a_group_can_span_the_heartbeats_of_another_in_both(load_bare, shared, with_id):
+    # a at 0, 20, 40 and b at 10, 30: a earns 20 + 20 and b 20, which is 60 against 40 ungrouped.
+    times = [EPOCH + offset for offset in (0, 10, 20, 30, 40)]
+    load_at(load_bare, times, ["a", "b", "a", "b", "a"])
+    assert upstream_groups(shared) == {"a": 40.0, "b": 20.0}
+    assert engine_groups(shared) == {"a": 40.0, "b": 20.0}
+
+
+@given(rows=heartbeat_lists(projects=PROJECTS), timeout=TIMEOUTS)
+def test_every_generated_grouping_totals_the_same(load_bare, shared, with_id, rows, timeout):
+    load_bare(rows)
+    assert engine_groups(shared, timeout) == upstream_groups(shared, timeout=timeout)
