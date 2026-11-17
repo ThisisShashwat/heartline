@@ -5,13 +5,16 @@ the format's reader and inserted in batches, and everything that was read is acc
 `imports` row: every row read is inserted, a duplicate, or a reject.
 """
 
+import gzip
+import zipfile
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import NamedTuple
 
 import duckdb
+import ijson
 
-from heartline.ingest.container import open_dump
+from heartline.ingest.container import ContainerError, open_dump
 from heartline.ingest.detect import detect_format
 from heartline.ingest.formats import hackatime_api, hackatime_export, wakatime_cli, wakatime_dump
 from heartline.ingest.rows import Rejected
@@ -39,6 +42,19 @@ class OverlapError(ValueError):
     def __init__(self, subject: str, overlap: dict):
         super().__init__(_overlap_message(subject, overlap))
         self.overlap = overlap
+
+
+# What `import_file` raises when the file or the request is wrong, as opposed to a bug. The
+# commands turn these into a message and an exit code, anything else keeps its traceback.
+IMPORT_ERRORS = (
+    UnknownFormat,
+    OverlapError,
+    ContainerError,
+    ijson.JSONError,
+    EOFError,
+    zipfile.BadZipFile,
+    gzip.BadGzipFile,
+)
 
 
 class ImportSummary(NamedTuple):

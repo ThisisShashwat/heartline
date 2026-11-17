@@ -1,10 +1,12 @@
 import typer
 
 from heartline import __version__
-from heartline.commands import db
+from heartline.commands import db, importing, inspect
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
 app.add_typer(db.app, name="db")
+app.add_typer(inspect.app, name="inspect")
+app.command(name="import")(importing.import_files)
 
 
 def _print_version(value: bool) -> None:
