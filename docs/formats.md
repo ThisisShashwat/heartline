@@ -117,9 +117,36 @@ zero that the struct drops (`ai_input_tokens` of 0) is simply absent, which this
 from "not measured". An empty `user_agent` becomes NULL.
 
 Not in the JSON, so NULL: `source_row_id` (the offline queue's key is not in the value), `created_at`,
-`origin`, `machine` (the CLI sends it as a header), `line_additions`, `line_deletions`. And `editor`,
-`operating_system` and `ai_model`, which Hackatime derives from `user_agent`. **Those three are NULL
-until T009a ports that parser.**
+`origin`, `machine` (the CLI sends it as a header), `line_additions`, `line_deletions`.
+
+**Derived from `user_agent`.** `editor`, `operating_system` and `ai_model` are not in the JSON.
+Hackatime derives them from `user_agent` with `WakatimeUserAgentParser`, and this reader runs a port
+of that parser (`heartline.ingest.useragent`, from `app/services/wakatime_user_agent_parser.rb` at
+commit `64955ee0`). The three are never read from a key of the same name: a row with an `editor`
+key is still rejected as an unknown field. What the parser does with a wakatime-cli agent such as
+`wakatime/v2.28.4 (windows-10.0.19045-amd64) go1.25.0 vscode/1.100.0 vscode-wakatime/25.0.0`:
+- `operating_system` is the platform in parentheses, made a name (`windows`, `macos`, `linux`,
+  `wsl` for a `-wsl2-` kernel, `android`, `chromeos`, `ios`), or "" for platforms that are not an OS.
+- `editor` is the first product of the chain after the runtime (`go1.25.0`, `node/20`, `python3`
+  are skipped) that is not plumbing, and a plugin such as `vscode-wakatime` names its own editor
+  (a fork such as `cursor` that reports the VS Code plugin keeps its own name). A few names are
+  merged (`claude` and `claudecode` become `claude-code`, `idea` becomes `intellijidea`).
+- `ai_model` is only taken when the row's `category` is `ai coding`, in any letter case. It is the
+  model token that the AI transcript parser puts first in the chain (`opus/4-5` in `... go1.25.0
+  opus/4-5 claude-code/2.1.5 claude-code-wakatime/4.1.0`), which is then not the editor, or a model
+  carried as the version of a `copilot` or `gemini` token. The same text under another category
+  gives no model and the model token becomes the editor, as upstream does.
+- A user agent that does not parse (upstream's `err`) leaves all three NULL. Upstream's caller is
+  not vendored, so how it uses a partial result (an OS with no editor) is not known, and a NULL is
+  never wrong.
+- The wakatime-cli format only. The Hackatime export and listing carry the three columns already,
+  so they are not derived there, and the WakaTime dump gets editor and OS from the user-agents file
+  or not at all.
+
+The port covers the whole upstream file (browser, Onshape and the legacy formats too). It was
+checked against cases traced by hand from the Ruby and by a fuzz test that it never raises
+(`tests/ingest/test_useragent.py`), not against upstream's own regression tests, which are not
+vendored. ASCII only: Ruby's `/i` folds a few non-ASCII letters that this port does not.
 
 **Rejects.** As for `hackatime-export`: an element that is not an object, a key outside the list
 above (named in the reason, so an `editor` or `machine` key from some other tool is not read), and

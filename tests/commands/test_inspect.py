@@ -52,9 +52,12 @@ class TestStats:
         assert ["app", "1"] in rows
         assert ["wakatime-cli-json", "5"] in rows
 
-    def test_the_editor_is_none_for_every_cli_row_until_the_user_agent_parser_exists(self, loaded):
+    def test_the_editor_of_a_cli_row_comes_from_its_user_agent(self, loaded):
+        # Of the five wakatime-cli rows two are vscode, two claude-code, and one has no user agent.
         rows = table_rows(inspect(loaded, "stats", "--subject", "a").output)
-        assert ["(none)", "5"] in rows
+        assert ["vscode", "2"] in rows
+        assert ["claude-code", "2"] in rows
+        assert ["(none)", "1"] in rows
 
     def test_a_subject_filter_changes_the_numbers(self, loaded):
         rows = table_rows(inspect(loaded, "stats", "--subject", "b").output)

@@ -20,5 +20,8 @@ Cells that are `?` in architecture.md section 3 or not settled by the struct alo
   It was read from `cmd/offlineprint/offlineprint.go` in run 001, not run against a real queue.
 - Whether the bulk request body and the `--extra-heartbeats` array are the same shape. They are
   built from the same struct, which this fixture assumes.
-- The editor, operating system and AI model are not in the JSON. They would be parsed from
-  `user_agent`, which is T009a, so the golden shows them as NULL.
+- The editor, operating system and AI model are not in the JSON. They are parsed from
+  `user_agent` by a port of Hackatime's parser (T009a), so the golden has `vscode` on `windows` and
+  `macos` and `claude-code` on `linux`, and no `ai_model`: the two `ai coding` rows carry no model
+  token, only the client and its plugin. The values are what the Ruby gives for these strings, traced
+  by hand, not what a server stored.

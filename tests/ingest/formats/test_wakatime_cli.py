@@ -136,6 +136,59 @@ class TestRejects:
         assert parse_row(2, raw) == Rejected(2, "row is not a JSON object", raw)
 
 
+MODEL_FIRST = (
+    "wakatime/v2.28.4 (linux-6.8.0-amd64) go1.25.0 opus/4-5 claude-code/2.1.5 "
+    "claude-code-wakatime/4.1.0"
+)
+
+
+class TestDerivedFromTheUserAgent:
+    def row(self, user_agent, category="coding") -> Heartbeat:
+        result = parse_row(0, {**GOOD, "category": category, "user_agent": user_agent})
+        assert isinstance(result, Heartbeat)
+        return result
+
+    def test_the_fixture_rows_get_an_editor_and_an_operating_system(self, results):
+        # Rows 0, 1, 2 and 4 have a user agent that parses (the hand traces are in
+        # tests/ingest/test_useragent.py). Row 3 has an empty one.
+        assert [(r.editor, r.operating_system) for r in results[:5]] == [
+            ("vscode", "windows"),
+            ("claude-code", "linux"),
+            ("claude-code", "linux"),
+            (None, None),
+            ("vscode", "macos"),
+        ]
+
+    def test_the_ai_model_is_taken_for_ai_coding_only(self):
+        ai = self.row(MODEL_FIRST, "ai coding")
+        assert (ai.editor, ai.operating_system, ai.ai_model) == ("claude-code", "linux", "opus/4-5")
+        human = self.row(MODEL_FIRST, "coding")
+        assert (human.editor, human.ai_model) == ("opus", None)
+
+    def test_a_user_agent_that_does_not_parse_leaves_all_three_null(self):
+        beat = self.row("hello world")
+        assert (beat.editor, beat.operating_system, beat.ai_model) == (None, None, None)
+        assert beat.user_agent == "hello world"
+
+    def test_a_row_without_a_user_agent_has_nothing_derived(self):
+        beat = parse_row(0, GOOD)
+        assert (beat.editor, beat.operating_system, beat.ai_model) == (None, None, None)
+
+    def test_a_user_agent_that_is_not_text_is_rejected_and_not_a_crash(self):
+        result = parse_row(0, {**GOOD, "user_agent": 5})
+        assert isinstance(result, Rejected)
+        assert "user_agent" in result.reason
+
+    def test_nul_bytes_do_not_change_what_is_derived(self):
+        clean = self.row(MODEL_FIRST, "ai coding")
+        dirty = self.row(MODEL_FIRST.replace("opus", "op\0us"), "ai coding\0")
+        assert (dirty.editor, dirty.operating_system, dirty.ai_model) == (
+            clean.editor,
+            clean.operating_system,
+            clean.ai_model,
+        )
+
+
 class TestStream:
     def test_an_empty_array_gives_nothing(self):
         assert list(read(io.BytesIO(b"[]"))) == []
