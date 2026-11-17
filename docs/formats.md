@@ -10,6 +10,8 @@ Every reader is a function from a binary stream to an iterator of `Heartbeat | R
 as a `Rejected` with its position in the array, the reason and the row as the source had it, and
 the runner (T012) stores it in `rejects`. The reason lists every bad field, not only the first.
 
+The format is detected by `heartline.ingest.detect.detect_format` from the first top-level keys: a top-level array is `wakatime-cli-json`, the key `export_info` is `hackatime-export`, the key `days` is `wakatime-dump`, and the keys `total_seconds` and `heartbeats` together are `hackatime-api`. It stops reading as soon as the format is known, so a large file is not read to the end, and returns None for anything else (`--format` overrides it). Because the rule is the first match, an export that also had `total_seconds` would still be an export.
+
 A file is opened by `heartline.ingest.container.open_dump`, which looks at the first bytes and not
 at the file name: `PK` is a zip, `1f 8b` is gzip, anything else is plain JSON. A zip must hold exactly
 one `.json` file (folders and macOS `__MACOSX/` litter are not counted), otherwise `ContainerError`
