@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from collections.abc import Iterable
 from pathlib import Path
 
 import duckdb
@@ -52,6 +53,29 @@ def record_reject(
     con.execute(
         "INSERT INTO rejects (import_id, row_index, error, raw) VALUES (?, ?, ?, ?)",
         [import_id, row_index, error, json.dumps(raw, default=str)],
+    )
+
+
+def record_rejects(
+    con: duckdb.DuckDBPyConnection, import_id: int, rejects: Iterable[tuple[int, str, object]]
+) -> None:
+    """Keep many rejected rows in one statement. Each is `(row_index, error, raw)`.
+
+    Stores what `record_reject` would. One row at a time costs a statement each, which is too slow
+    for a file in which most rows are rejected.
+    """
+    rows = list(rejects)
+    if not rows:
+        return
+    con.execute(
+        "INSERT INTO rejects (import_id, row_index, error, raw) "
+        "SELECT ?, unnest(?::BIGINT[]), unnest(?::VARCHAR[]), unnest(?::JSON[])",
+        [
+            import_id,
+            [index for index, _, _ in rows],
+            [error for _, error, _ in rows],
+            [json.dumps(raw, default=str) for _, _, raw in rows],
+        ],
     )
 
 

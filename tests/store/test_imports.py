@@ -1,9 +1,16 @@
 import hashlib
 import json
+import time
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
-from heartline.store.imports import create_import, finish_import, record_reject, sha256_of_file
+from heartline.store.imports import (
+    create_import,
+    finish_import,
+    record_reject,
+    record_rejects,
+    sha256_of_file,
+)
 
 
 def import_row(con, import_id, columns):
@@ -86,6 +93,62 @@ def test_a_reject_can_hold_a_row_that_is_not_an_object(migrated, import_id):
     record_reject(migrated, import_id, 0, "row is not an object", [1, 2, 3])
     (stored,) = migrated.execute("SELECT raw FROM rejects").fetchone()
     assert json.loads(stored) == [1, 2, 3]
+
+
+AWKWARD = [
+    (0, "plain", {"time": "x", "entity": "/a.py", "lineno": None}),
+    (1, "decimal, nul and unicode", {"price": Decimal("1.5"), "nul": "a\x00b", "t": "é\U0001f600"}),
+    (2, "not an object", [1, 2, 3]),
+    (3, "a scalar", "hb-0009"),
+    (4, "null row", None),
+]
+
+
+def stored_rejects(con, import_id):
+    rows = con.execute(
+        "SELECT row_index, error, raw FROM rejects WHERE import_id = ? ORDER BY row_index",
+        [import_id],
+    ).fetchall()
+    return [(index, error, json.loads(raw)) for index, error, raw in rows]
+
+
+def test_batched_rejects_store_exactly_what_single_ones_do(migrated):
+    single, batched = create_import(migrated, "me", "x"), create_import(migrated, "me", "x")
+    for index, error, raw in AWKWARD:
+        record_reject(migrated, single, index, error, raw)
+    record_rejects(migrated, batched, AWKWARD)
+    assert stored_rejects(migrated, batched) == stored_rejects(migrated, single)
+    assert len(stored_rejects(migrated, batched)) == len(AWKWARD)
+
+
+def test_batched_rejects_with_nothing_to_store_do_nothing(migrated, import_id):
+    record_rejects(migrated, import_id, [])
+    assert migrated.execute("SELECT count(*) FROM rejects").fetchone() == (0,)
+
+
+def test_batched_rejects_can_come_from_a_generator(migrated, import_id):
+    record_rejects(migrated, import_id, ((i, f"bad {i}", {"n": i}) for i in range(3)))
+    assert [row[:2] for row in stored_rejects(migrated, import_id)] == [
+        (0, "bad 0"),
+        (1, "bad 1"),
+        (2, "bad 2"),
+    ]
+
+
+def test_batched_rejects_belong_to_their_import_only(migrated, import_id):
+    other = create_import(migrated, "me", "x")
+    record_rejects(migrated, import_id, [(0, "a", {})])
+    record_rejects(migrated, other, [(0, "b", {}), (1, "c", {})])
+    assert len(stored_rejects(migrated, import_id)) == 1
+    assert len(stored_rejects(migrated, other)) == 2
+
+
+def test_fifty_thousand_batched_rejects_are_fast_enough(migrated, import_id):
+    rows = [(i, "bad", {"i": i, "entity": "/a.py"}) for i in range(50_000)]
+    start = time.perf_counter()
+    record_rejects(migrated, import_id, rows)
+    assert time.perf_counter() - start < 10
+    assert migrated.execute("SELECT count(*) FROM rejects").fetchone() == (50_000,)
 
 
 def test_sha256_of_a_known_string(tmp_path):
