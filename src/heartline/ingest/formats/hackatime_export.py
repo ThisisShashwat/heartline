@@ -9,7 +9,7 @@
 from collections.abc import Iterator
 from typing import BinaryIO
 
-from heartline.ingest.rows import Rejected, build_heartbeat
+from heartline.ingest.rows import Rejected, map_row
 from heartline.ingest.stream import iter_items
 from heartline.model.heartbeat import Heartbeat
 
@@ -58,10 +58,4 @@ def read(stream: BinaryIO) -> Iterator[Heartbeat | Rejected]:
 
 
 def parse_row(index: int, raw: object) -> Heartbeat | Rejected:
-    if not isinstance(raw, dict):
-        return Rejected(index, "row is not a JSON object", raw)
-    unknown = raw.keys() - ACCEPTED
-    if unknown:
-        return Rejected(index, f"unknown field: {', '.join(sorted(unknown))}", raw)
-    fields = {RENAMES.get(key, key): value for key, value in raw.items() if key not in IGNORED}
-    return build_heartbeat(index, SOURCE_FORMAT, fields, raw)
+    return map_row(index, raw, SOURCE_FORMAT, ACCEPTED, RENAMES, IGNORED)

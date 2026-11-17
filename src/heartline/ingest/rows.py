@@ -17,10 +17,28 @@ class Rejected(NamedTuple):
     raw: object  # the row exactly as the source had it
 
 
-def build_heartbeat(
-    index: int, source_format: str, fields: dict, raw: object
+def map_row(
+    index: int,
+    raw: object,
+    source_format: str,
+    accepted: frozenset[str],
+    renames: dict[str, str] | None = None,
+    ignored: frozenset[str] = frozenset(),
 ) -> Heartbeat | Rejected:
-    """Validate `fields` (already renamed to canonical names) as a heartbeat of `source_format`."""
+    """Turn one source row into a heartbeat of `source_format`, or say why it is not one.
+
+    A row must be a JSON object whose keys are all in `accepted`, so a column the source adds later
+    is rejected by name and never silently dropped. `renames` maps a source key to its canonical
+    name and `ignored` keys are dropped on purpose. `accepted` holds source names, so it never
+    contains `source_format` and a file cannot override the format it was read as.
+    """
+    if not isinstance(raw, dict):
+        return Rejected(index, "row is not a JSON object", raw)
+    unknown = raw.keys() - accepted
+    if unknown:
+        return Rejected(index, f"unknown field: {', '.join(sorted(unknown))}", raw)
+    renames = renames or {}
+    fields = {renames.get(key, key): value for key, value in raw.items() if key not in ignored}
     try:
         return Heartbeat.model_validate({**fields, "source_format": source_format})
     except ValidationError as error:
