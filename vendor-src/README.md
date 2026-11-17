@@ -1,0 +1,22 @@
+# vendor-src
+
+Verbatim upstream source, pinned, for workers to read and port from. Workers cannot fetch it themselves: `curl` is refused by the headless harness even when allowlisted (runs 002 to 004), and WebFetch only returns a paraphrase. The scheduler fetched these files on 2026-11-18 with `curl -sL` from raw.githubusercontent.com.
+
+Do not edit anything here. To get another file, add it to the worklog under "Open requests for the scheduler", with repo, commit and path.
+
+| Folder | Upstream | Pin | License |
+|---|---|---|---|
+| `hackatime/` | github.com/hackclub/hackatime | commit `64955ee0023d0b95538f6d305b00cd0cd9188874` | MIT (`hackatime/LICENSE`) |
+| `wakapi/` | github.com/muety/wakapi | commit `5db74df7136c592c6bdaa9be3978bc6ec8d0e41d` | MIT (`wakapi/LICENSE`) |
+| `wakatime-cli/` | github.com/wakatime/wakatime-cli | tag `v2.28.4` | BSD 3-Clause (`wakatime-cli/LICENSE`) |
+| `claude-code-wakatime/` | github.com/wakatime/claude-code-wakatime | v4.1.0, copied from the local plugin cache | BSD 3-Clause (`claude-code-wakatime/LICENSE`) |
+
+Checks: `hackatime/app/models/concerns/heartbeatable.rb` has git blob `d033bd276ea351d4552c67167c8cd8a636dff90d`, matching the `d033bd27` that architecture.md cites.
+
+Files:
+- hackatime: `app/models/concerns/heartbeatable.rb` (duration SQL, streaks), `app/models/heartbeat_exclusion.rb` (it is under `app/models/`, not `concerns/`), `app/models/heartbeat.rb`, `app/services/wakatime_user_agent_parser.rb`, `app/jobs/heartbeat_export_job.rb`
+- wakapi: `services/duration.go` (`getLive`)
+- wakatime-cli: `pkg/ai/claude.go`, `pkg/ai/ai.go`, `cmd/heartbeat/ai_sync.go`
+- claude-code-wakatime: `src/*.ts`, `hooks/hooks.json`
+
+All four licenses are permissive. When code is ported or quoted into heartline, keep the upstream copyright notice in the file header, as the license requires.
