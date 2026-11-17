@@ -35,7 +35,6 @@ class WakaTime:
     def credits(
         self, con: duckdb.DuckDBPyConnection, relation: str, params: EngineParams
     ) -> duckdb.DuckDBPyRelation:
-        sql, parameters = render(
-            "wakatime_credits.sql", relation, params, timeout_of(self, params), within=BOUNDARY
-        )
-        return con.sql(sql, params=parameters)
+        timeout = timeout_of(self, params)
+        sql = render("wakatime_credits.sql", relation, params, timeout, within=BOUNDARY)
+        return con.sql(sql)

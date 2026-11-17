@@ -13,6 +13,7 @@
 -- {{scoped}} is a SELECT over the subject's heartbeats, narrowed by scope and window.
 -- {{groups}} is empty, or the quoted group columns each followed by a comma.
 -- {{partition}} is empty, or PARTITION BY and the quoted group columns.
+-- {{timeout}} is the timeout as a DOUBLE literal.
 
 WITH paired AS (
     SELECT
@@ -30,10 +31,10 @@ SELECT
     prev_seq,
     time,
     gap_s,
-    CASE WHEN gap_s IS NULL THEN 0.0 ELSE least(gap_s, $timeout) END AS credit_s,
+    CASE WHEN gap_s IS NULL THEN 0.0 ELSE least(gap_s, {timeout}) END AS credit_s,
     CASE
         WHEN gap_s IS NULL THEN 'first'
-        WHEN gap_s <= $timeout THEN 'joined'
+        WHEN gap_s <= {timeout} THEN 'joined'
         ELSE 'capped'
     END AS outcome
 FROM paired

@@ -8,9 +8,10 @@ import typer
 from heartline.commands.opening import open_readonly
 from heartline.commands.options import DEFAULT_DB, DbOption, instant
 from heartline.commands.render import console, fail, plain, table
-from heartline.durations.base import EngineParams
+from heartline.durations.base import EngineParams, server_integer
+from heartline.durations.compare import Comparison, Side, explain
 from heartline.durations.registry import ENGINES
-from heartline.durations.report import Report, Total, build_report
+from heartline.durations.report import Report, Total, build_comparison, build_report
 
 app = typer.Typer(
     help="The time a duration engine credits, in total and per group.",
@@ -18,12 +19,26 @@ app = typer.Typer(
 )
 
 NEVER = float("inf")
+ENGINE_NAMES = ", ".join(ENGINES)
+
+ScopeOption = Annotated[str, typer.Option(help="Which heartbeats count: all, coding_only, ...")]
+SinceOption = Annotated[
+    float | None,
+    typer.Option(parser=instant, metavar="WHEN", help="Start of the window, included."),
+]
+UntilOption = Annotated[
+    float | None,
+    typer.Option(parser=instant, metavar="WHEN", help="End of the window, not included."),
+]
+SubjectOption = Annotated[
+    str | None, typer.Option(help="Whose heartbeats. The only stored subject when left out.")
+]
 
 
 @app.callback()
 def durations(
     ctx: typer.Context,
-    engine: Annotated[str, typer.Option(help=f"One of: {', '.join(ENGINES)}.")] = "hackatime",
+    engine: Annotated[str, typer.Option(help=f"One of: {ENGINE_NAMES}.")] = "hackatime",
     timeout: Annotated[
         float | None, typer.Option(help="Timeout in seconds. The engine's own when left out.")
     ] = None,
@@ -33,20 +48,10 @@ def durations(
             help="A heartbeat column to measure gaps within, such as project. Repeatable."
         ),
     ] = None,
-    scope: Annotated[
-        str, typer.Option(help="Which heartbeats count: all, coding_only, ...")
-    ] = "all",
-    since: Annotated[
-        float | None,
-        typer.Option(parser=instant, metavar="WHEN", help="Start of the window, included."),
-    ] = None,
-    until: Annotated[
-        float | None,
-        typer.Option(parser=instant, metavar="WHEN", help="End of the window, not included."),
-    ] = None,
-    subject: Annotated[
-        str | None, typer.Option(help="Whose heartbeats. The only stored subject when left out.")
-    ] = None,
+    scope: ScopeOption = "all",
+    since: SinceOption = None,
+    until: UntilOption = None,
+    subject: SubjectOption = None,
     limit: Annotated[int, typer.Option(min=1, help="Groups to show in the table.")] = 20,
     as_json: Annotated[bool, typer.Option("--json", help="Print JSON, all groups.")] = False,
     db: DbOption = DEFAULT_DB,
@@ -54,11 +59,10 @@ def durations(
     """Credited time for one subject under one engine, with the engine's trust label."""
     if ctx.invoked_subcommand is not None:
         return
-    window = None
-    if since is not None or until is not None:
-        window = (-NEVER if since is None else since, NEVER if until is None else until)
     try:
-        params = EngineParams(timeout, tuple(group_by or ()), window=window, scope=scope)
+        params = EngineParams(
+            timeout, tuple(group_by or ()), window=_window(since, until), scope=scope
+        )
         with open_readonly(db) as con:
             report = build_report(con, subject, engine, params)
     except ValueError as error:
@@ -67,6 +71,101 @@ def durations(
         typer.echo(json.dumps(_as_dict(report), indent=2))
     else:
         _print(report, limit)
+
+
+@app.command()
+def compare(
+    a: Annotated[
+        str, typer.Argument(metavar="ENGINE_A", help=f"The first engine, one of: {ENGINE_NAMES}.")
+    ],
+    b: Annotated[str, typer.Argument(metavar="ENGINE_B", help="The second engine.")],
+    timeout: Annotated[
+        float | None,
+        typer.Option(help="Timeout in seconds for both. Each engine's own when left out."),
+    ] = None,
+    scope: ScopeOption = "all",
+    since: SinceOption = None,
+    until: UntilOption = None,
+    subject: SubjectOption = None,
+    as_json: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
+    db: DbOption = DEFAULT_DB,
+) -> None:
+    """Why two engines credit different time: their credit per heartbeat, by pair of outcomes."""
+    try:
+        params = EngineParams(timeout, window=_window(since, until), scope=scope)
+        with open_readonly(db) as con:
+            used, comparison = build_comparison(con, subject, a, b, params)
+    except ValueError as error:
+        fail(str(error))
+    if as_json:
+        typer.echo(json.dumps(_comparison_dict(used, comparison), indent=2))
+    else:
+        _print_comparison(used, comparison)
+
+
+def _window(since: float | None, until: float | None) -> tuple[float, float] | None:
+    if since is None and until is None:
+        return None
+    return (-NEVER if since is None else since, NEVER if until is None else until)
+
+
+def _print_comparison(subject: str, comparison: Comparison) -> None:
+    a, b = comparison.a, comparison.b
+    console().print(plain(f"{_side_label(a)} against {_side_label(b)}, subject {subject}"))
+    totals = table(None, "engine", "credited s", "server s")
+    for side in (a, b):
+        totals.add_row(
+            plain(side.engine), f"{side.credited_s:.3f}", str(server_integer(side.credited_s))
+        )
+    console().print(totals)
+    pairs = table(None, a.engine, b.engine, "heartbeats", f"{a.engine} s", f"{b.engine} s")
+    pairs.add_column("difference s")
+    pairs.add_column("what happened")
+    for pair in comparison.pairs:
+        pairs.add_row(
+            plain(pair.outcome_a),
+            plain(pair.outcome_b),
+            str(pair.heartbeats),
+            f"{pair.credit_a_s:.3f}",
+            f"{pair.credit_b_s:.3f}",
+            f"{pair.difference_s:+.3f}",
+            plain(explain(comparison, pair)),
+        )
+    console().print(pairs)
+    console().print(plain(f"Difference is {b.engine} minus {a.engine}, in seconds."))
+
+
+def _side_label(side: Side) -> str:
+    return f"{side.engine} ({side.fidelity}, timeout {side.timeout_s:g} s)"
+
+
+def _comparison_dict(subject: str, comparison: Comparison) -> dict:
+    def side(entry: Side) -> dict:
+        return {
+            "engine": entry.engine,
+            "fidelity": entry.fidelity,
+            "timeout_s": entry.timeout_s,
+            "credited_s": entry.credited_s,
+            "server_s": server_integer(entry.credited_s),
+        }
+
+    return {
+        "subject": subject,
+        "a": side(comparison.a),
+        "b": side(comparison.b),
+        "pairs": [
+            {
+                "outcome_a": pair.outcome_a,
+                "outcome_b": pair.outcome_b,
+                "heartbeats": pair.heartbeats,
+                "credit_a_s": pair.credit_a_s,
+                "credit_b_s": pair.credit_b_s,
+                "difference_s": pair.difference_s,
+                "explanation": explain(comparison, pair),
+            }
+            for pair in comparison.pairs
+        ],
+    }
 
 
 def _print(report: Report, limit: int) -> None:

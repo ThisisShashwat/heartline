@@ -31,7 +31,5 @@ class Hackatime:
     def credits(
         self, con: duckdb.DuckDBPyConnection, relation: str, params: EngineParams
     ) -> duckdb.DuckDBPyRelation:
-        sql, parameters = render(
-            "hackatime_credits.sql", relation, params, timeout_of(self, params)
-        )
-        return con.sql(sql, params=parameters)
+        sql = render("hackatime_credits.sql", relation, params, timeout_of(self, params))
+        return con.sql(sql)

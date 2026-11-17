@@ -12,6 +12,7 @@ from typing import NamedTuple
 import duckdb
 
 from heartline.durations.base import EngineParams, server_integer, timeout_of
+from heartline.durations.compare import Comparison, compare
 from heartline.durations.registry import get_engine
 from heartline.durations.scoped import quote_identifier
 from heartline.store import queries
@@ -58,6 +59,19 @@ def build_report(
     return Report(
         subject, engine.name, engine.fidelity, description, timeout, total, params.group_by, groups
     )
+
+
+def build_comparison(
+    con: duckdb.DuckDBPyConnection,
+    subject: str | None,
+    name_a: str,
+    name_b: str,
+    params: EngineParams,
+) -> tuple[str, Comparison]:
+    """The subject used and how two engines credit its heartbeats, pair by pair."""
+    subject = resolve_subject(con, subject)
+    with subject_relation(con, subject) as relation:
+        return subject, compare(con, relation, name_a, name_b, params)
 
 
 def resolve_subject(con: duckdb.DuckDBPyConnection, subject: str | None) -> str:

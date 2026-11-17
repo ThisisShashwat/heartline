@@ -196,6 +196,124 @@ class TestJson:
         assert (data["total"]["credited_s"], data["total"]["server_s"]) == (2.5, 2)
 
 
+def compared(db, *args):
+    return durations(db, "compare", *args)
+
+
+def compared_json(db, *args):
+    result = compared(db, *args, "--json")
+    assert result.exit_code == 0, result.output
+    return json.loads(result.output)
+
+
+class TestCompare:
+    def test_the_totals_and_the_pairs_of_outcomes(self, db):
+        # Gaps 30, 30, 30, 310, 10, 29,590. Hackatime at 120 s: 340. WakaTime at 900 s: 410.
+        #   (capped, joined)   the 310 s gap: 120 against 310.
+        #   (capped, dropped)  the 29,590 s gap: 120 against 0.
+        #   (joined, joined)   30, 30, 30 and 10: 100 from both.
+        #   (first, first)     the first heartbeat.
+        result = compared(db, "hackatime", "wakatime")
+        assert result.exit_code == 0, result.output
+        rows = table_rows(result.output)
+        assert ["hackatime", "340.000", "340"] in rows
+        assert ["wakatime", "410.000", "410"] in rows
+        pairs = [row[:6] for row in rows if row[0] in ("capped", "joined", "first")]
+        assert pairs == [
+            ["capped", "joined", "1", "120.000", "310.000", "+190.000"],
+            ["capped", "dropped", "1", "120.000", "0.000", "-120.000"],
+            ["joined", "joined", "4", "100.000", "100.000", "+0.000"],
+            ["first", "first", "1", "0.000", "0.000", "+0.000"],
+        ]
+        assert "Difference is wakatime minus hackatime" in result.output
+
+    def test_the_labels_and_timeouts_are_printed(self, db):
+        output = " ".join(compared(db, "hackatime", "wakatime").output.split())
+        assert (
+            "hackatime (documented, timeout 120 s) against wakatime (documented, timeout 900 s), "
+            "subject me" in output
+        )
+
+    def test_one_timeout_for_both(self, db):
+        # At 900 s Hackatime credits 30 + 30 + 30 + 310 + 10 + min(29,590, 900) = 1,310 and
+        # WakaTime 410. The gap of 29,590 s is the only pair that differs: 900 against 0.
+        data = compared_json(db, "hackatime", "wakatime", "--timeout", "900")
+        assert (data["a"]["credited_s"], data["b"]["credited_s"]) == (1310.0, 410.0)
+        assert (data["a"]["timeout_s"], data["b"]["timeout_s"]) == (900.0, 900.0)
+        differing = [pair for pair in data["pairs"] if pair["difference_s"] != 0]
+        assert [(p["outcome_a"], p["outcome_b"], p["difference_s"]) for p in differing] == [
+            ("capped", "dropped", -900.0)
+        ]
+
+    def test_a_window(self, db):
+        # [offset 30, offset 400) holds rows 30, 60 and 90: one first and two gaps of 30 s.
+        data = compared_json(
+            db,
+            "hackatime",
+            "wakatime",
+            "--since",
+            str(EPOCH + 30),
+            "--until",
+            str(EPOCH + 400),
+        )
+        assert [(p["outcome_a"], p["heartbeats"], p["credit_a_s"]) for p in data["pairs"]] == [
+            ("joined", 2, 60.0),
+            ("first", 1, 0.0),
+        ]
+
+    def test_a_scope(self, db):
+        # Without the debugging row: gaps 30, 30, 30, 320, 29,590. Hackatime 330, WakaTime 410.
+        data = compared_json(db, "hackatime", "wakatime", "--scope", "coding_only")
+        assert (data["a"]["credited_s"], data["b"]["credited_s"]) == (330.0, 410.0)
+
+    def test_json_carries_the_explanations_and_the_server_style_totals(self, db):
+        data = compared_json(db, "hackatime", "wakatime")
+        assert data["subject"] == "me"
+        assert data["a"] == {
+            "engine": "hackatime",
+            "fidelity": "documented",
+            "timeout_s": 120.0,
+            "credited_s": 340.0,
+            "server_s": 340,
+        }
+        assert data["pairs"][0]["explanation"] == (
+            "hackatime credited the timeout instead of the longer gap, "
+            "wakatime credited the whole gap"
+        )
+
+    def test_the_order_of_the_engines_flips_the_sign(self, db):
+        data = compared_json(db, "wakatime", "hackatime")
+        assert data["pairs"][0]["outcome_a"] == "joined"
+        assert data["pairs"][0]["difference_s"] == -190.0
+
+    def test_an_engine_against_itself_agrees_everywhere(self, db):
+        data = compared_json(db, "hackatime", "hackatime")
+        assert {pair["difference_s"] for pair in data["pairs"]} == {0.0}
+
+    def test_an_unknown_engine(self, db):
+        result = compared(db, "hackatime", "nope")
+        assert result.exit_code == 1
+        assert "unknown engine 'nope', available: hackatime, wakatime" in result.output
+
+    def test_both_engines_are_required(self, db):
+        assert compared(db, "hackatime").exit_code == 2
+
+    def test_a_timeout_that_is_not_positive(self, db):
+        result = compared(db, "hackatime", "wakatime", "--timeout", "-5")
+        assert result.exit_code == 1
+        assert "timeout_s must be a positive number" in result.output
+
+    def test_several_subjects_need_a_choice(self, tmp_path):
+        path = tmp_path / "two.duckdb"
+        source = tmp_path / "rows.json"
+        source.write_text(json.dumps([{"time": EPOCH}, {"time": EPOCH + 10}]))
+        for subject in ("one", "two"):
+            runner.invoke(app, ["import", str(source), "--subject", subject, "--db", str(path)])
+        result = compared(path, "hackatime", "wakatime")
+        assert result.exit_code == 1
+        assert "pass --subject: found one, two" in result.output
+
+
 class TestErrors:
     def test_an_unknown_engine_lists_the_known_ones(self, db):
         result = durations(db, "--engine", "nope")
