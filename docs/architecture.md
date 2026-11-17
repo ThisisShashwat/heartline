@@ -197,9 +197,36 @@ Risks and how they are handled:
   - `duckdb_databases()` has a `tags` map with a `storage_version` label for a file database: `v1.0.0+`, `v1.4.0+`, `v1.5.0+` (for both 1.5.x) and `v2.0.0+` for the files above. `heartline db info` prints that label, because it is a SQL surface and the raw header number is not stable. A file created with `latest` and reopened with the default settings stays `v2.0.0+` after a write.
   - Decision: heartline does not set the option, so files use `latest`. On this build `v2.0.0` and `latest` write the same header, so pinning gains nothing today, and the file is a rebuildable cache. Revisit if a later 2.x starts writing a newer format and users need one file to open on two 2.x versions.
 - **Batch loading.** `insert_batch` serialises each row with `model_dump_json()`, binds the list as one parameter and stages it with `json_transform_strict` (the lenient `json_transform` turns a value of the wrong type into NULL without saying so). Measured on this machine for 50,000 rows with 34 columns, T005: `executemany` about 200 rows/s (2,000 rows took 9.8 s), column-wise list parameters about 19,000 rows/s, JSON about 69,000 rows/s including the serialisation. JSON needs no extra dependency, where Arrow, pandas or Polars would. Each call also costs about 50 ms of fixed planning however small the batch, so callers send batches of tens of thousands of rows (T012 uses 50,000).
+- **Validation speed (T006).** `Heartbeat.model_validate` runs at 24,355 rows/s on a Hackatime export row and 53,963 rows/s on a wakatime-cli row (1 million calls each), under the 100,000 target. A 1 million row export therefore spends about 40 s validating, against about 14 s staging it. The limit is the cleaning in front of pydantic, not pydantic (second table below). Decision: stay on pydantic, do not add msgspec, and speed up the cleaning first (T006a). msgspec's core is 4 to 6 times faster, but behind the same cleaning its gain over pydantic with one model-level cleaner is not established: three runs gave 0.8 to 2.5 times on a noisy machine. That is not enough to pay for a second field list, losing the JSON Schema the schema-sync test reads, and a shim for `source_row_id` (msgspec does not turn an int into text). T006a sets the bar for revisiting it: measure again after the cleaning is fast, and adopt it only for a clear gain of 2 times or more.
 - **Single writer.** One process writes at a time. The web server opens the database `read_only=True`. Several read-only processes are fine while no writer is active.
-- **No unique index on `dedupe_key`.** DuckDB's ART indexes add memory and slow bulk loads. Instead, each import stages its batch in a temp table and runs `INSERT ... SELECT ... WHERE NOT EXISTS` against `(subject, dedupe_key)`, inside one transaction, ordered by `(time, seq)` so zone maps stay tight. T006 benchmarks this against a primary key at 5 million rows before locking it in. I did not benchmark either.
+- **No unique index on `dedupe_key`.** DuckDB's ART indexes add memory and slow bulk loads. Instead, each import stages its batch in a temp table and runs `INSERT ... SELECT ... WHERE NOT EXISTS` against `(subject, dedupe_key)`, inside one transaction, ordered by `(time, seq)` so zone maps stay tight. T006 measured it against a primary key on `(subject, dedupe_key)` at 5 million rows (first table below) and the index lost: new rows insert 3.9 times slower, the bulk build takes 2.5 times longer and the file is 4.9 times larger, in return for a duplicate path that is only about 0.4 s faster per 50,000 rows. The design stands. Its cost is that each batch scans the subject's stored keys, about 2 s at 5 million rows, so a 1 million row import into a database that already holds 5 million takes about 50 s. Equal keys have equal `time`, so restricting the stored side to the batch's time range should let zone maps prune it (T006b).
 - **Default location.** `./heartline.duckdb`, gitignored, overridable with `--db` or `HEARTLINE_DB`. No `platformdirs` dependency.
+
+Measured in T006 on this machine (Windows, duckdb 2.0.0). The machine is noisy: the same validation figure varied by up to 40 percent between runs, so read smaller differences as noise. The insert numbers are one run each. Insert benchmark, `tests/benchmarks/test_store.py`: 5,000,000 stored rows built in 500,000-row chunks, then 50,000-row batches through `insert_batch`, which includes staging them (about 0.7 s of each figure).
+
+| | no index (the design) | primary key on `(subject, dedupe_key)` |
+|---|---|---|
+| bulk build of 5,000,000 rows | 51.5 s | 130.0 s |
+| database file after `CHECKPOINT` | 158 MB | 775 MB |
+| 50,000 new rows | 2.64 s | 10.21 s |
+| 50,000 duplicate rows | 2.16 s | 1.76 s |
+| 50,000 rows, half duplicates | 3.00 s | 2.58 s |
+
+At 500,000 stored rows the same test gave 2.0 s against 4.4 s to build, 17 MB against 50 MB, and 1.05 s against 5.94 s for 50,000 new rows. Building the 5 million rows as one `INSERT ... ORDER BY time` printed nothing in over 12 minutes and I stopped it, so the build now sorts nothing (the rows are generated in time order) and runs in 500,000-row chunks. I changed both at once and did not isolate which one mattered.
+
+Validation benchmark, `tests/benchmarks/test_validation.py` for the first line and `test_validation_alternatives.py` for the rest, rows per second, Hackatime export row (32 keys, ISO times) then wakatime-cli row (12 keys, float time). The alternatives file was run three times, shown in order: a scratch copy of it, the committed test, and the committed test again after a restructure:
+
+| | export row | wakatime-cli row |
+|---|---|---|
+| `Heartbeat.model_validate`, 1,000,000 calls | 24,355 | 53,963 |
+| same, 200,000 calls | 24,800 / 24,100 / 17,200 | 63,500 / 67,400 / 39,300 |
+| pydantic with one model-level cleaner | 38,500 / 30,500 / 37,900 | 89,000 / 84,700 / 59,000 |
+| bare pydantic on an already clean row | 107,700 / 115,700 / 118,000 | 165,800 / 170,100 / 228,100 |
+| the cleaning alone | 54,100 / 63,100 / 53,200 | 216,300 / 178,500 / 250,700 |
+| msgspec after the same cleaning | 49,100 / 50,500 / 30,900 | 112,800 / 146,800 / 146,000 |
+| msgspec on an already clean row | 461,400 / 598,900 / 769,500 | 689,700 / 1,106,600 / 880,100 |
+
+`normalize_time` on an ISO string runs at 212,000 calls/s and on a float at 321,000, although `datetime.fromisoformat` alone runs at 4.2 million. The remaining time is probably the numeric-text regex, the type checks and the candidate tuple (not profiled separately), which T006a removes. msgspec is not a dependency: run the comparison with `uv run --with msgspec`.
 
 ## 6. Libraries
 
@@ -208,7 +235,7 @@ Versions are the ones resolved on 2026-11-18. A library is added to `pyproject.t
 | Need | Choice | Why | Rejected |
 |---|---|---|---|
 | CLI | Typer 0.29.1 (Rich output included) | Type-hint driven, about 20 subcommands without boilerplate. Built on Click. | argparse (verbose at this size), plain Click (more boilerplate for the same result), Fire and cyclopts (less familiar, so more worker mistakes) |
-| Models and validation | pydantic 2.14.3 | Coercion plus per-field error messages for the `rejects` table, JSON Schema, and FastAPI uses the same models. It already came in as a typer dependency in the scaffold, and T003 adds it directly. | hand-written dataclasses (no coercion or error reporting), msgspec (faster, less familiar, revisit only if the benchmark in T006 misses its target) |
+| Models and validation | pydantic 2.14.3 | Coercion plus per-field error messages for the `rejects` table, JSON Schema, and FastAPI uses the same models. It already came in as a typer dependency in the scaffold, and T003 adds it directly. | hand-written dataclasses (no coercion or error reporting), msgspec (measured in T006: its core is 4 to 6 times faster than pydantic's, but the cleaning in front of it caps both and its gain behind the same cleaner is not established, 0.8 to 2.5 times over three runs, see section 5) |
 | Store and query | duckdb 2.0.0 | Section 5. | see section 5 |
 | Dataframes | polars 2.1.0, only where SQL is awkward (feature assembly, Parquet metadata). pyarrow 26.0.1 for DuckDB's Arrow conversions. | Lazy, fast, good Parquet support, converts to and from DuckDB without copying. | pandas (heavier and copy-heavy, no one needs it), Dask and Spark (wrong scale). T-items confirm pyarrow is actually required before keeping it. |
 | Streaming JSON | ijson 3.6.0 plus stdlib `zipfile` and `gzip` | Dumps can be gigabytes. Hackatime itself streams imports (Oj SAJ, batches of 50,000). Whether the fast C backend has a Windows wheel is unchecked, T007 checks. | `json.load` (memory), DuckDB `read_json` (one object per file is capped by `maximum_object_size` and parsed whole, and a zip needs unpacking anyway) |
@@ -305,7 +332,7 @@ Gate before every commit: `uv run pytest`, `uv run ruff check .`, `uv run ruff f
 4. **CLI tests** run in process with Typer's `CliRunner` against a temp database, asserting exit code, output and database state.
 5. **Architecture tests**: the import-linter contracts from section 4, and a schema-sync test (pydantic `Heartbeat` fields against `information_schema.columns`).
 6. **Web**: FastAPI `TestClient` against a temp database. Frontend: vitest unit tests. A smoke test checks that the built `index.html` ships in the wheel.
-7. **Slow tests** carry `@pytest.mark.slow` and are excluded by default (`-m "not slow"` in `addopts`, marker registered because `--strict-markers` is on). They hold the 5 million row benchmark and assert only generous ceilings.
+7. **Slow tests** carry `@pytest.mark.slow` and are excluded by default (`-m "not slow"` in `addopts`, marker registered because `--strict-markers` is on). They hold the benchmarks in `tests/benchmarks/` and assert only generous ceilings, and each prints its numbers. Run them with `uv run pytest -m slow -s tests/benchmarks`. `HEARTLINE_BENCH_ROWS` sets the stored row count of the insert benchmark (default 5 million, 500,000 is a quick check that takes about 30 s). The msgspec comparison skips unless msgspec is supplied: `uv run --with msgspec pytest -m slow -s tests/benchmarks/test_validation_alternatives.py`. Pytest's output file only shows progress lines in batches when run in the background, so read it a minute after it starts.
 8. **Optional Postgres oracle** (section 7.3), skipped unless `HEARTLINE_PG_DSN` is set.
 
 **Hypothesis settings.** A `ci` profile with `derandomize=True` and 200 examples, a local default of 100. The `.hypothesis/` directory is gitignored. A failing example found by Hypothesis becomes an explicit `@example(...)` in the same commit that fixes it.
