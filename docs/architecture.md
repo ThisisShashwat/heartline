@@ -304,4 +304,89 @@ Gate before every commit: `uv run pytest`, `uv run ruff check .`, `uv run ruff f
 
 **First contact with real files is the biggest risk.** Every parser here was written from reading source code, not from a real file. When a worker or the user runs `heartline import` on a real export, the result must be zero rejects or each reject explained. Every surprise goes into `docs/formats.md` (created in T006) together with a minimal synthetic fixture that reproduces it.
 
-<!-- end -->
+## 9. Privacy and redaction
+
+**Threat model.** Data leaves the machine in three ways: a heartbeat or feature export shared with a reviewer or a model trainer, a dashboard screenshot, and a fixture committed to a repo. Heartline protects those three. It does not protect the local DuckDB file (it is the user's machine), and the dashboard binds to `127.0.0.1` only and has no authentication.
+
+**Principle: redact at the export boundary, never in place.** The database keeps raw data. Export functions read raw rows and write redacted output. The `privacy` package never issues `UPDATE` or `DELETE` on stored heartbeats.
+
+**Every column has exactly one class**, declared in `privacy/fields.py`. A test fails if a column of `heartbeats` or `imports` has no class, so a new column cannot be forgotten.
+
+| Class | Columns | Treatment |
+|---|---|---|
+| identifying | `entity`, `project`, `branch`, `machine`, `dependencies`, `ai_session`, `source_row_id`, `subject`, `imports.file_name`, `rejects.raw`, `imports.meta` | pseudonymised or dropped |
+| quasi-identifying | `time`, `created_at`, `user_agent`, `editor`, `operating_system`, `ai_model`, `ai_subscription_plan` | kept by default, with options, see below |
+| structural | `type`, `category`, `language`, `is_write`, `origin`, `source_format`, `seq`, `lineno`, `lines`, `cursorpos`, `line_additions`, `line_deletions`, `project_root_count`, every other numeric and token column | kept |
+
+**Pseudonymisation.** `HMAC-SHA256(salt, namespace + 0x00 + value)`, first 16 hex characters, prefixed with a readable tag (`proj-`, `br-`, `seg-`). The namespace is per field, so the same string in `project` and `branch` does not link. 64 bits keeps the collision chance near 10^-8 at a million distinct values.
+- **Paths** (`entity` for file and app types): split on `/` and `\`, pseudonymise each directory segment, pseudonymise the stem of the last segment and keep its final extension, join with `/`. Depth and extension survive, which keeps entity-switching, directory-revisit and extension-mix features computable. Drive letters and home-directory prefixes are replaced by a fixed token.
+- **URLs and domains:** the host is pseudonymised as one unit. Path, query and fragment are dropped, because they carry tokens and ids. No public-suffix list is used.
+- **`project`, `branch`, `machine`, `dependencies`, `ai_session`:** whole-value pseudonyms. NULL stays NULL. Hackatime's `<<LAST_PROJECT>>` is kept. A configurable allow-list (`main`, `master`, `develop`, `dev`, `trunk`) keeps branch names that identify nothing.
+- **`user_agent`:** parsed with the user-agent parser and re-emitted with only the wakatime-cli version, OS family and architecture, and editor and plugin names and versions. Kernel strings and anything unparsed are dropped, and an unparsable value becomes one pseudonym.
+- **`subject`:** `subject-<pseudonym>` unless `--subject-label` is given.
+
+**Salt.** 32 random bytes from `secrets`, written once by `heartline privacy init` to `heartline.salt` beside the database (override with `--salt-file` or `HEARTLINE_SALT_FILE`), gitignored. File mode 0600 where the OS honours it. Windows largely ignores POSIX modes, so the docs say so rather than implying protection. The same salt makes exports linkable to each other, which is needed when combining several exports of one subject. A new salt makes them unlinkable. Every export report carries `salt_id`, the first 8 hex characters of the SHA-256 of the salt, so a reader can tell whether two exports are linkable without the salt leaving the machine.
+
+**Time.** Unchanged by default, because durations, gaps and time-of-day features need exact times. Two opt-in options: `--shift-weeks N` shifts every timestamp by `N * 604800` seconds, which preserves weekday, gap structure and, outside DST transitions, the local clock hour. `--whole-seconds` truncates to whole seconds, the same resolution a Hackatime export already has. Both are documented as reducing, not removing, fingerprinting.
+
+**Leak scan.** Every redacted export is checked before it is written. The redacted rows go to a temporary table and the scan runs over its string columns in SQL. The scan has two parts. First, a literal pass: every distinct original value of an identifying column, every path segment of at least 4 characters not on a common-token allow-list (`src`, `lib`, `test`, `index`, ...), the operating-system user name and host name from `getpass` and `socket`, case-insensitive substring match. Second, a pattern pass: email addresses, IPv4 and IPv6 addresses, `C:\Users\<name>`, `/home/<name>`, `/Users/<name>`, WakaTime API keys (`waka_` plus a UUID), long hex or base64 tokens, and URLs with query strings. Any hit aborts the export and nothing is written, so there is no leaked file to clean up. `heartline privacy scan <file>` runs the same checks on any JSON or Parquet file, for files that did not come from heartline.
+
+**Report.** Each export writes `<name>.report.json` beside it: heartline version, options, `salt_id`, per-column counts of values changed and distinct values, and the scan result.
+
+**Default is safe.** Export commands redact unless `--raw` is passed. `--raw` prints one line saying the output contains unredacted identifiers.
+
+**What this does not do.** Pseudonymised is not anonymous. Time-of-day habits, cadence, project structure and file-type mix still fingerprint a person. The secret salt blocks dictionary guessing of project and path names, but if the salt travels with the data, names can be recovered by guessing. `docs/privacy.md` (T056) states this plainly and says what not to share.
+
+**Rejected.**
+- Plain SHA-256 without a key: project names and path segments are low entropy and trivially guessable.
+- k-anonymity or differential privacy: there is no sensible formulation for one person's timeline, and it would give false assurance.
+- Reversible encryption or format-preserving encryption: a key that can undo the redaction is a liability and nothing needs it.
+- Random tokens with a stored mapping table: needs state that can leak, where HMAC is stateless and consistent.
+- A public-suffix library (`tldextract`): extra dependency and cached or networked data, for little gain over hashing the whole host.
+- Dropping `entity` entirely: it would lose switching and revisit features.
+
+## 10. Transcript bridge and features
+
+### Transcript bridge (milestone 4)
+
+- **Input.** Claude Code transcripts, `*.jsonl` under a directory the user passes with `--root` (including `subagents/agent-*.jsonl`). Heartline never assumes a home directory.
+- **Predictor.** `transcripts/predict.py` mirrors the eligibility and emission rules of `pkg/ai/claude.go` at wakatime-cli `v2.28.4`, as summarised in [hackatime-tracking.md](hackatime-tracking.md): a tool result needs `toolUseResult`, file heartbeats are backdated to the line's own timestamp, Bash and Grep become app heartbeats relabelled to the last file entity, user prompts become app heartbeats with `ai_prompt_length`, subagent prompts have length 0, and the parent's Agent tool result emits nothing. Category is `ai coding`. T001 read `ai.go` and `claude.go` only at function level, so T026 reads `claude.go` in full and writes `docs/claude-parser-rules.md` before any predictor code exists.
+- **Output.** Predicted heartbeats are stored with `source_format = 'claude-predicted'` under their own `subject`, so engines, sessions and features treat them like any other data. They never mix with observed rows unless a command asks for both.
+- **Validation.** Predicted against observed: import the Hackatime export of a run window, match predicted and observed heartbeats by entity and by time within a tolerance, and report precision and recall per run. A predictor that is not measured against real server data is a guess.
+- **Labels.** `runs.jsonl` has one `start` event (`run_id`, `at`, `task`, `model`, `mode`, `claude`, `wakatime_cli`) and one `end` event (`run_id`, `at`, `session_id`, `exit_code`, `is_error`) per worker, UTC. A run window is `[start.at, end.at]` and the label is `mode` (`autonomous`). The parser tolerates a missing `end` (a crashed run) and ignores unknown keys, because `scripts/agent.sh` owns the format and heartline never writes to the file.
+- **Join key.** Time alone is not enough: the scheduler session and the user's own work can fall inside a worker's window. If `ai_session` on observed heartbeats equals the Claude `session_id` in the `end` event, that is the precise key. That equality is unverified (T026 reads where `claude.go` sets `ai_session`, T031 checks it on data). Until it is confirmed, joins use the window plus the project filter, and the report states the share of heartbeats in each window that could not be attributed. Contamination is measured, not assumed to be zero.
+- **Parser version.** The heartbeat signature depends on the wakatime-cli version, which `runs.jsonl` records per run. It is carried through to features as `wakatime_cli`.
+
+### Features (milestone 5)
+
+- **Unit** is the session, from the sessionizer (default gap threshold set in T021).
+- **Registry.** Each feature is `(name, version, dtype, definition, SQL)` in `features/groups/`. The definition is a sentence a reviewer can read.
+- **First set.** Timing: heartbeat count, wall seconds, credited seconds per engine, credit ratio, gap p50, p90 and p99, gap coefficient of variation, fraction of gaps at or above the Hackatime cap, rate per minute. Prompt and AI: prompt count, prompt length mean and max, offset of the first prompt, `ai_line_changes` and `human_line_changes` sums, token sums, write ratio, app-heartbeat ratio. Entity: distinct entities, entity switches per minute, revisit rate, extension entropy, project switches. Time of day: local start hour, night share, weekday, active-span fraction.
+- **Output.** Parquet, one row per session, with `subject`, `session_id`, `start`, `end`, `feature_version`, `heartline_version`, `wakatime_cli` and, when joined, `label` and `run_id`. Written through the redacting exporter by default.
+- **Leakage guards.** `run_id`, `ai_session`, `subject` and absolute timestamps are never features. Train and test splits are by run, never by session, because sessions of one run are not independent. A feature that the labelling process fixes by construction is documented as such. Example: an autonomous agent run has exactly one prompt heartbeat per launch, so `prompt_count == 1` separates it trivially. It stays in the table with a warning in its definition, and the detector author decides.
+
+## 11. Unverified items and parked work
+
+Each item names what settles it.
+
+| Item | Settled by |
+|---|---|
+| Hackatime export `time` carries whole seconds only (inferred from Ruby's `iso8601` default) | a real export, T006 |
+| WakaTime dump layout (`days[].heartbeats[]`), compression, and the `?` cells in section 3 | a real dump, T007 |
+| `/api/v1/my/heartbeats` JSON shape, and that `total_seconds` equals R1 over the listing's window | a real listing, T020 |
+| `HeartbeatExclusion.visibility_predicate` effect on totals | T013 reads `heartbeat_exclusion.rb` |
+| `no_ai_coding` predicate in `stats_controller.rb` | T014 |
+| Postgres `float8::integer` rounding and window semantics versus DuckDB | Postgres CI job, T060 |
+| WakaTime server algorithm, including whether the boundary is `<` or `<=` | cannot be settled, only documented |
+| ijson C backend wheel on Windows | T005 |
+| Dedupe by anti-join versus a primary key at 5 million rows | T004 benchmark |
+| `ai_session` equals the Claude `session_id` | T026 and T031 |
+| Frontend toolchain compatibility (TypeScript 7, Vite 8, React 19, ECharts 6) | T046 builds it |
+| Docs-site tool (mkdocs-material maintenance status) | T061 |
+| DuckDB 2.0 storage compatibility details | T003 reads the migration guide and records the exact `storage_compatibility_version` behaviour |
+| License for the package | the user. No LICENSE file is added until the user chooses. T059 lists this in the worklog as a question |
+
+**Parked: reading the raw wakatime-cli offline queue (`offline_heartbeats.bdb`).** It is a bbolt file. No maintained Python reader was found, and the queue only holds heartbeats that have not been sent yet. `wakatime-cli --print-offline-heartbeats N` already prints it as JSON that the `wakatime-cli-json` reader accepts. If a raw reader is ever wanted: write a minimal read-only bbolt page parser and validate it against a `.bdb` taken from wakatime-cli's own test data, if such a file exists at the pinned tag (unchecked).
+
+**Parked: Wakapi as a data source.** Wakapi has no user-facing export in the files read (not exhaustive), and its WakaTime-compatible heartbeat endpoint was not read. Wakapi is used here only as a second reference implementation for durations.
+
