@@ -12,6 +12,17 @@ the runner (T012) stores it in `rejects`. The reason lists every bad field, not 
 
 The format is detected by `heartline.ingest.detect.detect_format` from the first top-level keys: a top-level array is `wakatime-cli-json`, the key `export_info` is `hackatime-export`, the key `days` is `wakatime-dump`, and the keys `total_seconds` and `heartbeats` together are `hackatime-api`. It stops reading as soon as the format is known, so a large file is not read to the end, and returns None for anything else (`--format` overrides it). Because the rule is the first match, an export that also had `total_seconds` would still be an export.
 
+`heartline.ingest.runner.import_file` ties it together: it opens the file, detects or takes the format,
+checks for a cross-format overlap, streams the rows through the reader in batches of 50,000, inserts them,
+stores the rejects, and writes one `imports` row in which every row read is inserted, a duplicate or
+rejected. `imports.meta` holds what the file said about itself (`start_time`, `end_time` and `total_seconds`
+of a `hackatime-api` listing, the `export_info` of an export), an `overlap` entry when `allow_overlap`
+let one through, and an `error` entry when the file failed part-way. A file that fails part-way (truncated
+JSON, a bad gzip) keeps the batches that were complete and the error is raised, so a repeat of the same
+import is safe: duplicates are skipped. A warning (not an error) is reported when an export's
+`total_heartbeats` differs from the rows read, and when a user-agents file is given for a format that
+does not use one.
+
 A file is opened by `heartline.ingest.container.open_dump`, which looks at the first bytes and not
 at the file name: `PK` is a zip, `1f 8b` is gzip, anything else is plain JSON. A zip must hold exactly
 one `.json` file (folders and macOS `__MACOSX/` litter are not counted), otherwise `ContainerError`
