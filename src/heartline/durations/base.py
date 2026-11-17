@@ -51,3 +51,14 @@ class DurationEngine(Protocol):
 
 def timeout_of(engine: DurationEngine, params: EngineParams) -> float:
     return engine.default_timeout_s if params.timeout_s is None else params.timeout_s
+
+
+def server_integer(total_s: float) -> int:
+    """The whole seconds a server reports for a float total.
+
+    Hackatime ends `duration_seconds` in `COALESCE(SUM(duration), 0)::integer` over float seconds.
+    A DOUBLE cast rounds half to even and `round` does the same, so 0.5 and 2.5 give 0 and 2 and
+    1.5 gives 2. A DECIMAL sum would round half away from zero instead, which is why `time` is a
+    DOUBLE (architecture.md section 7.3, Rounding).
+    """
+    return round(total_s)
