@@ -146,5 +146,5 @@ How to read a result. The server's total is a whole number, so heartline rounds 
 
 - Only two engines are described. A third, ported from Wakapi's `getLive`, is planned (backlog T019) and will add outcomes such as `split`, a duration cut at midnight or on a change of project.
 - The example uses made-up heartbeats. It shows how the rules differ, not what any real server credits. The `reference-sql` label says the SQL agrees with Hackatime's query, not that a server would agree with this data.
-- A real Hackatime total can also differ from heartline's because the server hides some heartbeats from the default scope (see the exclusion finding in architecture.md section 7.2). heartline cannot see those rules.
+- The server hides some heartbeats from every read through exclusion rules (architecture.md section 7.2). That cannot make a listing or an export disagree with its own total, because the rows and the total come from one relation, but heartline cannot see the rules or tell that any exist.
 - Comparison runs without `--group-by`: grouped Hackatime pairs gaps differently from the global order, so the heartbeats would not line up one to one.
