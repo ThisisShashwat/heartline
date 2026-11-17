@@ -76,3 +76,46 @@ commit `64955ee0` (2026-11-17), none of it from a real export:
 - the macOS-zip handling (it is a known Finder behaviour, not something seen in an export).
 
 The first real export settles these (see Parked in the backlog).
+
+## wakatime-cli-json
+
+Heartbeats as wakatime-cli writes them. Reader: `heartline.ingest.formats.wakatime_cli`.
+Fixture: `tests/fixtures/wakatime-cli-json/`.
+
+**Container.** Plain JSON, or the same inside gzip or a zip. The usual source is the output of
+`wakatime-cli --print-offline-heartbeats N`, which prints the unsent queue without deleting it.
+The `--extra-heartbeats` stdin array and the body of a `heartbeats.bulk` request have the same
+shape, because wakatime-cli builds all three from one struct.
+
+**Layout.** A top-level array, one JSON object per heartbeat, read from prefix `item`. An object at
+the top level gives no rows (format detection in T012 keeps such a file from being read as this
+format).
+
+**Rows.** The JSON of `heartbeat.Heartbeat` (`pkg/heartbeat/heartbeat.go`, wakatime-cli v2.28.4):
+`branch`, `category`, `cursorpos`, `dependencies`, `entity`, `type`, `is_write`, `language`,
+`lineno`, `lines`, `project`, `project_root_count`, `time`, `user_agent` and the AI fields
+`ai_cached_input_tokens`, `ai_input_tokens`, `ai_line_changes`, `ai_output_tokens`,
+`ai_prompt_length`, `ai_session`, `ai_subscription_plan`, `human_line_changes`. Every name is the
+canonical column name. `time` is a float, so fractions are kept.
+
+Fields tagged `omitempty` are left out when empty, and a missing key is NULL here: the reader never
+fills a default. A zero that was sent (a pointer to 0, such as `ai_line_changes`) is kept as 0. A
+zero that the struct drops (`ai_input_tokens` of 0) is simply absent, which this reader cannot tell
+from "not measured". An empty `user_agent` becomes NULL.
+
+Not in the JSON, so NULL: `source_row_id` (the offline queue's key is not in the value), `created_at`,
+`origin`, `machine` (the CLI sends it as a header), `line_additions`, `line_deletions`. And `editor`,
+`operating_system` and `ai_model`, which Hackatime derives from `user_agent`. **Those three are NULL
+until T009a ports that parser.**
+
+**Rejects.** As for `hackatime-export`: an element that is not an object, a key outside the list
+above (named in the reason, so an `editor` or `machine` key from some other tool is not read), and
+any model failure with every bad field listed (a missing `time`, a time string without a UTC
+offset, an integer out of range, a string where a list belongs).
+
+**Quirks.** Times are floats with sub-second precision, where the export has whole seconds, so the
+same heartbeat read from both has different dedupe keys (architecture.md section 3, rule 6).
+
+**Unverified.** The struct is read from source. Not seen: a real `--print-offline-heartbeats`
+output (that it is exactly this array with no wrapper), a real bulk body, and whether any wakatime-cli
+version before or after v2.28.4 adds keys, which would reject rows until the list is updated.
