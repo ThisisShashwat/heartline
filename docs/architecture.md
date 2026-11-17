@@ -38,7 +38,7 @@ Library versions were resolved against PyPI with `uv pip compile` and against np
 - The server total is an integer. `duration_seconds` ends in `COALESCE(SUM(duration), 0)::integer` over float seconds.
 
 **Time and identity.**
-- wakatime-cli sends `time` as float epoch seconds (microsecond resolution comes from `heartbeatTimestamp` in `pkg/ai/ai.go`). Hackatime stores it in a `float` column. Wakapi rounds to milliseconds.
+- wakatime-cli sends `time` as float epoch seconds. For AI sync, `heartbeatTimestamp` in `pkg/ai/ai.go` folds the transcript timestamp's nanoseconds into the float, so resolution is limited by float64 (about 0.2 µs at current epoch values). Hackatime stores it in a `float` column. Wakapi rounds to milliseconds.
 - Hackatime's export writes `time` as `Time.at(hb.time).iso8601`. Ruby's `iso8601` defaults to zero fractional digits, so exports probably carry whole seconds only. That is inferred from Ruby's default, not seen in a real export. It limits how exactly a total can be reproduced from an export (see section 11).
 - Hackatime dedupes on `fields_hash`, an MD5 of the JSON of `user_id branch category dependencies editor entity language machine operating_system project type user_agent line_additions line_deletions lineno lines cursorpos project_root_count time is_write` plus the non-null AI fields. Wakapi dedupes on an xxhash over `UserID Entity Type Category Project Branch Language IsWrite Time`.
 
@@ -107,7 +107,7 @@ Value rules, applied by the model for every source:
 | `project_root_count` | absent | = (`?`) | `?` | = |
 | `dependencies` | = | = | `?` | = |
 | `editor`, `operating_system` | = | = | lookup via `user_agent_id` when the user supplies a user-agents file, else NULL | parsed from `user_agent` |
-| `machine` | = | = | `machine_name_id`, an opaque id, kept as is | absent (sent as a header, not in the body) |
+| `machine` | = | = | `machine_name_id`, an opaque id, kept as is | absent (the struct has no machine field, Hackatime reads an `X-Machine-Name` header instead) |
 | `user_agent` | = | = | lookup via `user_agent_id`, else NULL | = |
 | `ai_model` | = | = | `ai_model` when present | parsed from `user_agent` |
 | `ai_session`, `ai_subscription_plan`, `ai_input_tokens`, `ai_output_tokens`, `ai_prompt_length`, `ai_line_changes`, `human_line_changes` | = | = | = | = |
@@ -159,7 +159,7 @@ docs/
 cli > commands > web > { transcripts | features | flags | privacy | synth } > sessions > durations > ingest > store > model
 ```
 
-The five packages in braces are siblings and do not import each other. `privacy` and `synth` may import only `model` and `store` (privacy is the security-critical path, so its import surface stays small and auditable). The contract is enforced, not hoped for: `import-linter` runs a `layers` contract plus a `forbidden` contract for `privacy` and `synth`, configured in `pyproject.toml`, and runs as a pytest test. T002 sets it up on the empty packages so every later item is checked from the start.
+The five packages in braces are siblings and do not import each other. `privacy` and `synth` may import only `model` and `store` (privacy is the security-critical path, so its import surface stays small and auditable). The contract is enforced, not hoped for: `import-linter` runs a `layers` contract plus a `forbidden` contract for `privacy` and `synth`, configured in `pyproject.toml`, and runs as a pytest test. T002 sets it up on the packages that exist, and every item that adds a package adds it to the contract in the same commit, so each later item is checked from the start.
 
 **Conventions.**
 - A command module parses options, calls one function in a lower layer, and renders the result (Rich table, or JSON with `--json`). No SQL and no business logic in `commands/`.
@@ -176,7 +176,7 @@ The five packages in braces are siblings and do not import each other. `privacy`
 
 Why DuckDB:
 1. The reference duration logic is Postgres SQL built on `LAG(...) OVER (PARTITION BY ... ORDER BY time, id)`, `LEAST`, `COALESCE`, `FILTER (WHERE ...)` and `AT TIME ZONE`. On duckdb 2.0.0 (Windows, this machine) a probe with exactly those constructs ran unchanged, including `AT TIME ZONE 'Asia/Kolkata'` through the bundled ICU. So the vendored Hackatime SQL needs only trivial edits, and the diff against upstream stays reviewable. That is what makes the engines verifiable (section 7).
-2. Columnar and vectorised, so window functions over millions of heartbeats are cheap. The assumption is "up to low millions of rows per subject". T004 benchmarks 5 million synthetic rows before anyone relies on it.
+2. Columnar and vectorised, so window functions over millions of heartbeats are cheap. The assumption is "up to low millions of rows per subject". T006 benchmarks 5 million synthetic rows before anyone relies on it.
 3. Reads and writes Parquet natively. Feature export and redacted export need no extra library.
 4. Embedded and single file: no server, which fits "works on exports and local files" (project.md non-goals).
 5. Returns Arrow and Polars frames without copying when a task needs a dataframe.
@@ -190,7 +190,7 @@ Rejected:
 Risks and how they are handled:
 - **DuckDB 2.0 storage format.** Files created by 2.0 use storage version 69 and cannot be opened by DuckDB before 2.0 unless created with an explicit older storage version (from the 2.0 announcement and migration guide, not opened by T001). So the `.duckdb` file is a rebuildable cache. The user keeps the source exports, `imports` records each file's SHA-256, and rebuilding means running `heartline import` again. `heartline db info` prints the DuckDB version and the storage version. Parquet export is the durable form.
 - **Single writer.** One process writes at a time. The web server opens the database `read_only=True`. Several read-only processes are fine while no writer is active.
-- **No unique index on `dedupe_key`.** DuckDB's ART indexes add memory and slow bulk loads. Instead, each import stages its batch in a temp table and runs `INSERT ... SELECT ... WHERE NOT EXISTS` against `(subject, dedupe_key)`, inside one transaction, ordered by `(time, seq)` so zone maps stay tight. T004 benchmarks this against a primary key at 5 million rows before locking it in. I did not benchmark either.
+- **No unique index on `dedupe_key`.** DuckDB's ART indexes add memory and slow bulk loads. Instead, each import stages its batch in a temp table and runs `INSERT ... SELECT ... WHERE NOT EXISTS` against `(subject, dedupe_key)`, inside one transaction, ordered by `(time, seq)` so zone maps stay tight. T006 benchmarks this against a primary key at 5 million rows before locking it in. I did not benchmark either.
 - **Default location.** `./heartline.duckdb`, gitignored, overridable with `--db` or `HEARTLINE_DB`. No `platformdirs` dependency.
 
 ## 6. Libraries
@@ -200,16 +200,16 @@ Versions are the ones resolved on 2026-11-18. A library is added to `pyproject.t
 | Need | Choice | Why | Rejected |
 |---|---|---|---|
 | CLI | Typer 0.29.1 (Rich output included) | Type-hint driven, about 20 subcommands without boilerplate. Built on Click. | argparse (verbose at this size), plain Click (more boilerplate for the same result), Fire and cyclopts (less familiar, so more worker mistakes) |
-| Models and validation | pydantic 2.14.3 | Coercion plus per-field error messages for the `rejects` table, JSON Schema, and FastAPI uses the same models. It already came in as a typer dependency in the scaffold, and T002 adds it directly. | hand-written dataclasses (no coercion or error reporting), msgspec (faster, less familiar, revisit only if the ingest benchmark in T004 misses its target) |
+| Models and validation | pydantic 2.14.3 | Coercion plus per-field error messages for the `rejects` table, JSON Schema, and FastAPI uses the same models. It already came in as a typer dependency in the scaffold, and T003 adds it directly. | hand-written dataclasses (no coercion or error reporting), msgspec (faster, less familiar, revisit only if the benchmark in T006 misses its target) |
 | Store and query | duckdb 2.0.0 | Section 5. | see section 5 |
 | Dataframes | polars 2.1.0, only where SQL is awkward (feature assembly, Parquet metadata). pyarrow 26.0.1 for DuckDB's Arrow conversions. | Lazy, fast, good Parquet support, converts to and from DuckDB without copying. | pandas (heavier and copy-heavy, no one needs it), Dask and Spark (wrong scale). T-items confirm pyarrow is actually required before keeping it. |
-| Streaming JSON | ijson 3.6.0 plus stdlib `zipfile` and `gzip` | Dumps can be gigabytes. Hackatime itself streams imports (Oj SAJ, batches of 50,000). Whether the fast C backend has a Windows wheel is unchecked, T005 checks. | `json.load` (memory), DuckDB `read_json` (one object per file is capped by `maximum_object_size` and parsed whole, and a zip needs unpacking anyway) |
+| Streaming JSON | ijson 3.6.0 plus stdlib `zipfile` and `gzip` | Dumps can be gigabytes. Hackatime itself streams imports (Oj SAJ, batches of 50,000). Whether the fast C backend has a Windows wheel is unchecked, T007 checks. | `json.load` (memory), DuckDB `read_json` (one object per file is capped by `maximum_object_size` and parsed whole, and a zip needs unpacking anyway) |
 | Time zones | stdlib `zoneinfo` plus `tzdata 2026.6` on Windows | `ZoneInfo('Asia/Kolkata')` raised `ZoneInfoNotFoundError` on this Windows machine without `tzdata`. Dependency line: `tzdata; sys_platform == 'win32'`. DuckDB SQL uses its own bundled ICU, verified here. | pytz, pendulum |
 | Web API (milestone 7) | FastAPI 0.163.2, uvicorn 0.54.0, httpx 0.28.1 (test client, dev only) | Pydantic models become an OpenAPI spec that generates the frontend's TypeScript types. | Flask (types by hand), Django (heavy), Streamlit, Dash and marimo (repo rules call for an npm frontend, and the zoomable timeline needs custom interaction) |
-| Frontend (milestone 7) | Vite 8.3.8, React 19.3.1, TypeScript 7.0.2, ECharts 6.1.0, vitest 5.1.0, openapi-typescript 7.13.0 | ECharts draws on canvas, has `dataZoom` and a `large` mode, and supports custom series for session bands. React is chosen because it is the most familiar stack to later workers. Whether these versions work together is unchecked, T046 finds out by building. | uPlot (great line charts, no bands), vis-timeline (DOM-based, tends to struggle with tens of thousands of items, not tested here), Plotly.js (large bundle), raw D3 (more code to write), Vue or Svelte (no gain) |
+| Frontend (milestone 7) | Vite 8.3.8, React 19.3.1, TypeScript 7.0.2, ECharts 6.1.0, vitest 5.1.0, openapi-typescript 7.13.0 | ECharts draws on canvas, has `dataZoom` and a `large` mode, and supports custom series for session bands. React is chosen because it is the most familiar stack to later workers. Whether these versions work together is unchecked, T048 finds out by building. | uPlot (great line charts, no bands), vis-timeline (DOM-based, tends to struggle with tens of thousands of items, not tested here), Plotly.js (large bundle), raw D3 (more code to write), Vue or Svelte (no gain) |
 | Tests | pytest 9.2.0, hypothesis 6.170.15, syrupy 7.0.2 (snapshots for goldens), pytest-cov 7.1.0, import-linter 2.16 | Section 8. | unittest, hand-rolled golden helpers |
 | Lint and format | ruff 0.17.5, already configured | One tool for both. | black, isort, flake8 |
-| Docs site (milestone 9) | decide in T061 | `mkdocs-material` resolves to 9.8.1, but I recall its maintainers moving to a successor project in late 2025. That is from memory and unverified, so check before choosing. | choosing now |
+| Docs site (milestone 9) | decide in T063 | `mkdocs-material` resolves to 9.8.1, but I recall its maintainers moving to a successor project in late 2025. That is from memory and unverified, so check before choosing. | choosing now |
 
 Deliberately not added: a logging framework (stdlib `logging` only), a config library (CLI options and env vars are enough), an ORM (SQL is the product), retry helpers, `orjson` (add only if profiling shows `json` is the bottleneck), `platformdirs`.
 
@@ -252,7 +252,7 @@ The three Hackatime queries to vendor from `heartbeatable.rb` (blob `d033bd27`),
 - **R2** grouped `duration_seconds`: the same with `PARTITION BY group_expr`. Used for per-project and per-day totals. Gaps across groups credit nobody, so the group totals can sum to less than R1.
 - **R3** `durations_by_day`: `LEAST(COALESCE(time - LAG(time) OVER (PARTITION BY user_id ORDER BY time, heartbeats.id), 0), timeout)`, day = `FLOOR((time - range.begin) / 86400)`, separate `ai` column through `FILTER (WHERE NOT ai)`, and the 7 day range limit.
 
-**Scopes.** `EngineParams.scope` selects a named predicate that mirrors a Hackatime scope: `all`, `coding_only` (`category = 'coding'`), `leaderboard_eligible` (`category IN ('coding','ai coding')`, not a browser editor, project not `<<LAST_PROJECT>>`, valid timestamps), `with_valid_timestamps` (`time >= 0 AND time <= 253402300799`). The `no_ai_coding` option used by `stats_controller.rb` is not read yet, T014 reads it before defining the scope. Hackatime's default scopes also drop soft-deleted rows and rows matching `HeartbeatExclusion.visibility_predicate`. That model was not read, so T013 reads it and records whether it can change a total.
+**Scopes.** `EngineParams.scope` selects a named predicate that mirrors a Hackatime scope: `all`, `coding_only` (`category = 'coding'`), `leaderboard_eligible` (`category IN ('coding','ai coding')`, not a browser editor, project not `<<LAST_PROJECT>>`, valid timestamps), `with_valid_timestamps` (`time >= 0 AND time <= 253402300799`). The `no_ai_coding` option used by `stats_controller.rb` is not read yet, T016 reads it before defining the scope. Hackatime's default scopes also drop soft-deleted rows and rows matching `HeartbeatExclusion.visibility_predicate`. That model was not read, so T015 reads it and records whether it can change a total.
 
 **Defaults and boundaries.** Each engine's default timeout comes from its source. `--timeout` overrides any of them, so `hackatime` with 900 s and `wakatime` with 120 s are both expressible and show the rule difference without the timeout difference. Hackatime's `LEAST` has no boundary case. Wakapi's is strict `<`. WakaTime's is unknown.
 
@@ -270,7 +270,7 @@ Five layers, strongest last. A layer a worker cannot build is stated, not skippe
 
 **Ties.** Within a partition equal timestamps give zero gaps, so the total depends only on the multiset of times and not on how ties are ordered. `seq` therefore matters only for deterministic per-heartbeat output, and a property test permutes `seq` among ties and expects the same total.
 
-**Explaining differences (T019).** `compare(a, b, params)` joins two credit tables by heartbeat and reports, per `(outcome_a, outcome_b)` pair, the count and the seconds, for example `(capped, dropped)`: Hackatime credited the timeout where Wakapi credited nothing. Grouped Hackatime credits pair differently from the global order, so comparison runs ungrouped.
+**Explaining differences (T021).** `compare(a, b, params)` joins two credit tables by heartbeat and reports, per `(outcome_a, outcome_b)` pair, the count and the seconds, for example `(capped, dropped)`: Hackatime credited the timeout where Wakapi credited nothing. Grouped Hackatime credits pair differently from the global order, so comparison runs ungrouped.
 
 ## 8. Test strategy
 
@@ -300,9 +300,9 @@ Gate before every commit: `uv run pytest`, `uv run ruff check .`, `uv run ruff f
 
 **Hypothesis settings.** A `ci` profile with `derandomize=True` and 200 examples, a local default of 100. The `.hypothesis/` directory is gitignored. A failing example found by Hypothesis becomes an explicit `@example(...)` in the same commit that fixes it.
 
-**Coverage.** `pytest-cov` reports only. Target 90% for `durations/`, `ingest/` and `privacy/`. No repo-wide gate until T063.
+**Coverage.** `pytest-cov` reports only. Target 90% for `durations/`, `ingest/` and `privacy/`. No repo-wide gate until T065.
 
-**First contact with real files is the biggest risk.** Every parser here was written from reading source code, not from a real file. When a worker or the user runs `heartline import` on a real export, the result must be zero rejects or each reject explained. Every surprise goes into `docs/formats.md` (created in T006) together with a minimal synthetic fixture that reproduces it.
+**First contact with real files is the biggest risk.** Every parser here was written from reading source code, not from a real file. When a worker or the user runs `heartline import` on a real export, the result must be zero rejects or each reject explained. Every surprise goes into `docs/formats.md` (created in T008) together with a minimal synthetic fixture that reproduces it.
 
 ## 9. Privacy and redaction
 
@@ -335,7 +335,7 @@ Gate before every commit: `uv run pytest`, `uv run ruff check .`, `uv run ruff f
 
 **Default is safe.** Export commands redact unless `--raw` is passed. `--raw` prints one line saying the output contains unredacted identifiers.
 
-**What this does not do.** Pseudonymised is not anonymous. Time-of-day habits, cadence, project structure and file-type mix still fingerprint a person. The secret salt blocks dictionary guessing of project and path names, but if the salt travels with the data, names can be recovered by guessing. `docs/privacy.md` (T056) states this plainly and says what not to share.
+**What this does not do.** Pseudonymised is not anonymous. Time-of-day habits, cadence, project structure and file-type mix still fingerprint a person. The secret salt blocks dictionary guessing of project and path names, but if the salt travels with the data, names can be recovered by guessing. `docs/privacy.md` (T058) states this plainly and says what not to share.
 
 **Rejected.**
 - Plain SHA-256 without a key: project names and path segments are low entropy and trivially guessable.
@@ -350,16 +350,16 @@ Gate before every commit: `uv run pytest`, `uv run ruff check .`, `uv run ruff f
 ### Transcript bridge (milestone 4)
 
 - **Input.** Claude Code transcripts, `*.jsonl` under a directory the user passes with `--root` (including `subagents/agent-*.jsonl`). Heartline never assumes a home directory.
-- **Predictor.** `transcripts/predict.py` mirrors the eligibility and emission rules of `pkg/ai/claude.go` at wakatime-cli `v2.28.4`, as summarised in [hackatime-tracking.md](hackatime-tracking.md): a tool result needs `toolUseResult`, file heartbeats are backdated to the line's own timestamp, Bash and Grep become app heartbeats relabelled to the last file entity, user prompts become app heartbeats with `ai_prompt_length`, subagent prompts have length 0, and the parent's Agent tool result emits nothing. Category is `ai coding`. T001 read `ai.go` and `claude.go` only at function level, so T026 reads `claude.go` in full and writes `docs/claude-parser-rules.md` before any predictor code exists.
+- **Predictor.** `transcripts/predict.py` mirrors the eligibility and emission rules of `pkg/ai/claude.go` at wakatime-cli `v2.28.4`, as summarised in [hackatime-tracking.md](hackatime-tracking.md): a tool result needs `toolUseResult`, file heartbeats are backdated to the line's own timestamp, Bash and Grep become app heartbeats relabelled to the last file entity, user prompts become app heartbeats with `ai_prompt_length`, subagent prompts have length 0, and the parent's Agent tool result emits nothing. Category is `ai coding`. T001 read `ai.go` and `claude.go` only at function level, so T028 reads `claude.go` in full and writes `docs/claude-parser-rules.md` before any predictor code exists.
 - **Output.** Predicted heartbeats are stored with `source_format = 'claude-predicted'` under their own `subject`, so engines, sessions and features treat them like any other data. They never mix with observed rows unless a command asks for both.
 - **Validation.** Predicted against observed: import the Hackatime export of a run window, match predicted and observed heartbeats by entity and by time within a tolerance, and report precision and recall per run. A predictor that is not measured against real server data is a guess.
 - **Labels.** `runs.jsonl` has one `start` event (`run_id`, `at`, `task`, `model`, `mode`, `claude`, `wakatime_cli`) and one `end` event (`run_id`, `at`, `session_id`, `exit_code`, `is_error`) per worker, UTC. A run window is `[start.at, end.at]` and the label is `mode` (`autonomous`). The parser tolerates a missing `end` (a crashed run) and ignores unknown keys, because `scripts/agent.sh` owns the format and heartline never writes to the file.
-- **Join key.** Time alone is not enough: the scheduler session and the user's own work can fall inside a worker's window. If `ai_session` on observed heartbeats equals the Claude `session_id` in the `end` event, that is the precise key. That equality is unverified (T026 reads where `claude.go` sets `ai_session`, T031 checks it on data). Until it is confirmed, joins use the window plus the project filter, and the report states the share of heartbeats in each window that could not be attributed. Contamination is measured, not assumed to be zero.
+- **Join key.** Time alone is not enough: the scheduler session and the user's own work can fall inside a worker's window. If `ai_session` on observed heartbeats equals the Claude `session_id` in the `end` event, that is the precise key. That equality is unverified (T028 reads where `claude.go` sets `ai_session`, T034 checks it on data). Until it is confirmed, joins use the window plus the project filter, and the report states the share of heartbeats in each window that could not be attributed. Contamination is measured, not assumed to be zero.
 - **Parser version.** The heartbeat signature depends on the wakatime-cli version, which `runs.jsonl` records per run. It is carried through to features as `wakatime_cli`.
 
 ### Features (milestone 5)
 
-- **Unit** is the session, from the sessionizer (default gap threshold set in T021).
+- **Unit** is the session, from the sessionizer (default gap threshold set in T023).
 - **Registry.** Each feature is `(name, version, dtype, definition, SQL)` in `features/groups/`. The definition is a sentence a reviewer can read.
 - **First set.** Timing: heartbeat count, wall seconds, credited seconds per engine, credit ratio, gap p50, p90 and p99, gap coefficient of variation, fraction of gaps at or above the Hackatime cap, rate per minute. Prompt and AI: prompt count, prompt length mean and max, offset of the first prompt, `ai_line_changes` and `human_line_changes` sums, token sums, write ratio, app-heartbeat ratio. Entity: distinct entities, entity switches per minute, revisit rate, extension entropy, project switches. Time of day: local start hour, night share, weekday, active-span fraction.
 - **Output.** Parquet, one row per session, with `subject`, `session_id`, `start`, `end`, `feature_version`, `heartline_version`, `wakatime_cli` and, when joined, `label` and `run_id`. Written through the redacting exporter by default.
@@ -371,20 +371,20 @@ Each item names what settles it.
 
 | Item | Settled by |
 |---|---|
-| Hackatime export `time` carries whole seconds only (inferred from Ruby's `iso8601` default) | a real export, T006 |
-| WakaTime dump layout (`days[].heartbeats[]`), compression, and the `?` cells in section 3 | a real dump, T007 |
-| `/api/v1/my/heartbeats` JSON shape, and that `total_seconds` equals R1 over the listing's window | a real listing, T020 |
-| `HeartbeatExclusion.visibility_predicate` effect on totals | T013 reads `heartbeat_exclusion.rb` |
-| `no_ai_coding` predicate in `stats_controller.rb` | T014 |
-| Postgres `float8::integer` rounding and window semantics versus DuckDB | Postgres CI job, T060 |
+| Hackatime export `time` carries whole seconds only (inferred from Ruby's `iso8601` default) | a real export, T008 |
+| WakaTime dump layout (`days[].heartbeats[]`), compression, and the `?` cells in section 3 | a real dump, T010 |
+| `/api/v1/my/heartbeats` JSON shape, and that `total_seconds` equals R1 over the listing's window | a real listing, T011 and T022 |
+| `HeartbeatExclusion.visibility_predicate` effect on totals | T015 reads `heartbeat_exclusion.rb` |
+| `no_ai_coding` predicate in `stats_controller.rb` | T016 |
+| Postgres `float8::integer` rounding and window semantics versus DuckDB | Postgres CI job, T062 |
 | WakaTime server algorithm, including whether the boundary is `<` or `<=` | cannot be settled, only documented |
-| ijson C backend wheel on Windows | T005 |
-| Dedupe by anti-join versus a primary key at 5 million rows | T004 benchmark |
-| `ai_session` equals the Claude `session_id` | T026 and T031 |
-| Frontend toolchain compatibility (TypeScript 7, Vite 8, React 19, ECharts 6) | T046 builds it |
-| Docs-site tool (mkdocs-material maintenance status) | T061 |
-| DuckDB 2.0 storage compatibility details | T003 reads the migration guide and records the exact `storage_compatibility_version` behaviour |
-| License for the package | the user. No LICENSE file is added until the user chooses. T059 lists this in the worklog as a question |
+| ijson C backend wheel on Windows | T007 |
+| Dedupe by anti-join versus a primary key at 5 million rows | T006 benchmark |
+| `ai_session` equals the Claude `session_id` | T028 and T034 |
+| Frontend toolchain compatibility (TypeScript 7, Vite 8, React 19, ECharts 6) | T048 builds it |
+| Docs-site tool (mkdocs-material maintenance status) | T063 |
+| DuckDB 2.0 storage compatibility details | T004 reads the migration guide and records the exact `storage_compatibility_version` behaviour |
+| License for the package | the user. No LICENSE file is added until the user chooses. T061 lists this in the worklog as a question |
 
 **Parked: reading the raw wakatime-cli offline queue (`offline_heartbeats.bdb`).** It is a bbolt file. No maintained Python reader was found, and the queue only holds heartbeats that have not been sent yet. `wakatime-cli --print-offline-heartbeats N` already prints it as JSON that the `wakatime-cli-json` reader accepts. If a raw reader is ever wanted: write a minimal read-only bbolt page parser and validate it against a `.bdb` taken from wakatime-cli's own test data, if such a file exists at the pinned tag (unchecked).
 
