@@ -8,47 +8,26 @@ The tests skip without it. They print rows per second and assert nothing about s
 import time
 
 import pytest
-from pydantic import ConfigDict, create_model, model_validator
+from pydantic import ConfigDict, create_model
 
 from benchmarks.rows import CLI_ROW, EXPORT_ROW
-from heartline.model.heartbeat import Heartbeat
-from heartline.model.time import normalize_time
+from heartline.model.heartbeat import Heartbeat, clean_row
 
 pytestmark = pytest.mark.slow
 
 CALLS = 200_000
 
 
-def clean(row: dict) -> dict:
-    """What Heartbeat does to a row, in one pass over the keys that are present."""
-    out = {}
-    for key, value in row.items():
-        if isinstance(value, str):
-            value = value.replace("\x00", "") or None
-        elif isinstance(value, list):
-            value = [v.replace("\x00", "") if isinstance(v, str) else v for v in value]
-        out[key] = value
-    for key in ("time", "created_at"):
-        if out.get(key) is not None:
-            out[key] = normalize_time(out[key])
-    return out
-
-
 def clean_for_msgspec(row: dict) -> dict:
-    out = clean(row)
+    out = clean_row(row)
     if isinstance(out.get("source_row_id"), int):
         out["source_row_id"] = str(out["source_row_id"])  # msgspec does not turn numbers into text
     return out
 
 
 _fields = {name: (info.annotation, info) for name, info in Heartbeat.model_fields.items()}
-_config = ConfigDict(extra="forbid", frozen=True)
-BarePydantic = create_model("BarePydantic", __config__=_config, **_fields)
-CleaningPydantic = create_model(
-    "CleaningPydantic",
-    __config__=_config,
-    __validators__={"clean": model_validator(mode="before")(classmethod(lambda cls, d: clean(d)))},
-    **_fields,
+BarePydantic = create_model(
+    "BarePydantic", __config__=ConfigDict(extra="forbid", frozen=True), **_fields
 )
 
 
@@ -110,9 +89,8 @@ def test_where_the_time_goes(label, row):
     cleaned = clean_for_msgspec(row)
     variants = {
         "Heartbeat.model_validate (current)": (Heartbeat.model_validate, row),
-        "pydantic, one model-level cleaner": (CleaningPydantic.model_validate, row),
         "pydantic, input already clean (no cleaning)": (BarePydantic.model_validate, cleaned),
-        "cleaning alone": (clean, row),
+        "cleaning alone (clean_row)": (clean_row, row),
         "msgspec.convert after cleaning": (lambda r: convert(clean_for_msgspec(r)), row),
         "msgspec.convert, input already clean": (convert, cleaned),
     }

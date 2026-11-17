@@ -75,24 +75,26 @@ class Heartbeat(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _clean_input(cls, data: object) -> object:
-        """Strip NUL bytes, turn empty text into None and normalise the times, in one pass.
+        return clean_row(data) if isinstance(data, dict) else data
 
-        One call per row is most of the speed: a validator per field cost about 40 percent of a
-        row's time (architecture.md section 5). Only text goes through the comprehension, the two
-        times and the list field are handled by name afterwards. A time that cannot be normalised
-        is reported under its own field name, as pydantic's errors are.
-        """
-        if not isinstance(data, dict):
-            return data
-        cleaned = {
-            field: (value.replace(NUL, "") or None) if isinstance(value, str) else value
-            for field, value in data.items()
-        }
-        _clean_lists(cleaned)
-        problems = _normalise_times(cleaned)
-        if problems:
-            raise ValidationError.from_exception_data(cls.__name__, problems)
-        return cleaned
+
+def clean_row(row: dict) -> dict:
+    """Strip NUL bytes, turn empty text into None and normalise the times, in one pass.
+
+    One call per row is most of the speed: a validator per field cost about 40 percent of a row's
+    time (architecture.md section 5). Only text goes through the comprehension, the two times and
+    the list field are handled by name afterwards. A time that cannot be normalised is reported
+    under its own field name, as pydantic's errors are.
+    """
+    cleaned = {
+        field: (value.replace(NUL, "") or None) if isinstance(value, str) else value
+        for field, value in row.items()
+    }
+    _clean_lists(cleaned)
+    problems = _normalise_times(cleaned)
+    if problems:
+        raise ValidationError.from_exception_data("Heartbeat", problems)
+    return cleaned
 
 
 def _clean_lists(row: dict) -> None:
