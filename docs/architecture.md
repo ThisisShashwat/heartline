@@ -57,4 +57,140 @@ Library versions were resolved against PyPI with `uv pip compile` and against np
 
 **Operational facts.** The Hackatime bulk endpoint takes at most 100 heartbeats (WakaTime documents 25). Hackatime accepts times in seconds, ms, µs or ns and tries to fix a 1601-epoch offset (`normalize_epoch_time`). Both servers fill editor and OS from the user agent, whose wakatime-cli form is `wakatime/<ver> (<os>-<kernel>-<arch>) <runtime> <editor>/<ver> <plugin>/<ver>`.
 
+## 3. Canonical heartbeat schema
+
+One DuckDB table, `heartbeats`, holds every source. The DDL lives in `store/migrations/0001_init.sql`. The pydantic model `heartline.model.heartbeat.Heartbeat` mirrors it field for field, and a test compares the model's fields and types with `information_schema.columns` so the two cannot drift. No code generation.
+
+| Column | DuckDB type | Meaning |
+|---|---|---|
+| `seq` | BIGINT NOT NULL | Insert order from a sequence. The stand-in for Hackatime's `heartbeats.id` in `ORDER BY time, id`. |
+| `subject` | VARCHAR NOT NULL | Whose heartbeats these are, a local label (`me`, `run-0042`). Default `default`. Never a Slack id or API user id. |
+| `import_id` | BIGINT NOT NULL | Row in `imports`. |
+| `source_format` | VARCHAR NOT NULL | `hackatime-export`, `hackatime-api`, `wakatime-dump`, `wakatime-cli-json`, later `claude-predicted` and `synthetic`. |
+| `source_row_id` | VARCHAR | The source's own id when it has one (`id` in exports and dumps). |
+| `dedupe_key` | VARCHAR NOT NULL | MD5 hex over the content fields, see below. |
+| `time` | DOUBLE NOT NULL | Epoch seconds, UTC. Must stay DOUBLE (section 7). |
+| `created_at` | DOUBLE | Server receive time, epoch seconds. `created_at - time` exposes backdated heartbeats, which the AI sync produces. |
+| `origin` | VARCHAR | Hackatime `source_type` (`direct_entry`, `wakapi_import`, `test_entry`) or Wakapi `Origin`. |
+| `entity`, `type`, `category` | VARCHAR | As sent. `type` is `file`, `app`, `domain`, `url` or `event`. |
+| `project`, `branch`, `language` | VARCHAR | As sent. |
+| `editor`, `operating_system`, `machine`, `user_agent` | VARCHAR | As stored by the source. |
+| `is_write` | BOOLEAN | |
+| `lineno`, `lines`, `cursorpos`, `line_additions`, `line_deletions`, `project_root_count` | INTEGER | |
+| `dependencies` | VARCHAR[] | |
+| `ai_model`, `ai_session`, `ai_subscription_plan` | VARCHAR | `ai_model` is derived from the user agent by the server, not sent by wakatime-cli. |
+| `ai_input_tokens`, `ai_output_tokens`, `ai_cached_input_tokens` | BIGINT | |
+| `ai_prompt_length`, `ai_line_changes`, `human_line_changes` | INTEGER | `ai_line_changes` can be negative (it is `NewLines - OldLines`). |
+
+Supporting tables: `imports` (id, subject, source_format, file name, file SHA-256, imported_at, rows read, inserted, duplicate, rejected, `meta` JSON that carries things like the API listing's `total_seconds`), `rejects` (import_id, row index, error, raw row as JSON), `schema_version`. Milestone 4 adds `runs`.
+
+Value rules, applied by the model for every source:
+1. **No invented values.** A column is NULL when the source did not carry it. Parsers do not default `category` to `coding` the way Hackatime ingest does. The only derivations allowed are explicit ones: editor, OS and `ai_model` from a user agent (a port of `WakatimeUserAgentParser`), and editor and OS from a user-agent lookup file the user supplies for WakaTime dumps.
+2. **Time.** Accept a number or an ISO 8601 string. Numbers are normalised the way Hackatime's `normalize_epoch_time` does it: seconds when in `[1e9, 2e9)`, else try dividing by 1e3, 1e6, 1e9, then try subtracting the 1601 offset `11644473600`. Anything else is rejected with a reason, not clamped.
+3. **Strings.** Strip NUL bytes. Empty string becomes NULL.
+4. **Rejected rows** go to `rejects` with the raw JSON. They never abort an import. The import summary prints the reject count.
+5. **Dedupe key.** `md5` over the unit-separator-joined text of `subject`, `time`, `entity`, `type`, `category`, `project`, `branch`, `language`, `editor`, `operating_system`, `machine`, `user_agent`, `is_write`, `lineno`, `lines`, `cursorpos`, `line_additions`, `line_deletions`, `project_root_count`, `dependencies` and the nine `ai_*` fields, with NULL as `\x00`. This mirrors Hackatime's `fields_hash` closely enough that heartline counts and the server counts agree. It is implemented once, as a SQL macro, and unit tested. Re-importing the same file inserts nothing.
+6. **Cross-format overlap.** The same heartbeats arriving through two formats get different keys, because the export has second resolution. `heartline import` warns when a new import overlaps, in time, existing rows of the same subject from a different `source_format`, and refuses unless `--allow-overlap` is given.
+
+### Source mapping
+
+`=` means a direct copy of the same-named field. `?` means the cell comes from a reading of code and no real file was seen.
+
+| Canonical | `hackatime-export` | `hackatime-api` | `wakatime-dump` | `wakatime-cli-json` |
+|---|---|---|---|---|
+| `time` | `time`, ISO 8601, probably whole seconds (`?`) | `time`, float (`?`) | `time`, float | `time`, float |
+| `created_at` | `created_at`, ISO 8601 | `created_at` (`?`) | `created_at`, ISO 8601 | absent |
+| `origin` | `source_type` | `source_type` (`?`) | absent | absent |
+| `source_row_id` | `id` | `id` | `id` | absent (the offline key `ID()` is not in the value) |
+| `entity`, `type`, `category`, `project`, `branch`, `language`, `is_write`, `lineno`, `lines`, `cursorpos` | = | = | = | = (`omitempty`, so absent means NULL) |
+| `line_additions`, `line_deletions` | = | = | = (`?`) | absent |
+| `project_root_count` | absent | = (`?`) | `?` | = |
+| `dependencies` | = | = | `?` | = |
+| `editor`, `operating_system` | = | = | lookup via `user_agent_id` when the user supplies a user-agents file, else NULL | parsed from `user_agent` |
+| `machine` | = | = | `machine_name_id`, an opaque id, kept as is | absent (sent as a header, not in the body) |
+| `user_agent` | = | = | lookup via `user_agent_id`, else NULL | = |
+| `ai_model` | = | = | `ai_model` when present | parsed from `user_agent` |
+| `ai_session`, `ai_subscription_plan`, `ai_input_tokens`, `ai_output_tokens`, `ai_prompt_length`, `ai_line_changes`, `human_line_changes` | = | = | = | = |
+| `ai_cached_input_tokens` | absent | absent (no column) | = | = |
+
+Readers, all streaming through `ijson` so a multi-gigabyte dump never sits in memory:
+
+| Format | Container | ijson prefix | How it is recognised |
+|---|---|---|---|
+| `hackatime-export` | zip with one `.json` member, or plain JSON | `heartbeats.item` | top-level key `export_info` |
+| `hackatime-api` | plain JSON | `heartbeats.item` | top-level keys `total_seconds` and `heartbeats` |
+| `wakatime-dump` | plain or gzip JSON | `days.item.heartbeats.item` | top-level key `days` |
+| `wakatime-cli-json` | plain JSON array (`--print-offline-heartbeats`, the `--extra-heartbeats` stdin shape, a bulk request body) | `item` | top-level array |
+
+Container is detected by magic bytes (`PK\x03\x04` zip, `1f 8b` gzip), not by file extension. `--format` overrides detection. The wakatime-cli offline queue as a raw `.bdb` file is parked: see section 11.
+
+## 4. Package layout
+
+`uv init --package` src layout. The distribution and the import package are both `heartline`. The CLI entry point is `heartline = "heartline.cli:app"`.
+
+```
+src/heartline/
+  __init__.py        __version__, read from package metadata (pyproject.toml is the single source)
+  cli.py             Typer root app: global options, registers command groups, no logic
+  commands/          thin Typer modules, one per group: db, importing, inspect, durations,
+                     sessions, transcripts, features, flags, privacy, serve, synth
+  model/             heartbeat.py (pydantic Heartbeat, normalize_time), vocab.py (categories, types)
+  store/             connection.py, migrations/NNNN_*.sql, insert.py (dedupe insert), queries.py
+  ingest/            container.py (zip/gzip/plain), detect.py, useragent.py,
+                     formats/{hackatime_export,hackatime_api,wakatime_dump,wakatime_cli}.py,
+                     runner.py (file -> parsed batches -> store)
+  durations/         base.py (EngineParams, DurationEngine), registry.py, hackatime.py,
+                     wakatime.py, wakapi.py, reference/*.sql (vendored), compare.py
+  sessions/          sessionize.py, metrics.py, breakdown.py, days.py, gaps.py
+  transcripts/       claude.py (JSONL reader), predict.py, runs.py (runs.jsonl), verify.py
+  features/          registry.py, groups/*.py, assemble.py, export.py (Parquet)
+  flags/             registry.py, rules/*.py, report.py
+  privacy/           pseudonymize.py, export.py, scan.py
+  synth/             generator.py, profiles.py (writes files in the real source formats)
+  web/               app.py (FastAPI), routes/*.py, static/ (built frontend, not committed)
+web/                 frontend source (Vite, React, TypeScript), repo root, outside the Python package
+tests/               mirrors src/heartline; tests/fixtures/<format>/; tests/golden/
+docs/
+```
+
+**Layering.** Dependencies point down this list and never up or sideways, so every file reads top to bottom and there are no cycles:
+
+```
+cli > commands > web > { transcripts | features | flags | privacy | synth } > sessions > durations > ingest > store > model
+```
+
+The five packages in braces are siblings and do not import each other. `privacy` and `synth` may import only `model` and `store` (privacy is the security-critical path, so its import surface stays small and auditable). The contract is enforced, not hoped for: `import-linter` runs a `layers` contract plus a `forbidden` contract for `privacy` and `synth`, configured in `pyproject.toml`, and runs as a pytest test. T002 sets it up on the empty packages so every later item is checked from the start.
+
+**Conventions.**
+- A command module parses options, calls one function in a lower layer, and renders the result (Rich table, or JSON with `--json`). No SQL and no business logic in `commands/`.
+- DuckDB connections are passed as arguments (`con`). No module-level connections or globals.
+- SQL longer than about five lines lives in a `.sql` file next to the code that uses it, loaded with `importlib.resources`, with a header comment that says what it is and where it came from.
+- Functions are small and single purpose. Files are short and read top to bottom.
+- Global CLI options: `--db PATH` (env `HEARTLINE_DB`, default `./heartline.duckdb`), `--subject NAME`, `--tz ZONE` (default `UTC`), `--json`.
+
+**Data flow.** Source file (zip, gzip or JSON) -> `ingest` streams and validates rows -> `store` dedupes and inserts into DuckDB -> engines, sessions, features and flags read relations through SQL -> output as Rich tables, JSON, Parquet or HTTP for the dashboard.
+
+## 5. Storage
+
+**Decision: one embedded DuckDB file (`duckdb>=2,<3`), with Parquet at the boundaries (feature export, redacted export).**
+
+Why DuckDB:
+1. The reference duration logic is Postgres SQL built on `LAG(...) OVER (PARTITION BY ... ORDER BY time, id)`, `LEAST`, `COALESCE`, `FILTER (WHERE ...)` and `AT TIME ZONE`. On duckdb 2.0.0 (Windows, this machine) a probe with exactly those constructs ran unchanged, including `AT TIME ZONE 'Asia/Kolkata'` through the bundled ICU. So the vendored Hackatime SQL needs only trivial edits, and the diff against upstream stays reviewable. That is what makes the engines verifiable (section 7).
+2. Columnar and vectorised, so window functions over millions of heartbeats are cheap. The assumption is "up to low millions of rows per subject". T004 benchmarks 5 million synthetic rows before anyone relies on it.
+3. Reads and writes Parquet natively. Feature export and redacted export need no extra library.
+4. Embedded and single file: no server, which fits "works on exports and local files" (project.md non-goals).
+5. Returns Arrow and Polars frames without copying when a task needs a dataframe.
+
+Rejected:
+- **SQLite.** Row store, so wide scans over millions of rows are slower. It has window functions but no `LEAST` (scalar `MIN(a, b)` instead), no `AT TIME ZONE` or `DATE_TRUNC`, no list columns and no Parquet. The reference SQL would have to be rewritten, which widens the exact gap the tests exist to close. Its stable file format is a real advantage but not decisive.
+- **Plain Parquet plus Polars.** No transactional append, no dedupe on re-import, no `imports` bookkeeping, and every import adds files or rewrites one. The reference SQL would be re-expressed as Polars expressions, again widening the gap. Parquet stays as the interchange format.
+- **Postgres.** Most faithful to the reference, but it needs a server, which breaks local-first. It is used as an optional oracle instead: CI can run the vendored SQL verbatim on a real Postgres (section 8).
+- **pandas, in memory only.** Memory bound for large dumps, no persistence.
+
+Risks and how they are handled:
+- **DuckDB 2.0 storage format.** Files created by 2.0 use storage version 69 and cannot be opened by DuckDB before 2.0 unless created with an explicit older storage version (from the 2.0 announcement and migration guide, not opened by T001). So the `.duckdb` file is a rebuildable cache. The user keeps the source exports, `imports` records each file's SHA-256, and rebuilding means running `heartline import` again. `heartline db info` prints the DuckDB version and the storage version. Parquet export is the durable form.
+- **Single writer.** One process writes at a time. The web server opens the database `read_only=True`. Several read-only processes are fine while no writer is active.
+- **No unique index on `dedupe_key`.** DuckDB's ART indexes add memory and slow bulk loads. Instead, each import stages its batch in a temp table and runs `INSERT ... SELECT ... WHERE NOT EXISTS` against `(subject, dedupe_key)`, inside one transaction, ordered by `(time, seq)` so zone maps stay tight. T004 benchmarks this against a primary key at 5 million rows before locking it in. I did not benchmark either.
+- **Default location.** `./heartline.duckdb`, gitignored, overridable with `--db` or `HEARTLINE_DB`. No `platformdirs` dependency.
+
 <!-- end -->
