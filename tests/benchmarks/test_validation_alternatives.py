@@ -11,15 +11,25 @@ import pytest
 from pydantic import ConfigDict, create_model
 
 from benchmarks.rows import CLI_ROW, EXPORT_ROW
-from heartline.model.heartbeat import Heartbeat, clean_row
+from heartline.model.heartbeat import EPOCH_FIELDS, Heartbeat, clean_row
+from heartline.model.time import normalize_time
 
 pytestmark = pytest.mark.slow
 
 CALLS = 200_000
 
 
-def clean_for_msgspec(row: dict) -> dict:
+def clean_everything(row: dict) -> dict:
+    """What `Heartbeat` does to a row before pydantic's own checks: the text and the times."""
     out = clean_row(row)
+    for field in EPOCH_FIELDS:
+        if out.get(field) is not None:
+            out[field] = normalize_time(out[field])
+    return out
+
+
+def clean_for_msgspec(row: dict) -> dict:
+    out = clean_everything(row)
     if isinstance(out.get("source_row_id"), int):
         out["source_row_id"] = str(out["source_row_id"])  # msgspec does not turn numbers into text
     return out
@@ -90,7 +100,7 @@ def test_where_the_time_goes(label, row):
     variants = {
         "Heartbeat.model_validate (current)": (Heartbeat.model_validate, row),
         "pydantic, input already clean (no cleaning)": (BarePydantic.model_validate, cleaned),
-        "cleaning alone (clean_row)": (clean_row, row),
+        "cleaning alone (clean_row and the times)": (clean_everything, row),
         "msgspec.convert after cleaning": (lambda r: convert(clean_for_msgspec(r)), row),
         "msgspec.convert, input already clean": (convert, cleaned),
     }

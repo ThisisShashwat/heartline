@@ -136,6 +136,10 @@ class TestCleaningPass:
         errors = errors_of(source_format="x", time="yesterday", created_at="2023-11-14T22:13:20")
         assert [error["loc"] for error in errors] == [("time",), ("created_at",)]
 
+    def test_a_bad_time_does_not_hide_the_other_bad_fields(self):
+        errors = errors_of(source_format="x", time="yesterday", lineno=2**31, project=True)
+        assert [error["loc"] for error in errors] == [("time",), ("project",), ("lineno",)]
+
     def test_cleaning_text_does_not_hide_a_bad_time(self):
         assert failing_field(project="de\x00mo", created_at=5) == "created_at"
 

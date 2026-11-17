@@ -247,6 +247,8 @@ After T006a (`clean_row` is the model's own cleaner, so the alternatives file no
 | msgspec after `clean_row` (with the `source_row_id` shim) | 39,077 / 59,914 / 73,874 | 265,673 / 185,401 / 183,051 |
 | msgspec on an already clean row | 219,076 / 179,946 / 782,499 | 1,133,390 / 877,559 / 854,984 |
 
+T008 then moved the two time normalisations out of `clean_row` into field validators on `time` and `created_at`. With them inside the model-level cleaner, a bad time raised before pydantic looked at the other fields, so a reject listed only the time problem where the T003 validators listed every bad field. Measured interleaved in one process (best of 14 runs of 100,000 calls): 47,400 against 49,100 rows/s on an export row and 112,200 against 119,900 on a wakatime-cli row, so 3 to 7 percent slower for complete reject reasons. The 1,000,000-call benchmark re-run after the move read 35,621 and 86,287 rows/s, which is inside this machine's run-to-run noise. The numbers in the tables above are from the layout before this move.
+
 `normalize_time` before and after T006a: an ISO string 212,000 then 402,000 calls/s, a float 321,000 then 3.7 million. One ISO string now costs 2.05 µs, made of the numeric-text regex that fails on it (0.63 µs), `datetime.fromisoformat` (0.52), `.timestamp()` (0.39), the `int | float | str` type check (0.39) and calls. The type check and the regex could be reordered for about 0.3 µs a call, less than the noise between runs, so they were left alone. Dropping the null keys before validating was tried and did not help: pydantic validated the 20 non-null keys and all 32 keys at the same speed (134,000 against 133,000 rows/s). msgspec is not a dependency: run the comparison with `uv run --with msgspec`.
 
 ## 6. Libraries
