@@ -1,0 +1,114 @@
+"""Insert heartbeats, skipping those the subject already has (architecture.md section 3, rule 5).
+
+A batch is serialised to JSON, staged in a temp table and loaded in one transaction. JSON through
+`json_transform_strict` stages about 70,000 rows a second with no extra dependency. Measured on this
+machine, `executemany` managed about 200 and column-wise list parameters about 19,000.
+"""
+
+import json
+from collections.abc import Iterable
+from importlib.resources import files
+from typing import NamedTuple
+
+import duckdb
+
+from heartline.model.heartbeat import Heartbeat
+
+MODEL_COLUMNS = tuple(Heartbeat.model_fields)
+
+# The fields that make two heartbeats the same one, after `subject`. Rule 5 in architecture.md.
+KEY_COLUMNS = (
+    "time",
+    "entity",
+    "type",
+    "category",
+    "project",
+    "branch",
+    "language",
+    "editor",
+    "operating_system",
+    "machine",
+    "user_agent",
+    "is_write",
+    "lineno",
+    "lines",
+    "cursorpos",
+    "line_additions",
+    "line_deletions",
+    "project_root_count",
+    "dependencies",
+    "ai_model",
+    "ai_session",
+    "ai_subscription_plan",
+    "ai_input_tokens",
+    "ai_output_tokens",
+    "ai_cached_input_tokens",
+    "ai_prompt_length",
+    "ai_line_changes",
+    "human_line_changes",
+)
+
+LIST_SEPARATOR = "chr(30)"
+
+
+class BatchResult(NamedTuple):
+    inserted: int
+    duplicate: int
+
+
+def insert_batch(
+    con: duckdb.DuckDBPyConnection, import_id: int, subject: str, rows: Iterable[Heartbeat]
+) -> BatchResult:
+    """Insert the rows the subject does not have, return how many went in and how many did not."""
+    documents = [row.model_dump_json() for row in rows]
+    if not documents:
+        return BatchResult(0, 0)
+    con.begin()
+    try:
+        _stage(con, documents)
+        inserted = _insert_new(con, import_id, subject)
+        con.execute("DROP TABLE batch_stage")
+        con.commit()
+    except Exception:
+        con.rollback()
+        raise
+    return BatchResult(inserted, len(documents) - inserted)
+
+
+def _stage(con: duckdb.DuckDBPyConnection, documents: list[str]) -> None:
+    """Load the batch with `seq` taken from the sequence in file order.
+
+    The strict variant raises on a value of the wrong type. The lenient one turns it into NULL.
+    """
+    con.execute(
+        "CREATE TEMP TABLE batch_stage AS "
+        "SELECT nextval('seq') AS seq, unnest(json_transform_strict(document, $structure::JSON)) "
+        "FROM (SELECT unnest($documents::VARCHAR[]) AS document)",
+        {"structure": _structure(con), "documents": documents},
+    )
+
+
+def _structure(con: duckdb.DuckDBPyConnection) -> str:
+    """The column types of the model's fields, read from the table so there is one source."""
+    types = dict(
+        con.execute(
+            "SELECT column_name, data_type FROM information_schema.columns "
+            "WHERE table_name = 'heartbeats'"
+        ).fetchall()
+    )
+    return json.dumps({column: types[column] for column in MODEL_COLUMNS})
+
+
+def _insert_new(con: duckdb.DuckDBPyConnection, import_id: int, subject: str) -> int:
+    template = files("heartline.store").joinpath("sql/insert_new.sql").read_text(encoding="utf-8")
+    sql = template.format(
+        columns=", ".join(MODEL_COLUMNS),
+        key_parts=", ".join(_key_part(column) for column in KEY_COLUMNS),
+    )
+    return con.execute(sql, {"subject": subject, "import_id": import_id}).fetchone()[0]
+
+
+def _key_part(column: str) -> str:
+    if column == "dependencies":
+        return f"array_to_string({column}, {LIST_SEPARATOR})"
+    return f"CAST({column} AS VARCHAR)"
