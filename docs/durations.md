@@ -8,7 +8,7 @@ An engine looks at one subject's heartbeats in time order and gives each one a c
 
 | Engine | A gap earns | Default timeout | How far to trust it |
 |---|---|---|---|
-| `hackatime` | the lesser of the gap and the timeout, so a long gap still earns the timeout | 120 s | `reference-sql`: the total is held to the query copied from Hackatime's source (`src/heartline/durations/reference/`) on every generated input. Grouped credits are compared in backlog T016a |
+| `hackatime` | the lesser of the gap and the timeout, so a long gap still earns the timeout | 120 s | `reference-sql`: the totals, grouped or not, are held to the queries copied from Hackatime's source (`src/heartline/durations/reference/`) on every generated input |
 | `wakatime` | the whole gap when it is within the timeout, and nothing when it is longer | 900 s | `documented`: follows WakaTime's documentation, which cannot be checked against the closed server |
 
 Three labels exist. `reference-sql` means the engine runs a query copied from the upstream code, `reference-code` a port checked against upstream code by hand, and `documented` a reading of documentation or of the rule only. `heartline durations` prints the label next to every number, so the trust level is never out of sight.
@@ -94,6 +94,14 @@ Difference is wakatime minus hackatime, in seconds.
 ```
 
 With the same 900 s timeout the engines agree on every gap that fits (8 heartbeats, 1,650 s). The only disagreement left is the rule itself: a gap over the timeout earns the timeout (900 s each, 1,800 s) in Hackatime and nothing in WakaTime. That is the whole 1,800 s difference. So under Hackatime a long break is never free, and under WakaTime it is.
+
+## Grouping: by project, by day
+
+`heartline durations --group-by project` measures gaps only between heartbeats of the same project, which is how Hackatime's grouped `duration_seconds` works. Two things follow, and the command prints a note about them. A gap between two projects belongs to neither, so it is lost. A gap inside one project can also span another project's heartbeats, and then both projects count that stretch, so the groups can add up to more than the total as well as less. A heartbeat with no project is a group of its own.
+
+`--group-by day` groups by the local calendar day, which is what Hackatime's `daily_durations` does, and `--tz` names the zone (`--tz Asia/Kolkata`, UTC when left out). A gap is measured inside one day only, so the gap that crosses local midnight earns nothing: heartbeats at 23:59:00, 23:59:30, 00:00:30 and 00:01:30 earn 30 s on the first day and 60 s on the second, and the 60 s between 23:59:30 and 00:00:30 is credited to no day. The same four heartbeats in a zone where they share a day earn 150 s. `tests/commands/test_durations.py` runs these commands, and `tests/durations/test_days.py` checks the day of every heartbeat against Python's own `zoneinfo`, over a year that includes the daylight saving changes of New York and Auckland.
+
+Both groupings are held to the queries in `src/heartline/durations/reference/`, copied from Hackatime's source: `tests/durations/test_reference.py` runs them beside the engine on every generated input. Hackatime's grouped query takes one group value, heartline accepts several and partitions by the tuple, which upstream does not do, so that part has no upstream query to be held to.
 
 ## Checking against the server
 
