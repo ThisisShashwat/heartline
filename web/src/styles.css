@@ -1,0 +1,99 @@
+/* Colours are roles, defined once per theme. The values are the validated reference palette
+   (blue is series 1); the dark column is its dark step, not an inversion. The OS setting picks the
+   theme unless the page says data-theme="light" or "dark". */
+:root {
+  color-scheme: light;
+  --page: #f9f9f7;
+  --surface: #fcfcfb;
+  --text: #0b0b0b;
+  --text-2: #52514e;
+  --muted: #898781;
+  --grid: #e1e0d9;
+  --baseline: #c3c2b7;
+  --series-1: #2a78d6;
+  --track: #cde2fb;
+  --critical: #d03b3b;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --page: #0d0d0d;
+    --surface: #1a1a19;
+    --text: #f0efec;
+    --text-2: #c3c2b7;
+    --grid: #2c2c2a;
+    --baseline: #383835;
+    --series-1: #3987e5;
+    --track: #0d366b;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0d0d0d;
+  --surface: #1a1a19;
+  --text: #f0efec;
+  --text-2: #c3c2b7;
+  --grid: #2c2c2a;
+  --baseline: #383835;
+  --series-1: #3987e5;
+  --track: #0d366b;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+main {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 1rem 16px 3rem;
+}
+h1 { font-size: 1.4rem; margin: 0 0 1rem; }
+h2 { font-size: 1.05rem; margin: 2rem 0 0.5rem; }
+section, footer { background: var(--surface); }
+code { font-family: ui-monospace, "Cascadia Code", monospace; }
+.muted { color: var(--text-2); font-size: 0.9rem; }
+[role="alert"] { color: var(--critical); }
+
+.controls { display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem; }
+select {
+  font: inherit; color: inherit; background: var(--surface);
+  border: 1px solid var(--baseline); border-radius: 4px; padding: 0.2rem 0.4rem;
+}
+
+.facts { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; margin: 0; }
+.facts dt { color: var(--text-2); font-size: 0.8rem; }
+.facts dd { margin: 0; font-weight: 600; }
+
+table { width: 100%; border-collapse: collapse; margin: 0.5rem 0; }
+th, td { text-align: left; padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--grid); font-weight: normal; }
+thead th { color: var(--text-2); font-size: 0.8rem; }
+tbody th { font-weight: 600; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+details { margin: 0.5rem 0; color: var(--text-2); }
+dt { font-weight: 600; }
+dd { margin: 0 0 0.5rem; }
+
+/* Columns grow from one baseline, at most 24px wide, 2px apart, a 4px round on the free end. */
+.bars {
+  display: flex; align-items: flex-end; gap: 2px; height: 10rem;
+  margin: 0.5rem 0 0; padding: 0; list-style: none;
+  border-bottom: 1px solid var(--baseline);
+}
+.day { position: relative; flex: 1 1 0; max-width: 24px; height: 100%; display: flex; align-items: flex-end; }
+.day:focus { outline: 2px solid var(--series-1); outline-offset: 2px; }
+.column { display: block; width: 100%; min-height: 2px; background: var(--series-1); border-radius: 4px 4px 0 0; }
+.quiet .column { opacity: 0.35; border-radius: 0; }
+.tip {
+  display: none; position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%);
+  z-index: 1; padding: 0.3rem 0.5rem; white-space: nowrap; font-size: 0.8rem;
+  background: var(--surface); color: var(--text); border: 1px solid var(--baseline); border-radius: 4px;
+}
+.day:hover .tip, .day:focus .tip { display: block; }
+.axis { display: flex; justify-content: space-between; margin: 0.25rem 0; }
+
+.meter-cell { width: 40%; }
+.meter { display: block; height: 10px; background: var(--track); border-radius: 4px; }
+.meter > span { display: block; height: 100%; background: var(--series-1); border-radius: 4px; }
