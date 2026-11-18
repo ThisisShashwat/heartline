@@ -21,7 +21,14 @@ ZONE = "Asia/Kolkata"
 
 # Commands with no report to print as JSON: the ones that write print a summary, and `serve` runs
 # until it is interrupted.
-WRITERS = {"db init", "runs load", "transcripts predict", "features export", "serve"}
+WRITERS = {
+    "db init",
+    "runs load",
+    "transcripts predict",
+    "features export",
+    "serve",
+    "privacy init",
+}
 # The one command that reads a file the user names and never opens the database.
 NO_DATABASE = {"verify"}
 FLAGS = {"db": "--db", "subject": "--subject", "tz": "--tz", "as_json": "--json"}

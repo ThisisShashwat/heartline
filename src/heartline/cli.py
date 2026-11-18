@@ -14,6 +14,7 @@ from heartline.commands import (
     gaps,
     importing,
     inspect,
+    privacy,
     runs,
     serve,
     sessions,
@@ -36,6 +37,7 @@ app.add_typer(transcripts.app, name="transcripts")
 app.add_typer(runs.app, name="runs")
 app.command(name="verify")(verify.verify)
 app.add_typer(inspect.app, name="inspect")
+app.add_typer(privacy.app, name="privacy")
 app.command(name="import")(importing.import_files)
 app.command(name="serve")(serve.serve)
 

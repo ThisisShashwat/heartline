@@ -38,6 +38,9 @@ Thumbs.db
 # The built dashboard, copied in by `npm run build` (T053)
 src/heartline/web/static/
 
+# The secret that keys the pseudonyms (`heartline privacy init`, T054). Never commit or share it.
+*.salt
+
 # Browser tests: screenshots and Playwright results (web/e2e)
 web/e2e-output/
 web/test-results/

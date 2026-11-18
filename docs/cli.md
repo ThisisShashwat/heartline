@@ -43,7 +43,7 @@ From the strongest:
 3. `HEARTLINE_DB` (for `--db` only).
 4. The default.
 
-The root reads `HEARTLINE_DB`, not the commands, so that `heartline --db a.duckdb inspect stats` is not overridden by a variable left in the shell. A root option a command has no use for is ignored, and `--json` is ignored by the commands that write (`db init`, `runs load`, `transcripts predict`, `features export`), which have only a one-line summary to print, and by `serve`, which runs until it is interrupted. The table says which command takes what; a test builds it from the command tree and fails when it is out of date.
+The root reads `HEARTLINE_DB`, not the commands, so that `heartline --db a.duckdb inspect stats` is not overridden by a variable left in the shell. A root option a command has no use for is ignored, and `--json` is ignored by the commands that write (`db init`, `runs load`, `transcripts predict`, `features export`, `privacy init`), which have only a one-line summary to print, and by `serve`, which runs until it is interrupted. The table says which command takes what; a test builds it from the command tree and fails when it is out of date.
 
 <!-- cli:start -->
 | command | `--db` | `--subject` | `--tz` | `--json` |
@@ -61,6 +61,7 @@ The root reads `HEARTLINE_DB`, not the commands, so that `heartline --db a.duckd
 | `inspect head` | yes | yes |  | yes |
 | `inspect rejects` | yes |  |  | yes |
 | `inspect stats` | yes | yes |  | yes |
+| `privacy init` | yes |  |  |  |
 | `runs` | yes |  | yes | yes |
 | `runs load` | yes |  |  |  |
 | `runs validate` | yes |  | yes | yes |
@@ -70,8 +71,7 @@ The root reads `HEARTLINE_DB`, not the commands, so that `heartline --db a.duckd
 | `verify` |  |  |  | yes |
 <!-- cli:end -->
 
-`verify` reads the file it is given and never opens the database. `inspect rejects` selects by import, not by subject.
-
+`verify` reads the file it is given and never opens the database. `inspect rejects` selects by import, not by subject. `privacy init` takes `--db` only to find the folder the salt goes in (`heartline.salt` beside the database) and does not open it; it also takes `--salt-file` (or `HEARTLINE_SALT_FILE`) to put the salt elsewhere.
 ## JSON
 
 `--json` prints one JSON document on stdout and nothing else, so it can be piped. Times are epoch seconds, as a float. A path or a date that JSON has no type for is its text. Warnings and errors go to stderr, so that stdout stays JSON, as `heartline import --json` does:

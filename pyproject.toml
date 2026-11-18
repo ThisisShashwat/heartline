@@ -54,12 +54,30 @@ layers = [
     "heartline.cli",
     "heartline.commands",
     "heartline.web",
-    "heartline.transcripts | heartline.features | heartline.flags",
+    "heartline.transcripts | heartline.features | heartline.flags | heartline.privacy",
     "heartline.sessions",
     "heartline.durations",
     "heartline.ingest",
     "heartline.store",
     "heartline.model",
+]
+
+# The package that handles identifying data imports only the model and the store, so its import
+# surface stays small enough to audit (architecture.md section 4). T059 adds `heartline.synth`.
+[[tool.importlinter.contracts]]
+name = "Privacy imports only the model and the store"
+type = "forbidden"
+source_modules = ["heartline.privacy"]
+forbidden_modules = [
+    "heartline.cli",
+    "heartline.commands",
+    "heartline.web",
+    "heartline.transcripts",
+    "heartline.features",
+    "heartline.flags",
+    "heartline.sessions",
+    "heartline.durations",
+    "heartline.ingest",
 ]
 
 [tool.ruff]
