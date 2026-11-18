@@ -32,6 +32,10 @@ The table is the registry's own text, and a test fails when the two differ.
 | `metronomic_cadence` | Sessions with many gaps between heartbeats that are almost all the same length, with the number of gaps, their mean and their spread. | A plugin that throttles itself to a fixed interval while someone types in one file is just as regular, so this tells sessions apart by their shape and says nothing about who was typing. | `min_gaps` = 30: The fewest gaps a session needs, so that a short run of similar gaps is not a pattern.<br>`max_cv` = 0.1: The largest ratio of the gaps' standard deviation to their mean that counts as regular, one tenth. |
 | `gaps_just_above_cap` | Sessions where many gaps are only a little longer than the Hackatime cap, so Hackatime credits the cap for each of them and nothing for the rest of the gap. | A sender that waits a fixed interval and then adds a little delay (a throttle, a timer) makes these gaps whoever is working, and a gap just under the cap would have been credited in full. | `cap_s` = 120: The gap above which a heartbeat's credit is cut, Hackatime's 120 seconds.<br>`margin_s` = 10: How far above the cap a gap may be and still count as just above it.<br>`min_count` = 10: The fewest such gaps a session needs.<br>`min_share` = 0.5: The share of the session's gaps that must be such gaps, a half. |
 | `continuous_coverage` | Sessions that last a day or more with no break longer than the session threshold, so heartbeats cover the clock without a pause. | Anything that keeps sending heartbeats while nobody is at the keyboard (a long build, an agent run, an editor left open) covers the clock the same way. | `min_hours` = 24: The shortest span that counts, one day. |
+| `prompts_without_edits` | Sessions with several prompts to an AI tool and no heartbeat that records a line change. | A session spent asking questions, planning or reading code has prompts and no edits, and a source that does not record line changes shows none whatever was done. | `min_prompts` = 5: The fewest prompts a session needs, so that a single question is not a pattern. |
+| `write_ratio_extreme` | Sessions in which almost none, or almost all, of the heartbeats that say whether they are writes are writes. | A session that only reads files has no writes and one that only saves generated files has nothing else, and a heartbeat with no is_write field says nothing and is not counted. | `min_heartbeats` = 30: The fewest heartbeats that say, so that a short session cannot be extreme by chance.<br>`low_share` = 0.02: A session whose share of writes is at most this counts, two in a hundred.<br>`high_share` = 0.98: A session whose share of writes is at least this counts, 98 in a hundred. |
+| `single_entity_loop` | Sessions in which at least the given share of the heartbeats that name an entity name the same one, with that entity. | Working in one file for a long stretch does the same; the rule measures how concentrated a session is and not what happened in it. | `min_heartbeats` = 50: The fewest heartbeats with an entity a session needs.<br>`min_share` = 1: The share of those heartbeats on the most common entity, all of them by default. |
+| `ai_coding_only_time` | Sessions in which at least the given share of the credited time, counted as Hackatime counts it, comes from heartbeats in the ai coding category. | An agent run is ai coding whether or not a person was prompting, watching or reviewing it, so this says only that no editor heartbeat carries the session's time. | `cap_s` = 120: The longest gap credited in full, Hackatime's 120 seconds.<br>`min_credited_s` = 600: The fewest credited seconds a session needs, ten minutes.<br>`min_share` = 1: The share of the credited seconds that must come from ai coding heartbeats, all of them by default. |
 <!-- flags:end -->
 
 ### Clock flags (`flags/rules/clock.py`)
@@ -48,30 +52,33 @@ These set `Flag.sessions`, so their input also has the sessionizer's `session`, 
 - **`gaps_just_above_cap`**: at least `min_count` gaps, and at least `min_share` of the session's gaps, longer than `cap_s` and no longer than `cap_s + margin_s`. The cap is Hackatime's 120 s (`durations`), so each such gap is credited 120 s and the rest is lost; a gap of exactly the cap is not above it and one of exactly `cap_s + margin_s` is in. The rule says nothing about gaps just *under* the cap, which Hackatime credits in full.
 - **`continuous_coverage`**: a session spanning at least `min_hours`, by default a day, with no gap above the threshold; the detail gives the longest gap inside it. A heartbeat every 10 minutes for 24 hours is one session at 900 s and 145 sessions at 599 s, which is why `--threshold` is an option here.
 
+### Activity flags (`flags/rules/activity.py`)
+
+These also set `Flag.sessions` and give the session as evidence. Each restates in SQL the meaning of a feature ([features.md](features.md)), because `flags` cannot import `features`. A field a source leaves out is NULL, and a rule never counts a NULL as evidence.
+
+- **`prompts_without_edits`**: at least `min_prompts` heartbeats with `ai_prompt_length` above 0 (a prompt, as `prompt_count` counts it) and no heartbeat with a non-zero `ai_line_changes` or `human_line_changes`. A line change of 0 is not an edit. A source that records no line changes at all cannot tell a session with no edits from one that did not say, and the caveat says so.
+- **`write_ratio_extreme`**: of the heartbeats that carry `is_write` (at least `min_heartbeats` of them), the share that are writes is at most `low_share` or at least `high_share` (the `write_ratio` feature). A heartbeat with no `is_write` is left out of both sides of the ratio.
+- **`single_entity_loop`**: among the heartbeats with an entity (at least `min_heartbeats`), the share on the most common one is at least `min_share`, which is all of them by default. The detail names the entity; a tie goes to the entity that sorts last, so the same data always names the same one. A heartbeat with no entity is not counted.
+- **`ai_coding_only_time`**: the session's credited seconds, counted as Hackatime counts them (each gap inside the session is `min(gap, cap_s)` and goes to the heartbeat that ends it), and the share of them on `ai coding` heartbeats is at least `min_share`. The seconds equal the `hackatime` engine's credit for the session's own gaps (a test compares them), so a session of agent time and nothing else has a share of 1. The agent runs of this repository would all trigger it, which is what it is for, and the caveat says it cannot tell whether a person was involved.
+
 ## An example
 
-Six made-up heartbeats in the shape of a Hackatime export (`docs/examples/synthetic-flags.json`, nothing in it is real): the second was stored 630 s before its own time, and the fourth, an `ai coding` heartbeat, was stored two days after it. The export has whole seconds only, so `whole_second_times` has nothing to say, and six heartbeats 30 s apart are too few for the session flags.
+Six made-up heartbeats in the shape of a Hackatime export (`docs/examples/synthetic-flags.json`, nothing in it is real): the second was stored 630 s before its own time, and the fourth, an `ai coding` heartbeat, was stored two days after it. The export has whole seconds only, so `whole_second_times` has nothing to say. Run with no `--flag`, the command checks every registered flag; the three clock flags are chosen here to keep the example short.
 
 ```text
-$ heartline flags
-subject demo, 6 flags checked
+$ heartline flags --flag future_time --flag late_arrival --flag whole_second_times
+subject demo, 3 flags checked
 Flags are evidence for a human reviewer, not verdicts.
-┌─────────────────────┬──────────┬──────────────────────────────────────────────────────────────────────────────────────────────┐
-│ flag                │ evidence │ what the evidence shows                                                                      │
-├─────────────────────┼──────────┼──────────────────────────────────────────────────────────────────────────────────────────────┤
-│ future_time         │ 1        │ Heartbeats whose time is later than the moment they were received: created_at when the row   │
-│                     │          │ has one, else the moment the file that holds it was imported.                                │
-│ late_arrival        │ 1        │ Heartbeats the server received long after their own time, with how long and in which         │
-│                     │          │ category.                                                                                    │
-│ whole_second_times  │ 0        │ Heartbeats with a whole-second time in a source where most heartbeats have a fraction of a   │
-│                     │          │ second.                                                                                      │
-│ metronomic_cadence  │ 0        │ Sessions with many gaps between heartbeats that are almost all the same length, with the     │
-│                     │          │ number of gaps, their mean and their spread.                                                 │
-│ gaps_just_above_cap │ 0        │ Sessions where many gaps are only a little longer than the Hackatime cap, so Hackatime       │
-│                     │          │ credits the cap for each of them and nothing for the rest of the gap.                        │
-│ continuous_coverage │ 0        │ Sessions that last a day or more with no break longer than the session threshold, so         │
-│                     │          │ heartbeats cover the clock without a pause.                                                  │
-└─────────────────────┴──────────┴──────────────────────────────────────────────────────────────────────────────────────────────┘
+┌────────────────────┬──────────┬───────────────────────────────────────────────────────────────────────────────────────────────┐
+│ flag               │ evidence │ what the evidence shows                                                                       │
+├────────────────────┼──────────┼───────────────────────────────────────────────────────────────────────────────────────────────┤
+│ future_time        │ 1        │ Heartbeats whose time is later than the moment they were received: created_at when the row    │
+│                    │          │ has one, else the moment the file that holds it was imported.                                 │
+│ late_arrival       │ 1        │ Heartbeats the server received long after their own time, with how long and in which          │
+│                    │          │ category.                                                                                     │
+│ whole_second_times │ 0        │ Heartbeats with a whole-second time in a source where most heartbeats have a fraction of a    │
+│                    │          │ second.                                                                                       │
+└────────────────────┴──────────┴───────────────────────────────────────────────────────────────────────────────────────────────┘
 future_time: 1 evidence row (tolerance_s=300)
 could also be: A device clock set ahead, or a local time sent as if it were UTC, does the same, so
 look at whether the excess is a round number of hours (a zone) or arbitrary.

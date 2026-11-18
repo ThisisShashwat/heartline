@@ -53,9 +53,9 @@ def test_the_summary_says_how_much_evidence_each_flag_has_and_that_it_is_not_a_v
     result = flags(db)
     assert result.exit_code == 0, result.output
     lines = result.output.splitlines()
-    assert lines[0] == "subject me, 6 flags checked"
+    assert lines[0] == "subject me, 10 flags checked"
     assert lines[1] == "Flags are evidence for a human reviewer, not verdicts."
-    summary = [row for row in table_rows(result.output) if row[0]][:7]  # not wrapped lines
+    summary = [row for row in table_rows(result.output) if row[0]][:11]  # not wrapped lines
     assert [row[:2] for row in summary] == [
         ["flag", "evidence"],
         ["future_time", "7"],
@@ -64,6 +64,10 @@ def test_the_summary_says_how_much_evidence_each_flag_has_and_that_it_is_not_a_v
         ["metronomic_cadence", "0"],
         ["gaps_just_above_cap", "0"],
         ["continuous_coverage", "0"],
+        ["prompts_without_edits", "0"],
+        ["write_ratio_extreme", "0"],
+        ["single_entity_loop", "0"],
+        ["ai_coding_only_time", "0"],
     ]
 
 
@@ -130,6 +134,10 @@ def test_json_has_every_flag_with_its_settings_and_evidence(db):
         "metronomic_cadence",
         "gaps_just_above_cap",
         "continuous_coverage",
+        "prompts_without_edits",
+        "write_ratio_extreme",
+        "single_entity_loop",
+        "ai_coding_only_time",
     ]
     future = by_id["future_time"]
     assert future["settings"] == {"tolerance_s": 300.0}
