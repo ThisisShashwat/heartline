@@ -11,7 +11,7 @@ from fastapi.routing import APIRoute
 from heartline import __version__
 from heartline.store.connect import connect
 from heartline.store.migrate import has_schema_version
-from heartline.web.routes import database, durations, heartbeats, sessions
+from heartline.web.routes import database, durations, flags, heartbeats, runs, sessions
 
 
 def create_app(db: Path) -> FastAPI:
@@ -39,7 +39,14 @@ def create_app(db: Path) -> FastAPI:
         generate_unique_id_function=_operation_id,
     )
     app.add_exception_handler(ValueError, _bad_request)
-    for router in (database.router, heartbeats.router, sessions.router, durations.router):
+    for router in (
+        database.router,
+        heartbeats.router,
+        sessions.router,
+        durations.router,
+        flags.router,
+        runs.router,
+    ):
         app.include_router(router)
     return app
 

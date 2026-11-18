@@ -8,6 +8,7 @@ from fastapi import Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from heartline.durations.base import EngineParams, check_zone
+from heartline.flags.evaluate import DEFAULT_LIMIT
 from heartline.sessions.sessionize import DEFAULT_THRESHOLD_S
 from heartline.sessions.timeline import MIN_LIMIT
 
@@ -61,6 +62,39 @@ class DurationsQuery(Selection):
     group_by: list[str] | None = Field(None, description="Repeatable heartbeat columns, or `day`.")
 
 
+class FlagsQuery(Selection):
+    flag: list[str] | None = Field(
+        None, description="Repeatable flag id. Every flag when left out."
+    )
+    threshold: float = Field(
+        DEFAULT_THRESHOLD_S, gt=0, description="Seconds without a heartbeat that end a session."
+    )
+    limit: int = Field(
+        DEFAULT_LIMIT, ge=1, le=1000, description="Most evidence rows shown per flag."
+    )
+
+
+class RunsQuery(BaseModel):
+    """Which subjects hold the observed and the predicted heartbeats of the runs, and how to credit
+    them. A run decides its own window, so there is no `since` or `until`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    observed: str | None = Field(None, description="Subject of the heartbeats Hackatime recorded.")
+    predicted: str | None = Field(None, description="Subject of `transcripts predict`'s output.")
+    engine: list[str] | None = Field(None, description="Repeatable. Hackatime when left out.")
+    timeout: float | None = Field(None, gt=0, description="Seconds, for every engine.")
+    tz: str = Field("UTC", description="IANA zone.")
+    scope: str = Field("all", description="Which heartbeats count: all, coding_only, ...")
+
+    def engine_params(self) -> EngineParams:
+        """Raises ValueError for a zone or a scope that does not exist."""
+        check_zone(self.tz)
+        return EngineParams(self.timeout, tz=self.tz, scope=self.scope)
+
+
 HeartbeatsParams = Annotated[HeartbeatsQuery, Query()]
 SessionsParams = Annotated[SessionsQuery, Query()]
 DurationsParams = Annotated[DurationsQuery, Query()]
+FlagsParams = Annotated[FlagsQuery, Query()]
+RunsParams = Annotated[RunsQuery, Query()]

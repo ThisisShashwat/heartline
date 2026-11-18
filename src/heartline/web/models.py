@@ -132,3 +132,58 @@ class Durations(BaseModel):
     subject: str
     tz: str
     engines: list[EngineDurations]
+
+
+class FlagEvidence(BaseModel):
+    seq: int  # of the heartbeat the evidence is about or starts at
+    start_time: float
+    end_time: float
+    value: float  # the measured value the flag compared with its threshold
+    detail: str
+
+
+class FlagResult(BaseModel):
+    id: str
+    description: str  # what the evidence rows show
+    caveat: str  # what else could explain them
+    settings: dict[str, float]  # every parameter with the value that was used
+    evidence_count: int  # all the evidence, whatever the limit
+    evidence: list[FlagEvidence]  # the first ones in time order
+
+
+class Flags(BaseModel):
+    """What `heartline flags --json` prints. A flag is evidence for a reviewer, never a verdict."""
+
+    subject: str
+    note: str  # the fixed sentence saying so
+    scope: str
+    window: list[float | None] | None  # [since, until), null on an open side, null for no window
+    session_threshold_s: float
+    flags: list[FlagResult]  # every flag asked for, those with no evidence too
+
+
+class RunCredit(BaseModel):
+    heartbeats: int  # in the run's window, after the scope
+    credited_s: dict[str, float]  # per engine
+
+
+class Run(BaseModel):
+    run_id: str
+    task: str | None
+    label: str | None  # the run's mode
+    model: str | None
+    claude: str | None
+    wakatime_cli: str | None
+    session_id: str | None
+    exit_code: int | None
+    is_error: bool | None
+    status: str
+    start: float  # the window `[start, window_end)` the run owns
+    end: float | None  # the end event's time, null when none was written
+    window_end: float | None  # null for the last run when it has no end event
+    observed: RunCredit | None  # null when no observed subject was named
+    predicted: RunCredit | None
+
+
+class Runs(BaseModel):
+    runs: list[Run]

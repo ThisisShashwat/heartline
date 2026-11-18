@@ -58,6 +58,8 @@ def test_each_operation_is_named_by_its_function(client):
         "/api/heartbeats": {"heartbeats"},
         "/api/sessions": {"sessions"},
         "/api/durations": {"durations"},
+        "/api/flags": {"flags"},
+        "/api/runs": {"runs"},
     }
 
 
