@@ -1,0 +1,170 @@
+"""The runs of `runs.jsonl`: one start event and one end event per agent run (backlog T033).
+
+The file is the ground truth that labels a window of time, and it is written only by
+`scripts/agent.sh`: this module reads it and never writes it. A start event has `run_id`, `at`
+(RFC 3339, UTC), `task`, `model`, `mode`, `claude` and `wakatime_cli`; an end event has `run_id`,
+`at`, `session_id`, `exit_code` and `is_error`. The reader keeps the keys it knows and ignores the
+rest, and copes with what a crashed run leaves: a start with no end is an open run. A line it
+cannot use (not JSON, not an object, an event it does not know, a missing or bad `run_id` or `at`,
+an end whose start is missing, a repeat of an event it already has) is counted and skipped.
+"""
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+
+import duckdb
+
+from heartline.transcripts.lines import parse_timestamp
+
+START = "start"
+END = "end"
+NEVER = float("inf")
+
+
+@dataclass(frozen=True)
+class Run:
+    run_id: str
+    started_at: float  # epoch seconds
+    ended_at: float | None  # None when no end event was written
+    task: str | None
+    model: str | None
+    mode: str | None  # the label
+    claude: str | None
+    wakatime_cli: str | None
+    session_id: str | None
+    exit_code: int | None
+    is_error: bool | None
+
+    @property
+    def open(self) -> bool:
+        """No end event: the run crashed, was killed, or is still going."""
+        return self.ended_at is None
+
+    @property
+    def status(self) -> str:
+        """`no end`, `error` (the file says so or the exit code is not 0), `ok`, or `?`."""
+        if self.open:
+            return "no end"
+        if self.is_error or self.exit_code not in (0, None):
+            return "error"
+        return "ok" if self.exit_code == 0 and self.is_error is False else "?"
+
+
+@dataclass(frozen=True)
+class RunsFile:
+    runs: list[Run]  # in the order their start events appear
+    skipped: int  # non-empty lines that gave nothing
+
+
+def read_runs(path: Path) -> RunsFile:
+    """The runs in the file. Raises OSError when it cannot be read."""
+    starts: dict[str, dict] = {}
+    ends: dict[str, dict] = {}
+    skipped = 0
+    with path.open("r", encoding="utf-8", errors="replace") as handle:
+        for text in handle:
+            if not text.strip():
+                continue
+            if not _keep(_event(text), starts, ends):
+                skipped += 1
+    skipped += sum(1 for run_id in ends if run_id not in starts)
+    return RunsFile([_run(start, ends.get(run_id)) for run_id, start in starts.items()], skipped)
+
+
+def _event(text: str) -> dict | None:
+    """The event on a line with a usable `run_id` and `at` (turned into epoch seconds), or None."""
+    try:
+        event = json.loads(text)
+        at = parse_timestamp(event["at"])
+    except (ValueError, KeyError, TypeError):
+        return None
+    run_id = event.get("run_id")
+    if event.get("event") not in (START, END) or not isinstance(run_id, str) or not run_id:
+        return None
+    return {**event, "at": at}
+
+
+def _keep(event: dict | None, starts: dict[str, dict], ends: dict[str, dict]) -> bool:
+    """File the event under its run, unless it is unusable or the run already has one of its kind.
+    Returns whether it was used."""
+    if event is None:
+        return False
+    table = starts if event["event"] == START else ends
+    if event["run_id"] in table:
+        return False
+    table[event["run_id"]] = event
+    return True
+
+
+def _run(start: dict, end: dict | None) -> Run:
+    end = end or {}
+    return Run(
+        run_id=start["run_id"],
+        started_at=start["at"],
+        ended_at=end.get("at"),
+        task=_text(start.get("task")),
+        model=_text(start.get("model")),
+        mode=_text(start.get("mode")),
+        claude=_text(start.get("claude")),
+        wakatime_cli=_text(start.get("wakatime_cli")),
+        session_id=_text(end.get("session_id")),
+        exit_code=_integer(end.get("exit_code")),
+        is_error=end["is_error"] if isinstance(end.get("is_error"), bool) else None,
+    )
+
+
+def _text(value: object) -> str | None:
+    return value if isinstance(value, str) else None
+
+
+def _integer(value: object) -> int | None:
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def save_runs(con: duckdb.DuckDBPyConnection, runs: list[Run]) -> None:
+    """Put the runs in the `runs` table, replacing a run that is there already: a run that was
+    open when it was first saved gets its end when the file is saved again."""
+    con.executemany(
+        "INSERT OR REPLACE INTO runs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [
+            (
+                r.run_id,
+                r.started_at,
+                r.ended_at,
+                r.task,
+                r.model,
+                r.mode,
+                r.claude,
+                r.wakatime_cli,
+                r.session_id,
+                r.exit_code,
+                r.is_error,
+            )
+            for r in runs
+        ],
+    )
+
+
+def load_runs(con: duckdb.DuckDBPyConnection) -> list[Run]:
+    """The saved runs, oldest first."""
+    rows = con.execute("SELECT * FROM runs ORDER BY started_at, run_id").fetchall()
+    return [Run(*row) for row in rows]
+
+
+def windows(runs: list[Run]) -> list[tuple[Run, float, float]]:
+    """Each run with the window of time it owns, `[start, end)` in epoch seconds.
+
+    The end is the run's end event. A run with none ends where the next run starts (runs are
+    sequential, so what comes after a crashed run belongs to the next one), or is open-ended when
+    it is the last.
+    """
+    ordered = sorted(runs, key=lambda run: run.started_at)
+    result = []
+    for index, run in enumerate(ordered):
+        end = run.ended_at
+        if end is None:
+            following = ordered[index + 1 :]
+            end = following[0].started_at if following else NEVER
+        result.append((run, run.started_at, end))
+    return result

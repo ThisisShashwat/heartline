@@ -1,0 +1,14 @@
+{"event":"start","run_id":"20231114T085955Z","at":"2023-11-14T09:00:00Z","task":"001-first","model":"sonnet","mode":"autonomous","claude":"2.0.1 (Claude Code)","wakatime_cli":"v2.28.4","note":"an unknown key"}
+{"event":"end","run_id":"20231114T085955Z","at":"2023-11-14T10:00:00Z","session_id":"aaaaaaaa-0000-4000-8000-000000000001","exit_code":0,"is_error":false,"extra":1}
+
+this line is not json
+{"event":"start","run_id":"20231114T103000Z","at":"2023-11-14T10:30:00Z","task":"002-second","model":"sonnet","mode":"autonomous","claude":"2.0.1 (Claude Code)","wakatime_cli":"v2.28.4"}
+{"event":"end","run_id":"20231114T103000Z","at":"2023-11-14T11:00:00Z","session_id":"aaaaaaaa-0000-4000-8000-000000000002","exit_code":1,"is_error":true}
+{"event":"heartbeat","run_id":"20231114T103000Z","at":"2023-11-14T11:05:00Z"}
+{"event":"end","run_id":"20231114T999999Z","at":"2023-11-14T11:10:00Z","session_id":"orphan","exit_code":0,"is_error":false}
+{"event":"start","run_id":"20231114T120000Z","at":"2023-11-14T12:00:00Z","task":"003-crashed","model":"sonnet","mode":"autonomous","claude":"2.0.1 (Claude Code)","wakatime_cli":"v2.28.4"}
+{"event":"start","run_id":"20231114T140000Z","at":"2023-11-14T14:00:00Z","task":"004-fourth","model":"opus","mode":"prompted","claude":"2.0.1 (Claude Code)","wakatime_cli":"v2.28.4"}
+{"event":"end","run_id":"20231114T140000Z","at":"2023-11-14T14:10:00Z","session_id":"aaaaaaaa-0000-4000-8000-000000000004","exit_code":0,"is_error":false}
+{"event":"start","run_id":"20231114T085955Z","at":"2023-11-14T09:30:00Z","task":"a repeat of the first start","mode":"autonomous"}
+{"event":"start","run_id":"bad-time","at":"yesterday","task":"x"}
+{"at":"2023-11-14T15:00:00Z"}

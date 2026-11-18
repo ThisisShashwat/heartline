@@ -13,7 +13,7 @@ from heartline.store.migrate import (
     migrate,
 )
 
-TABLES = {"heartbeats", "imports", "rejects", "schema_version"}
+TABLES = {"heartbeats", "imports", "rejects", "runs", "schema_version"}
 ALL = [migration.version for migration in load_migrations()]
 
 
