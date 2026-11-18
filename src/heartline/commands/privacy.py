@@ -1,14 +1,16 @@
 """`heartline privacy`: what leaves this machine is redacted (architecture.md section 9)."""
 
+from contextlib import closing
 from pathlib import Path
 from typing import Annotated
 
+import duckdb
 import typer
 
 from heartline.commands.group import make_app
 from heartline.commands.opening import open_readonly
-from heartline.commands.options import DEFAULT_DB, DbOption, SubjectOption
-from heartline.commands.render import fail
+from heartline.commands.options import DEFAULT_DB, DbOption, JsonOption, SubjectOption
+from heartline.commands.render import fail, print_json
 from heartline.privacy.export import Redaction, export_heartbeats
 from heartline.privacy.pseudonymize import DEFAULT_BRANCHES
 from heartline.privacy.salt import (
@@ -18,6 +20,15 @@ from heartline.privacy.salt import (
     read_salt,
     salt_id,
 )
+from heartline.privacy.scan import (
+    Scan,
+    computer_names,
+    kept_words,
+    load_file,
+    scan_relation,
+    stored_names,
+)
+from heartline.store.queries import resolve_subject
 
 app = make_app(help="Redact what leaves this machine.", no_args_is_help=True)
 
@@ -121,3 +132,66 @@ def export(
     how = "raw" if redaction is None else f"redacted, salt id {salt_id(redaction.salt)}"
     typer.echo(f"wrote {done.rows} heartbeats of {done.subject} to {done.path} ({how})")
     typer.echo(f"report: {done.report_path}")
+
+
+@app.command()
+def scan(
+    file: Annotated[
+        Path,
+        typer.Argument(
+            metavar="FILE",
+            exists=True,
+            dir_okay=False,
+            help="A .parquet or .json file to check.",
+        ),
+    ],
+    subject: SubjectOption = None,
+    as_json: JsonOption = False,
+    db: DbOption = DEFAULT_DB,
+) -> None:
+    """Check a file for what must not leave the machine.
+
+    The two passes an export runs before it writes: shapes that identify (email and IP addresses,
+    user folders, WakaTime keys, long tokens, URLs with a query string) and the names the database
+    holds for the subject (projects, branches, machines, paths), with this computer's user and host
+    name. Exit status 0 when clean, 1 when anything is found. Without a database only the shapes
+    and this computer's names are checked, and the output says so.
+    """
+    relation = "hl_file"
+    with closing(duckdb.connect()) as memory:
+        load_file(memory, file, relation)
+        names = computer_names()
+        note = None
+        if db.exists():
+            with open_readonly(db) as con, closing(con.cursor()) as cursor:
+                found = resolve_subject(cursor, subject)
+                names |= stored_names(cursor, found, (), kept_words(memory, relation))
+        else:
+            note = f"no database at {db}: stored names were not checked"
+        result = scan_relation(memory, relation, names)
+    if as_json:
+        print_json(scan_as_dict(file, result))
+    else:
+        print_scan(result, note)
+    if not result.clean:
+        raise typer.Exit(1)
+
+
+def scan_as_dict(file: Path, result: Scan) -> dict:
+    counts = result.summary()
+    hits = [{"column": h.column, "kind": h.kind, "values": h.values} for h in result.hits]
+    return {"file": file, "clean": result.clean, **counts, "hits": hits}
+
+
+def print_scan(result: Scan, note: str | None) -> None:
+    if result.clean:
+        typer.echo(
+            f"clean: checked {result.values} values against {result.needles} names "
+            f"and {result.patterns} patterns"
+        )
+    else:
+        typer.echo(f"found {len(result.hits)} problems:")
+        for hit in result.hits:
+            typer.echo(f"  column {hit.column}: {hit.values} value(s) hold {hit.kind}")
+    if note is not None:
+        typer.echo(note)

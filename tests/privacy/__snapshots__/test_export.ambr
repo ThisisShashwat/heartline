@@ -225,6 +225,12 @@
     'redacted': True,
     'rows': 4,
     'salt_id': '630dcd29',
+    'scan': dict({
+      'hits': 0,
+      'literals': 15,
+      'patterns': 9,
+      'values_checked': 17,
+    }),
     'subject': 'subject-507c3abf3935e2c2',
   })
 # ---

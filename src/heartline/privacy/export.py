@@ -24,8 +24,17 @@ import duckdb
 
 from heartline import __version__
 from heartline.privacy.fields import CLASSES
-from heartline.privacy.pseudonymize import DEFAULT_BRANCHES, Pseudonymizer
+from heartline.privacy.pseudonymize import DEFAULT_BRANCHES, LAST_PROJECT, Pseudonymizer
 from heartline.privacy.salt import salt_id
+from heartline.privacy.scan import (
+    LeakFound,
+    Scan,
+    computer_names,
+    kept_words,
+    scan_relation,
+    stored_names,
+)
+from heartline.privacy.tables import create_table
 from heartline.store.queries import resolve_subject
 
 REDACTED = "hl_redacted"
@@ -97,6 +106,7 @@ def export_heartbeats(
     with closing(con.cursor()) as cursor:
         _redact(cursor, subject, pseudonymizer, written)
         columns = _column_report(cursor)
+        scan = _scan(cursor, subject, redaction)  # raises before the first byte is written
         rows = _write(cursor, f"SELECT * FROM {REDACTED} ORDER BY time, seq", path)
     report = {
         "heartline_version": __version__,
@@ -111,6 +121,7 @@ def export_heartbeats(
         },
         "dropped": list(DROPPED),
         "columns": columns,
+        "scan": scan.summary(),
     }
     report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     return Exported(written, path, report_path, rows, True)
@@ -202,6 +213,20 @@ def _redact(
     )
 
 
+def _scan(cursor: duckdb.DuckDBPyConnection, subject: str, redaction: Redaction) -> Scan:
+    """The leak scan of the redacted table (privacy/scan.py). Raises LeakFound, which names the
+    columns and kinds and no value, so that nothing is written. What the redaction keeps on
+    purpose (the branch allow-list, the last-project placeholder, a caller's label) is no leak."""
+    kept = {*redaction.branches, LAST_PROJECT}
+    if redaction.subject_label is not None:
+        kept.add(redaction.subject_label)
+    names = stored_names(cursor, subject, kept, kept_words(cursor, REDACTED))
+    result = scan_relation(cursor, REDACTED, {**names, **computer_names()})
+    if not result.clean:
+        raise LeakFound(result.hits)
+    return result
+
+
 def _whole(pseudonymizer: Pseudonymizer, field: str) -> Callable[[str], str | None]:
     return lambda value: pseudonymizer.whole(field, value)
 
@@ -218,12 +243,7 @@ def _map(
     a second for 200,000 keys."""
     pairs = [[*row, convert(*row)] for row in cursor.execute(keys_sql).fetchall()]
     names = [*(f"k{n}" for n in range(1, keys + 1)), "v"]
-    picks = ", ".join(f"t[{n}] AS {column}" for n, column in enumerate(names, 1))
-    cursor.execute(
-        f"CREATE TEMP TABLE hl_map_{name} AS SELECT {picks} "
-        "FROM (SELECT unnest(from_json(?::JSON, '[[\"VARCHAR\"]]')) AS t)",
-        [json.dumps(pairs)],
-    )
+    create_table(cursor, f"hl_map_{name}", names, pairs)
 
 
 def _column_report(cursor: duckdb.DuckDBPyConnection) -> dict[str, dict]:
