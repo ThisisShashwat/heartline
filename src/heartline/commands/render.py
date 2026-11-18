@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime
 from typing import NoReturn
+from zoneinfo import ZoneInfo
 
 import typer
 from rich.console import Console
@@ -15,6 +16,12 @@ def utc(seconds: float | None, milliseconds: bool = False) -> str:
         return ""
     moment = datetime.fromtimestamp(seconds, UTC)
     return moment.isoformat(" ", "milliseconds" if milliseconds else "seconds")[:-6] + "Z"
+
+
+def local(seconds: float, tz: str) -> str:
+    """Epoch seconds as `2023-11-15 03:43:20`, the wall clock in the zone `tz`. The caller says
+    which zone it is."""
+    return datetime.fromtimestamp(seconds, ZoneInfo(tz)).strftime("%Y-%m-%d %H:%M:%S")
 
 
 def span(low: float | None, high: float | None) -> str:

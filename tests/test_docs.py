@@ -34,8 +34,14 @@ def test_the_durations_page_has_examples():
     assert len(examples("durations.md")) == 6
 
 
-@pytest.mark.parametrize(("command", "shown"), examples("durations.md"))
-def test_durations_examples_match_the_command(synthetic_day, command, shown):
+def test_the_sessions_page_has_examples():
+    assert len(examples("sessions.md")) == 2
+
+
+@pytest.mark.parametrize(
+    ("command", "shown"), [*examples("durations.md"), *examples("sessions.md")]
+)
+def test_examples_match_the_command(synthetic_day, command, shown):
     arguments = command.removeprefix("$ heartline ").split()
     if arguments[0] == "verify":
         # `verify` reads a file named relative to the repository and has no database. A mismatch
