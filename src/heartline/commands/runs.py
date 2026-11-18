@@ -13,7 +13,7 @@ from heartline.durations.base import EngineParams, check_zone
 from heartline.durations.registry import ENGINES
 from heartline.transcripts.runreport import RunRow, WindowCredit, build_runs_report
 from heartline.transcripts.runs import NEVER, read_runs, save_runs
-from heartline.transcripts.verify import DEFAULT_TOLERANCE_S, RunValidation, validate_runs
+from heartline.transcripts.verify import DEFAULT_TOLERANCE_S, RunValidation, as_dict, validate_runs
 
 ENGINE_NAMES = ", ".join(ENGINES)
 
@@ -114,7 +114,7 @@ def validate(
     with open_readonly(db) as con:
         found = validate_runs(con, observed, predicted, engine, EngineParams(tz=tz), tolerance)
     if as_json:
-        print_json([_validation_dict(v) for v in found])
+        print_json([as_dict(v) for v in found])
     elif not found:
         console().print(plain("no runs saved: `heartline runs load runs.jsonl` first."))
     else:
@@ -175,48 +175,6 @@ def _notes(found: list[RunValidation]) -> list[str]:
         f"holds {holds.count(True)}, fails {holds.count(False)}, no evidence {holds.count(None)}, "
         f"no session id {len(found) - len(keys)}.",
     ]
-
-
-def _validation_dict(v: RunValidation) -> dict:
-    return {
-        "run_id": v.run.run_id,
-        "task": v.run.task,
-        "label": v.run.mode,
-        "status": v.run.status,
-        "start": v.start,
-        "window_end": None if v.end == NEVER else v.end,
-        "tolerance_s": v.tolerance_s,
-        "matching": {
-            "predicted": v.matching.predicted,
-            "observed": v.matching.observed,
-            "matched": v.matching.matched,
-            "precision": v.matching.precision,
-            "recall": v.matching.recall,
-        },
-        "session": None if v.session is None else _key_dict(v),
-        "observed": _side_dict(v.observed),
-        "predicted": _side_dict(v.predicted),
-    }
-
-
-def _key_dict(v: RunValidation) -> dict:
-    key = v.session
-    return {
-        "session_id": v.run.session_id,
-        "window": key.window,
-        "same": key.same,
-        "other": key.other,
-        "none": key.none,
-        "unattributed_share": key.unattributed_share,
-        "holds": key.holds,
-    }
-
-
-def _side_dict(side: dict) -> dict:
-    return {
-        name: {"heartbeats": c.heartbeats, "credited_s": c.credited_s, "lost_s": c.lost_s}
-        for name, c in side.items()
-    }
 
 
 def _print(rows: list[RunRow], tz: str) -> None:

@@ -34,7 +34,7 @@ from heartline.durations.base import EngineParams
 from heartline.durations.registry import get_engine
 from heartline.durations.report import resolve_subject, subject_relation
 from heartline.transcripts.predict import CATEGORY
-from heartline.transcripts.runs import Run, load_runs, windows
+from heartline.transcripts.runs import NEVER, Run, load_runs, windows
 
 DEFAULT_TOLERANCE_S = 60.0  # the relabel's own window for calling two heartbeats one
 
@@ -213,3 +213,47 @@ def _credit(con, subject: str, engines, params: EngineParams) -> dict[str, SideC
             ).fetchall()
             found[engine.name] = SideCredit(count, total, dict(lost))
     return found
+
+
+def as_dict(v: RunValidation) -> dict:
+    """The JSON of one validated run: what `heartline runs validate --json` prints and
+    `/api/runs/validation` answers. An open last run's window end (infinite) is None."""
+    return {
+        "run_id": v.run.run_id,
+        "task": v.run.task,
+        "label": v.run.mode,
+        "status": v.run.status,
+        "start": v.start,
+        "window_end": None if v.end == NEVER else v.end,
+        "tolerance_s": v.tolerance_s,
+        "matching": {
+            "predicted": v.matching.predicted,
+            "observed": v.matching.observed,
+            "matched": v.matching.matched,
+            "precision": v.matching.precision,
+            "recall": v.matching.recall,
+        },
+        "session": None if v.session is None else _key_dict(v),
+        "observed": _side_dict(v.observed),
+        "predicted": _side_dict(v.predicted),
+    }
+
+
+def _key_dict(v: RunValidation) -> dict:
+    key = v.session
+    return {
+        "session_id": v.run.session_id,
+        "window": key.window,
+        "same": key.same,
+        "other": key.other,
+        "none": key.none,
+        "unattributed_share": key.unattributed_share,
+        "holds": key.holds,
+    }
+
+
+def _side_dict(side: dict[str, SideCredit]) -> dict:
+    return {
+        name: {"heartbeats": c.heartbeats, "credited_s": c.credited_s, "lost_s": c.lost_s}
+        for name, c in side.items()
+    }
