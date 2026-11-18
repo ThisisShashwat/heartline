@@ -79,7 +79,8 @@ def test_an_unknown_zone_is_refused_when_grouping_by_day(zone):
 
 
 def test_the_zone_is_only_looked_at_for_the_day_group():
-    EngineParams(tz="Nowhere/City")  # no day group, so the zone is never used
+    params = EngineParams(tz="Nowhere/City")  # no day group, so the zone is never used
+    assert params.tz == "Nowhere/City"
 
 
 def local_day(time, zone):

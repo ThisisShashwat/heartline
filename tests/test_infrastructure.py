@@ -16,8 +16,8 @@ def test_a_connection_to_this_machine_is_allowed():
     with socket.socket() as server:
         server.bind(("127.0.0.1", 0))
         server.listen(1)
-        with socket.create_connection(server.getsockname(), timeout=1):
-            pass
+        with socket.create_connection(server.getsockname(), timeout=1) as client:
+            assert client.getpeername() == server.getsockname()
 
 
 def test_ci_hypothesis_profile_is_deterministic_with_200_examples():

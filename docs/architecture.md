@@ -66,7 +66,7 @@ One DuckDB table, `heartbeats`, holds every source. The DDL lives in `store/migr
 | `seq` | BIGINT NOT NULL | Insert order from a sequence. The stand-in for Hackatime's `heartbeats.id` in `ORDER BY time, id`. |
 | `subject` | VARCHAR NOT NULL | Whose heartbeats these are, a local label (`me`, `run-0042`). Default `default`. Never a Slack id or API user id. |
 | `import_id` | BIGINT NOT NULL | Row in `imports`. |
-| `source_format` | VARCHAR NOT NULL | `hackatime-export`, `hackatime-api`, `wakatime-dump`, `wakatime-cli-json`, later `claude-predicted` and `synthetic`. |
+| `source_format` | VARCHAR NOT NULL | `hackatime-export`, `hackatime-api`, `wakatime-dump`, `wakatime-cli-json`, `synthetic` (a file from `heartline synth`, T059) and `claude-predicted` (heartbeats `heartline transcripts predict` makes, T032). |
 | `source_row_id` | VARCHAR | The source's own id when it has one (`id` in exports and dumps). |
 | `dedupe_key` | VARCHAR NOT NULL | MD5 hex over the content fields, see below. |
 | `time` | DOUBLE NOT NULL | Epoch seconds, UTC. Must stay DOUBLE (section 7). |
@@ -82,7 +82,7 @@ One DuckDB table, `heartbeats`, holds every source. The DDL lives in `store/migr
 | `ai_input_tokens`, `ai_output_tokens`, `ai_cached_input_tokens` | BIGINT | |
 | `ai_prompt_length`, `ai_line_changes`, `human_line_changes` | INTEGER | `ai_line_changes` can be negative (it is `NewLines - OldLines`). |
 
-Supporting tables: `imports` (id, subject, source_format, file name, file SHA-256, imported_at, rows read, inserted, duplicate, rejected, `meta` JSON that carries things like the API listing's `total_seconds`), `rejects` (import_id, row index, error, raw row as JSON), `schema_version`. Milestone 4 adds `runs`.
+Supporting tables: `imports` (id, subject, source_format, file name, file SHA-256, imported_at, rows read, inserted, duplicate, rejected, `meta` JSON that carries things like the API listing's `total_seconds`), `rejects` (import_id, row index, error, raw row as JSON), `schema_version`, and `runs` (migration `0003_runs.sql`, the labelled agent runs of `runs.jsonl`).
 
 Value rules, applied by the model for every source:
 1. **No invented values.** A column is NULL when the source did not carry it. Parsers do not default `category` to `coding` the way Hackatime ingest does. The only derivations allowed are explicit ones: editor, OS and `ai_model` from a user agent (a port of `WakatimeUserAgentParser`), and editor and OS from a user-agent lookup file the user supplies for WakaTime dumps.
@@ -119,6 +119,7 @@ Readers, all streaming through `ijson` so a multi-gigabyte dump never sits in me
 |---|---|---|---|
 | `hackatime-export` | zip with one `.json` member, or plain JSON | `heartbeats.item` | top-level key `export_info` |
 | `hackatime-api` | plain JSON | `heartbeats.item` | top-level keys `total_seconds` and `heartbeats` |
+| `synthetic` | as `hackatime-export` | `heartbeats.item` | a `synthetic` key inside `export_info` (T059): the export's reader under another name |
 | `wakatime-dump` | plain or gzip JSON | `days.item.heartbeats.item` | top-level key `days` |
 | `wakatime-cli-json` | plain JSON array (`--print-offline-heartbeats`, the `--extra-heartbeats` stdin shape, a bulk request body) | `item` | top-level array |
 
@@ -299,6 +300,7 @@ class DurationEngine(Protocol):
     fidelity: ClassVar[Literal["reference-sql", "reference-code", "documented"]]
     default_timeout_s: ClassVar[float]
     description: ClassVar[str]  # for the CLI: the rule in a sentence, and how far to trust it
+    grouping: ClassVar[str]  # what `group_by` means for this engine, for the CLI (T019)
 
     def credits(self, con, relation: str, params: EngineParams) -> DuckDBPyRelation: ...
 ```

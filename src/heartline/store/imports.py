@@ -46,24 +46,12 @@ def finish_import(
     )
 
 
-def record_reject(
-    con: duckdb.DuckDBPyConnection, import_id: int, row_index: int, error: str, raw: object
-) -> None:
-    """Keep a row that failed validation, with the reason and the row as the source had it."""
-    con.execute(
-        "INSERT INTO rejects (import_id, row_index, error, raw) VALUES (?, ?, ?, ?)",
-        [import_id, row_index, error, json.dumps(raw, default=str)],
-    )
-
-
 def record_rejects(
     con: duckdb.DuckDBPyConnection, import_id: int, rejects: Iterable[tuple[int, str, object]]
 ) -> None:
-    """Keep many rejected rows in one statement. Each is `(row_index, error, raw)`.
-
-    Stores what `record_reject` would. One row at a time costs a statement each, which is too slow
-    for a file in which most rows are rejected.
-    """
+    """Keep rejected rows, each `(row_index, error, raw)`: the reason and the row as the source
+    had it, as JSON. One statement for all of them, since a statement each is too slow for a file
+    in which most rows are rejected."""
     rows = list(rejects)
     if not rows:
         return

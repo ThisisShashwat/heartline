@@ -7,7 +7,6 @@ from decimal import Decimal
 from heartline.store.imports import (
     create_import,
     finish_import,
-    record_reject,
     record_rejects,
     sha256_of_file,
 )
@@ -69,28 +68,29 @@ def test_finish_import_leaves_other_imports_alone(migrated, import_id):
 
 def test_reject_is_stored_with_its_reason_and_raw_row(migrated, import_id):
     raw = {"time": "2023-11-14T22:13:20", "entity": "/a.py", "lineno": None}
-    record_reject(migrated, import_id, 12, "ISO 8601 time has no UTC offset", raw)
+    record_rejects(migrated, import_id, [(12, "ISO 8601 time has no UTC offset", raw)])
     row = migrated.execute("SELECT import_id, row_index, error, raw FROM rejects").fetchone()
     assert row[:3] == (import_id, 12, "ISO 8601 time has no UTC offset")
     assert json.loads(row[3]) == raw
 
 
 def test_rejects_keep_every_row_and_their_order(migrated, import_id):
-    for index in (3, 8, 9):
-        record_reject(migrated, import_id, index, f"bad {index}", {"n": index})
+    record_rejects(
+        migrated, import_id, [(index, f"bad {index}", {"n": index}) for index in (3, 8, 9)]
+    )
     rows = migrated.execute("SELECT row_index, error FROM rejects ORDER BY row_index").fetchall()
     assert rows == [(3, "bad 3"), (8, "bad 8"), (9, "bad 9")]
 
 
 def test_a_reject_survives_raw_values_json_cannot_hold(migrated, import_id):
     raw = {"price": Decimal("1.5"), "nul": "a\x00b", "text": "é\U0001f600"}
-    record_reject(migrated, import_id, 0, "odd", raw)
+    record_rejects(migrated, import_id, [(0, "odd", raw)])
     (stored,) = migrated.execute("SELECT raw FROM rejects").fetchone()
     assert json.loads(stored) == {"price": "1.5", "nul": "a\x00b", "text": "é\U0001f600"}
 
 
 def test_a_reject_can_hold_a_row_that_is_not_an_object(migrated, import_id):
-    record_reject(migrated, import_id, 0, "row is not an object", [1, 2, 3])
+    record_rejects(migrated, import_id, [(0, "row is not an object", [1, 2, 3])])
     (stored,) = migrated.execute("SELECT raw FROM rejects").fetchone()
     assert json.loads(stored) == [1, 2, 3]
 
@@ -112,13 +112,15 @@ def stored_rejects(con, import_id):
     return [(index, error, json.loads(raw)) for index, error, raw in rows]
 
 
-def test_batched_rejects_store_exactly_what_single_ones_do(migrated):
-    single, batched = create_import(migrated, "me", "x"), create_import(migrated, "me", "x")
-    for index, error, raw in AWKWARD:
-        record_reject(migrated, single, index, error, raw)
-    record_rejects(migrated, batched, AWKWARD)
-    assert stored_rejects(migrated, batched) == stored_rejects(migrated, single)
-    assert len(stored_rejects(migrated, batched)) == len(AWKWARD)
+def test_every_kind_of_raw_row_is_stored_as_json_that_reads_back(migrated, import_id):
+    record_rejects(migrated, import_id, AWKWARD)
+    assert stored_rejects(migrated, import_id) == [
+        (0, "plain", {"time": "x", "entity": "/a.py", "lineno": None}),
+        (1, "decimal, nul and unicode", {"price": "1.5", "nul": "a\x00b", "t": "é\U0001f600"}),
+        (2, "not an object", [1, 2, 3]),
+        (3, "a scalar", "hb-0009"),
+        (4, "null row", None),
+    ]
 
 
 def test_batched_rejects_with_nothing_to_store_do_nothing(migrated, import_id):

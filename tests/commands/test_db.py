@@ -70,6 +70,7 @@ def test_info_as_json(db):
     run("init", "--db", str(db))
     with connect(db) as con:
         con.execute("INSERT INTO imports (subject, source_format) VALUES ('s', 'f')")
+        assert con.execute("SELECT count(*) FROM imports").fetchone() == (1,)
     result = run("info", "--json", "--db", str(db))
     assert result.exit_code == 0, result.output
     report = json.loads(result.output)

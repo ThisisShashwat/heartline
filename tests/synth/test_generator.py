@@ -246,7 +246,9 @@ class TestWhatItRefuses:
         assert not (tmp_path / "x.json").exists()
 
     def test_the_last_day_that_fits(self):
-        list(export_rows("human", 1, 0, date(2033, 5, 16)))  # a day and its margin end before 2e9
+        # a day and its margin end before 2e9
+        rows = list(export_rows("human", 1, 0, date(2033, 5, 16)))
+        assert rows
 
 
 def test_the_default_start_is_a_monday_and_the_profiles_are_these():
