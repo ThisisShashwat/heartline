@@ -73,11 +73,42 @@ R2 = (
     R1[5],  # where.not(time: nil)
 )
 
+# `::integer` stays in R3's day expression, so its fragments are all explicit pairs.
+AI_DAY_COLUMNS = " ".join(
+    f"COALESCE(SUM(duration) FILTER (WHERE ai AND day = {day}), 0){',' if day < 6 else ''}"
+    for day in range(7)
+)
+R3 = (
+    Fragment(
+        "user_id, category = 'ai coding' AS ai, "
+        "FLOOR((time - #{connection.quote(range.begin.to_f)}) / 86400)::integer AS day, "
+        "LEAST(COALESCE(time - LAG(time) OVER (PARTITION BY user_id ORDER BY time, "
+        "#{quoted_table_name}.id), 0), #{heartbeat_timeout_duration.to_i}) AS duration",
+        "SELECT user_id, category = 'ai coding' AS ai, "
+        "FLOOR((time - {range_begin}) / 86400)::integer AS day, "
+        "LEAST(COALESCE(time - LAG(time) OVER (PARTITION BY user_id ORDER BY time, "
+        '"heartbeats".id), 0), {timeout}) AS duration',
+    ),
+    Fragment(
+        "SELECT user_id, COALESCE(SUM(duration) FILTER (WHERE NOT ai), 0),",
+        "SELECT user_id, COALESCE(SUM(duration) FILTER (WHERE NOT ai), 0),",
+    ),
+    Fragment(AI_DAY_COLUMNS, AI_DAY_COLUMNS),
+    Fragment(") AS gaps GROUP BY user_id", ") AS gaps GROUP BY user_id"),
+    Fragment(
+        "where(time: range).with_valid_timestamps",
+        '"heartbeats"."time" BETWEEN {range_begin} AND {range_end} '
+        "AND (time >= 0 AND time <= 253402300799)",
+    ),
+    R1[4],  # with_valid_timestamps
+)
+
 # Reference file -> the upstream file under vendor-src/<repo>/ and the fragments copied from it.
 HEARTBEATABLE = "hackatime/app/models/concerns/heartbeatable.rb"
 REFERENCES = {
     "hackatime_ungrouped.sql": (HEARTBEATABLE, R1),
     "hackatime_grouped.sql": (HEARTBEATABLE, R2),
+    "hackatime_by_day.sql": (HEARTBEATABLE, R3),
 }
 
 

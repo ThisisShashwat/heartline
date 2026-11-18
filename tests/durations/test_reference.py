@@ -4,6 +4,7 @@ The reference files are plain Postgres SQL and DuckDB runs them unchanged. Over 
 they must give the same totals as the engine, to the last bit.
 """
 
+import math
 from datetime import date
 
 import pytest
@@ -16,13 +17,16 @@ from factories import (
     EPOCH,
     KOLKATA,
     KOLKATA_MIDNIGHT,
+    TICK,
     TIMEOUTS,
     ZONES,
     heartbeat,
     heartbeat_lists,
 )
 from heartline.durations.base import EngineParams
+from heartline.durations.by_day import DAY_SECONDS, ByDay, durations_by_day
 from heartline.durations.hackatime import Hackatime
+from heartline.durations.scoped import double
 
 ENGINE = Hackatime()
 UNGROUPED = "hackatime_ungrouped.sql"
@@ -35,7 +39,8 @@ PROJECTS = ("a", "b", "c", None)
 def with_id(shared, load_bare):
     """`BARE` with `seq` as `id`, the column the upstream queries order by."""
     shared.execute(
-        f"CREATE VIEW {WITH_ID} AS SELECT seq AS id, time, project, category FROM {BARE}"
+        f"CREATE VIEW {WITH_ID} AS "
+        f"SELECT seq AS id, 1 AS user_id, time, project, category FROM {BARE}"
     )
 
 
@@ -130,6 +135,83 @@ def test_a_group_can_span_the_heartbeats_of_another_in_both(load_bare, shared, w
 def test_every_generated_grouping_totals_the_same(load_bare, shared, with_id, rows, timeout):
     load_bare(rows)
     assert engine_groups(shared, timeout) == upstream_groups(shared, timeout=timeout)
+
+
+BY_DAY = "hackatime_by_day.sql"
+CATEGORIES = {"ai": "ai coding", "human": "coding", "none": None}
+
+
+def upstream_by_day(shared, start, end, timeout=120.0):
+    """The query's row for the one user, trimmed to the range's days as the Ruby does."""
+    fill = {"range_begin": double(start), "range_end": double(end)}
+    rows = reference_rows(shared, BY_DAY, WITH_ID, timeout, **fill)
+    days = math.ceil((end - start) / DAY_SECONDS)
+    if not rows:  # no heartbeat in range: no row, where the port gives zeros
+        return ByDay(0.0, (0.0,) * days)
+    _, other, *ai = rows[0]
+    return ByDay(other, tuple(ai[:days]))
+
+
+def test_the_slices_and_the_ai_split_are_the_same_in_both(load_bare, shared, with_id):
+    # The golden of test_by_day.py: AI by day (70, 120, 220) and other 80, over three days.
+    points = [(0, "coding"), (30, "coding"), (100, "ai coding"), (86_410, "ai coding")]
+    points += [(86_460, "coding"), (172_805, "ai coding"), (172_905, "ai coding")]
+    load_bare(
+        [
+            heartbeat(category=category).model_copy(update={"time": EPOCH + offset})
+            for offset, category in points
+        ]
+    )
+    end = EPOCH + 3 * DAY_SECONDS
+    expected = ByDay(80.0, (70.0, 120.0, 220.0))
+    assert upstream_by_day(shared, EPOCH, end) == expected
+    assert durations_by_day(shared, BARE, EPOCH, end) == expected
+
+
+@given(
+    rows=heartbeat_lists(projects=tuple(CATEGORIES)),
+    back=st.integers(0, 2 * DAY_SECONDS * TICK),
+    span=st.integers(0, 7 * DAY_SECONDS * TICK).map(lambda ticks: ticks / TICK),
+    timeout=TIMEOUTS,
+)
+def test_every_generated_range_gives_the_same_days(
+    load_bare, shared, with_id, rows, back, span, timeout
+):
+    rows = [row.model_copy(update={"category": CATEGORIES[row.project]}) for row in rows]
+    load_bare(rows)
+    start = min((row.time for row in rows), default=EPOCH) - back / TICK
+    end = start + span
+    assert durations_by_day(shared, BARE, start, end, timeout) == upstream_by_day(
+        shared, start, end, timeout
+    )
+
+
+@given(
+    points=st.lists(
+        st.tuples(
+            st.integers(0, 6),
+            st.sampled_from([-1 / TICK, 0.0, 1 / TICK, 0.5, 1.0]),
+            st.sampled_from(list(CATEGORIES.values())),
+        ),
+        max_size=14,
+    ),
+    days=st.integers(1, 7),
+)
+def test_heartbeats_at_slice_boundaries_give_the_same_days(
+    load_bare, shared, with_id, points, days
+):
+    # Times at whole days from the start of the range, plus or minus a tick: random times almost
+    # never land on a slice boundary, which is where a wrong slice length would show.
+    load_bare(
+        [
+            heartbeat(category=category).model_copy(
+                update={"time": EPOCH + day * DAY_SECONDS + delta}
+            )
+            for day, delta, category in points
+        ]
+    )
+    end = EPOCH + days * DAY_SECONDS
+    assert durations_by_day(shared, BARE, EPOCH, end) == upstream_by_day(shared, EPOCH, end)
 
 
 def engine_days(shared, timeout, zone):
