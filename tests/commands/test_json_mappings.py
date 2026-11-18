@@ -17,6 +17,8 @@ from heartline.durations.base import EngineParams
 from heartline.durations.compare import comparison_dict
 from heartline.durations.report import as_dict as durations_dict
 from heartline.durations.report import build_comparison, build_report
+from heartline.sessions.breakdown import as_dict as breakdown_dict
+from heartline.sessions.breakdown import build_breakdown
 from heartline.sessions.gaps import as_dict as gaps_dict
 from heartline.sessions.gaps import build_gap_report
 from heartline.sessions.metrics import as_dict as sessions_dict
@@ -75,6 +77,16 @@ def test_sessions_as_dict_is_what_the_command_prints(db, threshold, min_seconds)
     )
     assert mapped(sessions_dict(report, kept, "UTC")) == command
     assert len(kept) == len(command["sessions"])
+
+
+@pytest.mark.parametrize("attribution", ["group", "owner"])
+@pytest.mark.parametrize("by", ["project", "category"])
+def test_breakdown_as_dict_is_what_the_command_prints(db, by, attribution):
+    with connect(db, read_only=True) as con:
+        result = build_breakdown(con, None, "hackatime", by, attribution, EngineParams())
+    command = printed(db, "breakdown", "--by", by, "--attribution", attribution)
+    assert mapped(breakdown_dict(result)) == command
+    assert command["attributions"] == ["group", "owner"]
 
 
 @pytest.mark.parametrize("top", [1, 10])

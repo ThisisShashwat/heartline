@@ -18,11 +18,11 @@ from heartline.commands.render import console, plain, print_json, table
 from heartline.durations.base import EngineParams, check_zone
 from heartline.durations.registry import ENGINES
 from heartline.sessions.breakdown import (
-    ATTRIBUTIONS,
     BREAKDOWN_COLUMNS,
     GROUP,
     Breakdown,
     Row,
+    as_dict,
     build_breakdown,
 )
 
@@ -66,7 +66,7 @@ def breakdown(
     with open_readonly(db) as con:
         result = build_breakdown(con, subject, engine, by, attribution, params)
     if as_json:
-        print_json(_as_dict(result))
+        print_json(as_dict(result))
     else:
         _print(result, limit)
 
@@ -116,29 +116,3 @@ def _loss_lines(result: Breakdown) -> list[str]:
         f"{adds}: {-lost:.3f} s more.",
         "A group's gap can span the heartbeats of another group.",
     ]
-
-
-def _as_dict(result: Breakdown) -> dict:
-    return {
-        "subject": result.subject,
-        "engine": result.engine,
-        "fidelity": result.fidelity,
-        "timeout_s": result.timeout_s,
-        "by": result.by,
-        "attribution": result.attribution,
-        "attributions": list(ATTRIBUTIONS),
-        "rule": result.rule,
-        "total_s": result.total_s,
-        "grouped_s": result.grouped_s,
-        "lost_s": result.lost_s,
-        "rows": [
-            {
-                "value": row.value,
-                "heartbeats": row.heartbeats,
-                "credited_s": row.credited_s,
-                "server_s": row.server_s,
-                "share": row.share,
-            }
-            for row in result.rows
-        ],
-    }

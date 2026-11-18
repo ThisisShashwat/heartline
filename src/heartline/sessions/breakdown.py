@@ -145,3 +145,30 @@ def _owned(con, subject, engine_name: str, by: str, params: EngineParams) -> Bre
 
 def _ratio(part: float, whole: float) -> float | None:
     return part / whole if whole else None
+
+
+def as_dict(result: Breakdown) -> dict:
+    """The JSON of `heartline breakdown --json`."""
+    return {
+        "subject": result.subject,
+        "engine": result.engine,
+        "fidelity": result.fidelity,
+        "timeout_s": result.timeout_s,
+        "by": result.by,
+        "attribution": result.attribution,
+        "attributions": list(ATTRIBUTIONS),
+        "rule": result.rule,
+        "total_s": result.total_s,
+        "grouped_s": result.grouped_s,
+        "lost_s": result.lost_s,
+        "rows": [
+            {
+                "value": row.value,
+                "heartbeats": row.heartbeats,
+                "credited_s": row.credited_s,
+                "server_s": row.server_s,
+                "share": row.share,
+            }
+            for row in result.rows
+        ],
+    }
