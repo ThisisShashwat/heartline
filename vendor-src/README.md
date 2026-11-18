@@ -15,7 +15,8 @@ Checks: `hackatime/app/models/concerns/heartbeatable.rb` has git blob `d033bd276
 
 Files:
 - hackatime: `app/models/concerns/heartbeatable.rb` (duration SQL, streaks), `app/models/heartbeat_exclusion.rb` (it is under `app/models/`, not `concerns/`), `app/models/heartbeat.rb`, `app/services/wakatime_user_agent_parser.rb`, `app/jobs/heartbeat_export_job.rb`
-- wakapi: `services/duration.go` (`getLive`)
+- hackatime, added for run 006: `app/controllers/api/v1/stats_controller.rb` (under `api/v1/`, not `app/controllers/`; the `no_ai_coding` scope), `app/models/user.rb`, `app/controllers/api/v1/my/heartbeats_controller.rb`
+- wakapi: `services/duration.go` (`getLive`), plus `models/duration.go`, `models/shared.go` and `models/heartbeat.go` (added for run 006)
 - wakatime-cli: `pkg/ai/claude.go`, `pkg/ai/ai.go`, `cmd/heartbeat/ai_sync.go`
 - claude-code-wakatime: `src/*.ts`, `hooks/hooks.json`
 
