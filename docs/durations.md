@@ -10,31 +10,34 @@ An engine looks at one subject's heartbeats in time order and gives each one a c
 |---|---|---|---|
 | `hackatime` | the lesser of the gap and the timeout, so a long gap still earns the timeout | 120 s | `reference-sql`: the totals, grouped or not, are held to the queries copied from Hackatime's source (`src/heartline/durations/reference/`) on every generated input |
 | `wakatime` | the whole gap when it is within the timeout, and nothing when it is longer | 900 s | `documented`: follows WakaTime's documentation, which cannot be checked against the closed server |
+| `wakapi` | the whole gap when it is below the timeout (strictly), and nothing when it is not, inside one local day and with the credit given to the duration the gap extends | 600 s | `reference-code`: ported from Wakapi's source and held to a literal port of its loop on every generated input, never run against Wakapi itself |
 
-Three labels exist. `reference-sql` means the engine runs a query copied from the upstream code, `reference-code` a port checked against upstream code by hand, and `documented` a reading of documentation or of the rule only. `heartline durations` prints the label next to every number, so the trust level is never out of sight.
+Three labels exist. `reference-sql` means the engine runs a query copied from the upstream code, `reference-code` a port of upstream code that is checked against a literal port of the code's own loop, and `documented` a reading of documentation or of the rule only. `heartline durations` prints the label next to every number, so the trust level is never out of sight.
 
 Every total comes in two forms. The float sum is exact to the heartbeats' own precision. The server style total is the whole number a server reports, and it rounds halves to the even neighbour (a total of 2.5 s is shown as 2, and 3.5 s as 4), which is what a Postgres cast of a float does and what DuckDB's cast of a DOUBLE does.
 
-## A synthetic day, two engines
+## A synthetic day, three engines
 
 [examples/synthetic-day.json](examples/synthetic-day.json) holds 11 made-up heartbeats in the `wakatime-cli-json` shape. Nothing in it is real data.
 
-| Time (UTC) | Gap | `hackatime` credits (timeout 120 s) | `wakatime` credits (timeout 900 s) |
-|---|---|---|---|
-| 09:00:00 | first | 0 | 0 |
-| 09:00:30 | 30 s | 30 | 30 |
-| 09:01:00 | 30 s | 30 | 30 |
-| 09:01:30 | 30 s | 30 | 30 |
-| 09:06:30 | 300 s | 120 | 300 |
-| 09:07:00 | 30 s | 30 | 30 |
-| 09:27:00 | 1,200 s | 120 | 0 |
-| 09:37:00 | 600 s | 120 | 600 |
-| 09:47:00 | 600 s | 120 | 600 |
-| 12:47:00 | 10,800 s | 120 | 0 |
-| 12:47:30 | 30 s | 30 | 30 |
-| Total | | 750 | 1,650 |
+| Time (UTC) | Gap | `hackatime` credits (timeout 120 s) | `wakatime` credits (timeout 900 s) | `wakapi` credits (timeout 600 s) |
+|---|---|---|---|---|
+| 09:00:00 | first | 0 | 0 | 0 |
+| 09:00:30 | 30 s | 30 | 30 | 30 |
+| 09:01:00 | 30 s | 30 | 30 | 30 |
+| 09:01:30 | 30 s | 30 | 30 | 30 |
+| 09:06:30 | 300 s | 120 | 300 | 300 |
+| 09:07:00 | 30 s | 30 | 30 | 30 |
+| 09:27:00 | 1,200 s | 120 | 0 | 0 |
+| 09:37:00 | 600 s | 120 | 600 | 0 |
+| 09:47:00 | 600 s | 120 | 600 | 0 |
+| 12:47:00 | 10,800 s | 120 | 0 | 0 |
+| 12:47:30 | 30 s | 30 | 30 | 30 |
+| Total | | 750 | 1,650 | 450 |
 
-Import it and compare the two engines. Each engine uses its own default timeout:
+The two 600 s gaps show the boundary: WakaTime's timeout is 900 s and lets them through, and Wakapi's is 600 s with a strict comparison, so a gap of exactly 600 s earns nothing there.
+
+Import it and compare the first two engines. Each engine uses its own default timeout:
 
 ```text
 $ heartline durations compare hackatime wakatime
@@ -94,6 +97,41 @@ Difference is wakatime minus hackatime, in seconds.
 ```
 
 With the same 900 s timeout the engines agree on every gap that fits (8 heartbeats, 1,650 s). The only disagreement left is the rule itself: a gap over the timeout earns the timeout (900 s each, 1,800 s) in Hackatime and nothing in WakaTime. That is the whole 1,800 s difference. So under Hackatime a long break is never free, and under WakaTime it is.
+
+### The third engine, Wakapi
+
+Wakapi builds durations: a run of heartbeats that are close together and alike. Each heartbeat adds the gap since the previous one to the duration it extends, when that gap is below the timeout. Whatever else Wakapi does, the credit per gap comes out as the table above shows, and `compare` takes any two engines:
+
+```text
+$ heartline durations compare hackatime wakapi
+hackatime (reference-sql, timeout 120 s) against wakapi (reference-code, timeout 600 s), subject demo
+┌───────────┬────────────┬──────────┐
+│ engine    │ credited s │ server s │
+├───────────┼────────────┼──────────┤
+│ hackatime │ 750.000    │ 750      │
+│ wakapi    │ 450.000    │ 450      │
+└───────────┴────────────┴──────────┘
+┌───────────┬─────────┬────────────┬─────────────┬──────────┬──────────────┬────────────────────────────────────────────────────┐
+│ hackatime │ wakapi  │ heartbeats │ hackatime s │ wakapi s │ difference s │ what happened                                      │
+├───────────┼─────────┼────────────┼─────────────┼──────────┼──────────────┼────────────────────────────────────────────────────┤
+│ capped    │ dropped │ 4          │ 480.000     │ 0.000    │ -480.000     │ hackatime credited the timeout instead of the      │
+│           │         │            │             │          │              │ longer gap, wakapi credited nothing for the long   │
+│           │         │            │             │          │              │ gap                                                │
+│ capped    │ joined  │ 1          │ 120.000     │ 300.000  │ +180.000     │ hackatime credited the timeout instead of the      │
+│           │         │            │             │          │              │ longer gap, wakapi credited the whole gap          │
+│ joined    │ joined  │ 5          │ 150.000     │ 150.000  │ +0.000       │ both credited the whole gap                        │
+│ first     │ first   │ 1          │ 0.000       │ 0.000    │ +0.000       │ both started a chain                               │
+└───────────┴─────────┴────────────┴─────────────┴──────────┴──────────────┴────────────────────────────────────────────────────┘
+Difference is wakapi minus hackatime, in seconds.
+```
+
+- `capped` against `dropped` (4 heartbeats, gaps of 1,200, 600, 600 and 10,800 s): none is below Wakapi's 600 s timeout, the two of exactly 600 s included, so Wakapi credits nothing, and Hackatime credits 120 s for each: 480 against 0.
+- `capped` against `joined` (1 heartbeat, the 300 s gap): Wakapi credits the whole gap, Hackatime stops at 120 s. 300 against 120.
+- `joined` against `joined` (5 heartbeats of 30 s) and `first` against `first` agree. The differences add up: -480 + 180 = -300 = 450 - 750.
+
+On this day Wakapi has no reason to cut a duration other than the gaps. It also starts a new duration, while still crediting the gap, when the project, language, editor, OS, machine, category, AI model, branch or file extension changes, which is why `compare` can show a `split` outcome. It never credits a gap that crosses local midnight (`--tz` names the zone, UTC when left out), and it drops heartbeats of type `app` and category `ai coding` before anything else, so such a heartbeat does not split a gap or count. Grouped, each gap goes to the group of the heartbeat before it, as Wakapi credits the duration being extended, so the groups add up to the total (Hackatime's grouped numbers do not). Not modelled: Wakapi's ingest, which rounds times to the millisecond, fills in a missing category and canonicalises names, and its per-user language mappings.
+
+**How far this is checked.** Wakapi's Go source is vendored and read, not run: no Wakapi server is involved. `tests/durations/wakapi_port.py` is a literal Python port of `getLive`'s loop, with the state it keeps (the duration being extended), and `tests/durations/test_wakapi.py` runs it beside the engine on every generated input: the totals, the totals per project and per local day, and the number of durations are equal. The engine itself is a query, because that state is always the previous heartbeat. Hand traces, the extension rule, each hashed field and the boundary have their own tests, and the fields that make up the group hash are read out of the Go struct by a test.
 
 ## Grouping: by project, by day
 
@@ -156,7 +194,7 @@ How to read a result. The server's total is a whole number, so heartline rounds 
 
 ## Limits of this page
 
-- Only two engines are described. A third, ported from Wakapi's `getLive`, is planned (backlog T019) and will add outcomes such as `split`, a duration cut at midnight or on a change of project.
+- The example day has no change of project and no midnight, so it does not show the `split` outcome of the Wakapi engine (a duration cut at local midnight or on a change of project, file extension and so on). `tests/commands/test_durations.py` has a comparison that does.
 - The example uses made-up heartbeats. It shows how the rules differ, not what any real server credits. The `reference-sql` label says the SQL agrees with Hackatime's query, not that a server would agree with this data.
 - The server hides some heartbeats from every read through exclusion rules (architecture.md section 7.2). That cannot make a listing or an export disagree with its own total, because the rows and the total come from one relation, but heartline cannot see the rules or tell that any exist.
 - Comparison runs without `--group-by`: grouped Hackatime pairs gaps differently from the global order, so the heartbeats would not line up one to one.

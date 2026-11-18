@@ -31,7 +31,7 @@ def synthetic_day(tmp_path_factory):
 
 
 def test_the_durations_page_has_examples():
-    assert len(examples("durations.md")) == 4
+    assert len(examples("durations.md")) == 5
 
 
 @pytest.mark.parametrize(("command", "shown"), examples("durations.md"))

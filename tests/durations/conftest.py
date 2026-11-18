@@ -2,6 +2,7 @@ import duckdb
 import pytest
 
 from durations.spec import BARE
+from factories import literal
 from heartline.store.imports import create_import
 from heartline.store.insert import insert_batch
 from heartline.store.migrate import migrate
@@ -15,11 +16,6 @@ def shared():
     migrate(con)
     yield con
     con.close()
-
-
-def literal(text):
-    """A SQL string literal for test text, or NULL."""
-    return "NULL" if text is None else "'" + text.replace("'", "''") + "'"
 
 
 @pytest.fixture(scope="module")

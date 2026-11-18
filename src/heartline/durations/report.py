@@ -38,6 +38,7 @@ class Report(NamedTuple):
     engine: str
     fidelity: str
     description: str
+    grouping: str  # what `group_by` means for this engine
     timeout_s: float
     total: Total  # ungrouped, whatever `group_by` says
     group_by: tuple[str, ...]
@@ -56,12 +57,12 @@ def build_report(
         grouped = engine.credits(con, relation, params) if params.group_by else None
         groups = [] if grouped is None else _groups(grouped, params.group_by)
     timeout = timeout_of(engine, params)
-    description = engine.description
     return Report(
         subject,
         engine.name,
         engine.fidelity,
-        description,
+        engine.description,
+        engine.grouping,
         timeout,
         total,
         params.group_by,

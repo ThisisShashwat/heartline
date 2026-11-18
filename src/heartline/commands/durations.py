@@ -22,6 +22,13 @@ NEVER = float("inf")
 ENGINE_NAMES = ", ".join(ENGINES)
 
 ScopeOption = Annotated[str, typer.Option(help="Which heartbeats count: all, coding_only, ...")]
+TzOption = Annotated[
+    str,
+    typer.Option(
+        help="Time zone of local days, such as Asia/Kolkata: for --group-by day, and where the "
+        "wakapi engine starts a new duration."
+    ),
+]
 SinceOption = Annotated[
     float | None,
     typer.Option(parser=instant, metavar="WHEN", help="Start of the window, included."),
@@ -49,9 +56,7 @@ def durations(
             "local day (see --tz). Repeatable."
         ),
     ] = None,
-    tz: Annotated[
-        str, typer.Option(help="Time zone of the days for --group-by day, such as Asia/Kolkata.")
-    ] = "UTC",
+    tz: TzOption = "UTC",
     scope: ScopeOption = "all",
     since: SinceOption = None,
     until: UntilOption = None,
@@ -87,6 +92,7 @@ def compare(
         float | None,
         typer.Option(help="Timeout in seconds for both. Each engine's own when left out."),
     ] = None,
+    tz: TzOption = "UTC",
     scope: ScopeOption = "all",
     since: SinceOption = None,
     until: UntilOption = None,
@@ -96,7 +102,7 @@ def compare(
 ) -> None:
     """Why two engines credit different time: their credit per heartbeat, by pair of outcomes."""
     try:
-        params = EngineParams(timeout, window=_window(since, until), scope=scope)
+        params = EngineParams(timeout, tz=tz, window=_window(since, until), scope=scope)
         with open_readonly(db) as con:
             used, comparison = build_comparison(con, subject, a, b, params)
     except ValueError as error:
@@ -201,7 +207,7 @@ def _cells(total: Total) -> list[str]:
 
 
 def _group_note(report: Report, limit: int) -> str:
-    note = "Gaps are measured inside each group, so the groups do not add up to the total."
+    note = report.grouping
     if DAY in report.group_by:
         note += f" Days are in {report.tz}, and a gap across midnight is credited to no day."
     hidden = len(report.groups) - limit

@@ -28,6 +28,9 @@ class Hackatime:
         "so a long gap still earns the timeout. The totals, grouped or not, match Hackatime's own "
         "queries, copied from its source, on every input tested."
     )
+    grouping: ClassVar[str] = (
+        "Gaps are measured inside each group, so the groups do not add up to the total."
+    )
 
     def credits(
         self, con: duckdb.DuckDBPyConnection, relation: str, params: EngineParams

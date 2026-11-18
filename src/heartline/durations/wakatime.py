@@ -31,6 +31,9 @@ class WakaTime:
         "follows WakaTime's documentation and FAQ, and a gap of exactly the timeout is assumed to "
         "count."
     )
+    grouping: ClassVar[str] = (
+        "Gaps are measured inside each group, so the groups do not add up to the total."
+    )
 
     def credits(
         self, con: duckdb.DuckDBPyConnection, relation: str, params: EngineParams

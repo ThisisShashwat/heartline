@@ -34,6 +34,11 @@ DEFAULTS = {
 }
 
 
+def literal(text: str | None) -> str:
+    """A SQL string literal for test text, or NULL."""
+    return "NULL" if text is None else "'" + text.replace("'", "''") + "'"
+
+
 def heartbeat(**overrides) -> Heartbeat:
     """A valid heartbeat. Override any field, and pass None to drop a default."""
     return Heartbeat(**{**DEFAULTS, **overrides})

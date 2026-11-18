@@ -315,7 +315,7 @@ class TestCompare:
     def test_an_unknown_engine(self, db):
         result = compared(db, "hackatime", "nope")
         assert result.exit_code == 1
-        assert "unknown engine 'nope', available: hackatime, wakatime" in result.output
+        assert "unknown engine 'nope', available: hackatime, wakatime, wakapi" in result.output
 
     def test_both_engines_are_required(self, db):
         assert compared(db, "hackatime").exit_code == 2
@@ -336,11 +336,66 @@ class TestCompare:
         assert "pass --subject: found one, two" in result.output
 
 
+class TestWakapi:
+    # Heartbeats at 0 (a), 30 (a), 60 (b), 90 (a), 400 (a, debugging), 410 (b) and 30,000 (a), all
+    # `.py` files. Wakapi at 600 s in UTC: gaps 30, 30, 30, 310 and 10 are below it and earn all of
+    # it, a change of project or category only cuts the duration, and the 29,590 s gap is on the
+    # next UTC day (offset 6,400 is midnight), so it earns 0. Total 30 + 30 + 30 + 310 + 10 = 410.
+    def test_the_total_the_label_and_the_trust_it_deserves(self, db):
+        result = durations(db, "--engine", "wakapi")
+        assert result.exit_code == 0, result.output
+        assert ["7", "410.000", "410", "29590.000"] in table_rows(result.output)
+        output = " ".join(result.output.split())
+        assert "wakapi (reference-code), timeout 600 s, subject me" in output
+        assert "not run against Wakapi" in output
+
+    def test_groups_are_owned_by_the_heartbeat_before_the_gap_and_add_up(self, db):
+        # Each gap goes to the project of the heartbeat before it. a owns the rows at 0, 30, 60, 400
+        # and 410 (gaps 0, 30, 30, 310, 10 = 380) and b the rows at 90 and 30,000 (gaps 30 and the
+        # lost 29,590).
+        result = durations(db, "--engine", "wakapi", "--group-by", "project")
+        rows = table_rows(result.output)
+        assert ["a", "5", "380.000", "380", "0.000"] in rows
+        assert ["b", "2", "30.000", "30", "29590.000"] in rows
+        assert "the groups add up to the total" in " ".join(result.output.split())
+
+    def test_compare_with_hackatime_pairs_each_gap_by_the_heartbeat_it_ends(self, db):
+        # Hackatime at 120 s: 340. Wakapi at 600 s: 410.
+        #   (capped, split)  the 310 s gap (120 against 310) and the 29,590 s gap (120 against 0).
+        #   (joined, split)  the 30 s gaps into 60 and 90 and the 10 s gap: 70 from both.
+        #   (first, first), (joined, joined)  the first heartbeat, and the first 30 s gap.
+        result = compared(db, "hackatime", "wakapi")
+        assert result.exit_code == 0, result.output
+        rows = table_rows(result.output)
+        assert ["hackatime", "340.000", "340"] in rows
+        assert ["wakapi", "410.000", "410"] in rows
+        pairs = [row[:6] for row in rows if row[0] in ("capped", "joined", "first")]
+        assert pairs == [
+            ["capped", "split", "2", "240.000", "310.000", "+70.000"],
+            ["joined", "split", "3", "70.000", "70.000", "+0.000"],
+            ["first", "first", "1", "0.000", "0.000", "+0.000"],
+            ["joined", "joined", "1", "30.000", "30.000", "+0.000"],
+        ]
+
+    def test_the_zone_is_checked_where_the_engine_needs_it(self, db):
+        for args in (("--engine", "wakapi"), ("--engine", "wakapi", "--group-by", "project")):
+            result = durations(db, *args, "--tz", "Mars/Olympus")
+            assert result.exit_code == 1
+            assert "unknown time zone 'Mars/Olympus'" in result.output
+
+    def test_compare_takes_a_zone_for_wakapi(self, db):
+        # In Kolkata all seven rows are on one local day, so the 29,590 s gap is `dropped` by the
+        # timeout and not `split` by midnight, and it still earns 0: the same 410 as in UTC.
+        data = compared_json(db, "hackatime", "wakapi", "--tz", "Asia/Kolkata")
+        assert data["b"]["credited_s"] == 410.0
+        assert ("capped", "dropped") in [(p["outcome_a"], p["outcome_b"]) for p in data["pairs"]]
+
+
 class TestErrors:
     def test_an_unknown_engine_lists_the_known_ones(self, db):
         result = durations(db, "--engine", "nope")
         assert result.exit_code == 1
-        assert "unknown engine 'nope', available: hackatime, wakatime" in result.output
+        assert "unknown engine 'nope', available: hackatime, wakatime, wakapi" in result.output
 
     def test_an_unknown_scope(self, db):
         result = durations(db, "--scope", "nope")

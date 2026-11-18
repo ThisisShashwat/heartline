@@ -53,10 +53,10 @@ class EngineParams:
             available = ", ".join((*GROUPABLE, DAY))
             raise ValueError(f"cannot group by {self.group_by}, available: {available}")
         if DAY in self.group_by:
-            _check_zone(self.tz)
+            check_zone(self.tz)
 
 
-def _check_zone(name: str) -> None:
+def check_zone(name: str) -> None:
     """Raises ValueError unless `name` is an IANA zone, since it goes into SQL text."""
     try:
         ZoneInfo(name)
@@ -69,6 +69,7 @@ class DurationEngine(Protocol):
     fidelity: ClassVar[Fidelity]
     default_timeout_s: ClassVar[float]
     description: ClassVar[str]  # one or two sentences for the CLI, with how far to trust it
+    grouping: ClassVar[str]  # what `group_by` means for this engine, for the CLI
 
     def credits(
         self, con: duckdb.DuckDBPyConnection, relation: str, params: EngineParams
