@@ -171,7 +171,8 @@ The five packages in braces are siblings and do not import each other. `privacy`
 - DuckDB connections are passed as arguments (`con`). No module-level connections or globals.
 - SQL longer than about five lines lives in a `.sql` file next to the code that uses it, loaded with `importlib.resources`, with a header comment that says what it is and where it came from.
 - Functions are small and single purpose. Files are short and read top to bottom.
-- Global CLI options: `--db PATH` (env `HEARTLINE_DB`, default `./heartline.duckdb`), `--subject NAME`, `--tz ZONE` (default `UTC`), `--json`.
+- Global CLI options: `--db PATH` (env `HEARTLINE_DB`, default `./heartline.duckdb`), `--subject NAME`, `--tz ZONE` (default `UTC`), `--json`. They are declared on the root in `cli.py` and handed to every command that has the same option as a default (`commands/globals.py`); the option after the command name wins over the root, the root over `HEARTLINE_DB` (T045, docs/cli.md).
+- Errors: a `ValueError` or `OSError` from anywhere below the root, and a database file that cannot be opened, is `error: ...` on stderr with exit status 1 (`commands/group.py`, `commands/opening.py`); anything else is a bug and keeps its traceback. A command line Click cannot read exits with 2. Every `Typer` is built by `make_app` (`commands/group.py`) so that the help is Markdown and wraps to the terminal.
 
 **Data flow.** Source file (zip, gzip or JSON) -> `ingest` streams and validates rows -> `store` dedupes and inserts into DuckDB -> engines, sessions, features and flags read relations through SQL -> output as Rich tables, JSON, Parquet or HTTP for the dashboard.
 

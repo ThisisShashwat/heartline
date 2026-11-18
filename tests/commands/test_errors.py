@@ -145,6 +145,16 @@ class TestAValueThePageRefuses:
         result = runner.invoke(app, ["flags", "--json", "--markdown", "--db", str(db)])
         fails_with(result, "error:", "--json", "--markdown")
 
+    def test_an_os_error_from_below_a_real_command(self, db, monkeypatch):
+        # No test can make the operating system refuse a read on every platform, so the layer
+        # under `sessions` refuses it.
+        def refused(*args, **kwargs):
+            raise PermissionError(13, "Permission denied")
+
+        monkeypatch.setattr("heartline.commands.sessions.build_session_report", refused)
+        result = runner.invoke(app, ["sessions", "--db", str(db)])
+        fails_with(result, "error:", "Permission denied")
+
     def test_an_unreadable_file_for_verify(self, tmp_path):
         broken = tmp_path / "broken.json"
         broken.write_text("{not json", encoding="utf-8")

@@ -22,7 +22,11 @@ PAGES = {
     "breakdown.md": "synthetic-projects.json",
     "gaps.md": "synthetic-day.json",
     "flags.md": "synthetic-flags.json",
+    "cli.md": "synthetic-day.json",
 }
+
+# An example that shows an error ends with a non-zero exit status, which the page says.
+STATUS = {"$ heartline sessions --tz Nowhere/Land": 1}
 
 
 def examples(page: str) -> list[tuple[str, str]]:
@@ -57,6 +61,7 @@ def test_the_pages_have_the_examples_they_show():
         "breakdown.md": 3,
         "gaps.md": 1,
         "flags.md": 2,
+        "cli.md": 3,
     }
 
 
@@ -74,5 +79,5 @@ def test_examples_match_the_command(database, page, command, shown):
         assert result.exit_code in (0, 1), result.output
     else:
         result = runner.invoke(app, [*arguments, "--db", str(database(PAGES[page]))])
-        assert result.exit_code == 0, result.output
+        assert result.exit_code == STATUS.get(command, 0), result.output
     assert result.output.rstrip() == shown.rstrip()

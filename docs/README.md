@@ -18,7 +18,8 @@ Read these in order to get caught up:
 14. [transcripts.md](transcripts.md): where the transcript bridge stands: the reader (what it walks, decodes and leaves out) and the synthetic fixture. Written by T029, extended by T030 to T032.
 15. [features.md](features.md): every per-session feature with its exact definition and caveats, the columns that are not features, labels by run, the split by run and the leakage guards. The table in it is checked against the registry. Written by T040.
 16. [flags.md](flags.md): what a flag is (evidence with the innocent explanations beside it, never a verdict), the registered flags with their parameters, and an example whose output is checked by a test. Written by T041.
-17. [scheduling.md](scheduling.md): how workers are launched, logged and recovered.
+17. [cli.md](cli.md): how the command line behaves: the four shared options (`--db`, `--subject`, `--tz`, `--json`), which value wins, what `--json` prints, error lines and exit status, with the table of which command takes which option checked against the command tree. Written by T045.
+18. [scheduling.md](scheduling.md): how workers are launched, logged and recovered.
 
 Ground truth for the dataset:
 - `runs.jsonl` has one start line and one end line per agent run (UTC times, claude and wakatime-cli versions, session id).

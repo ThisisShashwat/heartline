@@ -1,0 +1,121 @@
+# Command line
+
+How `heartline` behaves as a program: the four options every command shares, which value wins when they are given twice, what `--json` prints, and what an error looks like. What each command computes is in its own page: [durations.md](durations.md), [sessions.md](sessions.md), [breakdown.md](breakdown.md), [gaps.md](gaps.md), [flags.md](flags.md), [features.md](features.md) and [transcripts.md](transcripts.md). Written by T045.
+
+## The four shared options
+
+| option | meaning | default |
+|---|---|---|
+| `--db PATH` | the DuckDB file | `$HEARTLINE_DB`, then `./heartline.duckdb` |
+| `--subject NAME` | whose heartbeats | the only stored subject; `inspect` shows every subject; `import` labels its rows `default`; `transcripts predict` must be given one |
+| `--tz ZONE` | the zone times are shown in, and in which a bare date is read | `UTC` |
+| `--json` | print JSON instead of tables | off |
+
+They can be given before the command name, once for everything that follows, or after it, for that command alone:
+
+```text
+$ heartline --tz Asia/Kolkata durations --group-by day
+hackatime (reference-sql), timeout 120 s, subject demo
+Every gap between consecutive heartbeats earns the lesser of the gap and the timeout, so a long gap still earns the timeout. The 
+totals, grouped or not, match Hackatime's own queries, copied from its source, on every input tested.
+┌────────────┬────────────┬──────────┬───────────┐
+│ heartbeats │ credited s │ server s │ lost s    │
+├────────────┼────────────┼──────────┼───────────┤
+│ 11         │ 750.000    │ 750      │ 12900.000 │
+└────────────┴────────────┴──────────┴───────────┘
+┌────────────┬────────────┬────────────┬──────────┬───────────┐
+│ day        │ heartbeats │ credited s │ server s │ lost s    │
+├────────────┼────────────┼────────────┼──────────┼───────────┤
+│ 2023-11-14 │ 11         │ 750.000    │ 750      │ 12900.000 │
+└────────────┴────────────┴────────────┴──────────┴───────────┘
+Gaps are measured inside each group, so the groups do not add up to the total. Days are in Asia/Kolkata, and a gap across 
+midnight is credited to no day.
+```
+
+`heartline durations --group-by day --tz Asia/Kolkata` prints exactly the same (a test compares the two for every command that reports).
+
+### Which value wins
+
+From the strongest:
+
+1. The option after the command name.
+2. The option before it.
+3. `HEARTLINE_DB` (for `--db` only).
+4. The default.
+
+The root reads `HEARTLINE_DB`, not the commands, so that `heartline --db a.duckdb inspect stats` is not overridden by a variable left in the shell. A root option a command has no use for is ignored, and `--json` is ignored by the commands that write (`db init`, `runs load`, `transcripts predict`, `features export`), which have only a one-line summary to print. The table says which command takes what; a test builds it from the command tree and fails when it is out of date.
+
+<!-- cli:start -->
+| command | `--db` | `--subject` | `--tz` | `--json` |
+|---|---|---|---|---|
+| `breakdown` | yes | yes | yes | yes |
+| `days` | yes | yes | yes | yes |
+| `db info` | yes |  |  | yes |
+| `db init` | yes |  |  |  |
+| `durations` | yes | yes | yes | yes |
+| `durations compare` | yes | yes | yes | yes |
+| `features export` | yes | yes | yes |  |
+| `flags` | yes | yes | yes | yes |
+| `gaps` | yes | yes | yes | yes |
+| `import` | yes | yes |  | yes |
+| `inspect head` | yes | yes |  | yes |
+| `inspect rejects` | yes |  |  | yes |
+| `inspect stats` | yes | yes |  | yes |
+| `runs` | yes |  | yes | yes |
+| `runs load` | yes |  |  |  |
+| `runs validate` | yes |  | yes | yes |
+| `sessions` | yes | yes | yes | yes |
+| `transcripts predict` | yes | yes | yes |  |
+| `verify` |  |  |  | yes |
+<!-- cli:end -->
+
+`verify` reads the file it is given and never opens the database. `inspect rejects` selects by import, not by subject.
+
+## JSON
+
+`--json` prints one JSON document on stdout and nothing else, so it can be piped. Times are epoch seconds, as a float. A path or a date that JSON has no type for is its text. Warnings and errors go to stderr, so that stdout stays JSON, as `heartline import --json` does:
+
+```text
+$ heartline inspect head --limit 2 --json
+[
+  {
+    "time": 1699952400.0,
+    "category": "coding",
+    "type": "file",
+    "entity": "/src/app.py",
+    "project": "demo",
+    "editor": null,
+    "source_format": "wakatime-cli-json"
+  },
+  {
+    "time": 1699952430.0,
+    "category": "coding",
+    "type": "file",
+    "entity": "/src/app.py",
+    "project": "demo",
+    "editor": null,
+    "source_format": "wakatime-cli-json"
+  }
+]
+```
+
+## Errors and exit status
+
+| status | meaning |
+|---|---|
+| 0 | it worked |
+| 1 | an error a user can cause, printed as one `error: ...` line on stderr; also `verify` finding a difference, which says so |
+| 2 | a command line Click cannot read: an unknown option, a missing argument, a value of the wrong kind. It prints its usage message |
+
+```text
+$ heartline sessions --tz Nowhere/Land
+error: unknown time zone 'Nowhere/Land', use a name such as Asia/Kolkata
+```
+
+Status 1 covers a bad value (an unknown zone, engine, scope, flag or subject), a file that cannot be read, and a database that cannot be opened: a file that is not DuckDB, a folder, a path whose folder does not exist, a database another process holds. A `ValueError` or an `OSError` from anywhere under the root becomes that line (`commands/group.py`); the database errors are caught where the file is opened (`commands/opening.py`), because there it is known to be the user's mistake. Anything else is a bug in heartline and keeps its traceback.
+
+Every command that takes `--tz` refuses an unknown zone, `durations` and `breakdown` included (they accepted one silently before T045, because the library only looks at a zone when a grouping needs it).
+
+## Adding a command
+
+Declare `--db`, `--subject`, `--tz` and `--json` with the shared annotations from `commands/options.py` under the parameter names `db`, `subject`, `tz` and `as_json`, and the root hands the commands their values with no wiring. Raise a `ValueError` for a bad value, or call `fail(message)` from `commands/render.py`. `tests/commands/test_globals.py` walks the whole command tree and fails a command that spells one of the four differently, that reads `HEARTLINE_DB` itself, or that reports without `--json`.
