@@ -4,13 +4,14 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 
 from heartline import __version__
 from heartline.store.connect import connect
 from heartline.store.migrate import has_schema_version
-from heartline.web.routes import database
+from heartline.web.routes import database, durations, heartbeats, sessions
 
 
 def create_app(db: Path) -> FastAPI:
@@ -37,7 +38,9 @@ def create_app(db: Path) -> FastAPI:
         lifespan=lifespan,
         generate_unique_id_function=_operation_id,
     )
-    app.include_router(database.router)
+    app.add_exception_handler(ValueError, _bad_request)
+    for router in (database.router, heartbeats.router, sessions.router, durations.router):
+        app.include_router(router)
     return app
 
 
@@ -45,3 +48,9 @@ def _operation_id(route: APIRoute) -> str:
     """The route's function name, so that the generated TypeScript client has `summary` and not
     `summary_api_summary_get`."""
     return route.name
+
+
+async def _bad_request(request: Request, error: Exception) -> JSONResponse:
+    """A value the user chose wrongly (an engine, a zone, a subject): a 400 with the reason, which
+    is what the command line prints after `error:`."""
+    return JSONResponse({"detail": str(error)}, status_code=400)

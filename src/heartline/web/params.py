@@ -1,0 +1,66 @@
+"""The query parameters of the endpoints that read heartbeats, as models, so that they are in the
+OpenAPI schema and so that a misspelt one is a 422 and not silently ignored."""
+
+import math
+from typing import Annotated
+
+from fastapi import Query
+from pydantic import BaseModel, ConfigDict, Field
+
+from heartline.durations.base import EngineParams, check_zone
+from heartline.sessions.sessionize import DEFAULT_THRESHOLD_S
+from heartline.sessions.timeline import MIN_LIMIT
+
+
+class Selection(BaseModel):
+    """Whose heartbeats, which of them, and the zone days are read in."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    subject: str | None = Field(None, description="The only stored subject when left out.")
+    since: float | None = Field(None, description="Start of the window, epoch seconds, included.")
+    until: float | None = Field(None, description="End of the window, epoch seconds, not included.")
+    tz: str = Field("UTC", description="IANA zone a `day` group is read in.")
+    scope: str = Field("all", description="Which heartbeats count: all, coding_only, ...")
+
+    def engine_params(
+        self, timeout_s: float | None = None, group_by: tuple[str, ...] = ()
+    ) -> EngineParams:
+        """Raises ValueError for a zone or a scope that does not exist."""
+        check_zone(self.tz)
+        window = None
+        if self.since is not None or self.until is not None:
+            window = (
+                -math.inf if self.since is None else self.since,
+                math.inf if self.until is None else self.until,
+            )
+        return EngineParams(timeout_s, group_by, self.tz, window, self.scope)
+
+
+class HeartbeatsQuery(Selection):
+    limit: int = Field(
+        5000,
+        ge=MIN_LIMIT,
+        le=100_000,
+        description="Most points returned. A window with more heartbeats comes back as at most "
+        "this many time buckets.",
+    )
+
+
+class SessionsQuery(Selection):
+    engine: list[str] | None = Field(None, description="Repeatable. Every engine when left out.")
+    timeout: float | None = Field(None, gt=0, description="Seconds, for every engine.")
+    threshold: float = Field(
+        DEFAULT_THRESHOLD_S, gt=0, description="Seconds without a heartbeat that end a session."
+    )
+
+
+class DurationsQuery(Selection):
+    engine: list[str] | None = Field(None, description="Repeatable. Every engine when left out.")
+    timeout: float | None = Field(None, gt=0, description="Seconds, for every engine.")
+    group_by: list[str] | None = Field(None, description="Repeatable heartbeat columns, or `day`.")
+
+
+HeartbeatsParams = Annotated[HeartbeatsQuery, Query()]
+SessionsParams = Annotated[SessionsQuery, Query()]
+DurationsParams = Annotated[DurationsQuery, Query()]

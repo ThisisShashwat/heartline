@@ -55,6 +55,9 @@ def test_each_operation_is_named_by_its_function(client):
         "/api/health": {"health"},
         "/api/subjects": {"subjects"},
         "/api/summary": {"summary"},
+        "/api/heartbeats": {"heartbeats"},
+        "/api/sessions": {"sessions"},
+        "/api/durations": {"durations"},
     }
 
 

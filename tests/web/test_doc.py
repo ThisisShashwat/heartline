@@ -16,7 +16,12 @@ def examples() -> list[tuple[str, str]]:
 
 
 def test_the_page_has_the_examples_it_shows():
-    assert [path for path, _ in examples()] == ["/api/subjects", "/api/summary?subject=demo"]
+    assert [path for path, _ in examples()] == [
+        "/api/subjects",
+        "/api/summary?subject=demo",
+        "/api/heartbeats?subject=demo&limit=4",
+        "/api/durations?subject=demo&engine=hackatime&group_by=day&tz=Asia/Kolkata",
+    ]
 
 
 @pytest.mark.parametrize(("path", "shown"), examples())
