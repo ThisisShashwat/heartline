@@ -1,0 +1,123 @@
+"""What a flag is (backlog T041, docs/flags.md).
+
+A flag is a question put to the heartbeats whose answer is a list of rows a reviewer can look at.
+It has an id, a sentence saying what the rows show, a sentence saying what else could explain them,
+numeric parameters with documented defaults, and the SQL that returns the evidence. The SQL is a
+template: `{rows}` is the scoped heartbeats (`evaluate.flag_rows`) and `{name}` is the value of the
+parameter `name`. It returns `EVIDENCE_COLUMNS`, one row per piece of evidence.
+
+A flag never says what a person did. Its description reports what is in the data and its caveat
+names the innocent explanations, and `VERDICT_WORDS` keeps a word that judges out of both.
+"""
+
+import math
+import re
+from collections.abc import Mapping
+from dataclasses import dataclass
+from string import Formatter
+
+NOT_A_VERDICT = "Flags are evidence for a human reviewer, not verdicts."
+
+# One row per piece of evidence. A heartbeat is `seq` with `start_time == end_time`; evidence about
+# a stretch of time (a session) is its first heartbeat's `seq` and the span. `value` is the number
+# that put the row over the line and `detail` says what was seen, with the figures in it.
+EVIDENCE_COLUMNS = ("seq", "start_time", "end_time", "value", "detail")
+
+# Words that pass judgement. A description or caveat that uses one is a bug in the flag.
+VERDICT_WORDS = (
+    "misreporting",
+    "game",
+    "fake",
+    "forge",
+    "dishonest",
+    "lying",
+    "guilty",
+    "illegitimate",
+    "malicious",
+    "proves",
+    "proof",
+)
+
+NAME = re.compile(r"[a-z][a-z0-9_]*")
+
+
+@dataclass(frozen=True)
+class Param:
+    """A number a flag compares with. `minimum` and `maximum` are inclusive."""
+
+    name: str
+    default: float
+    help: str  # one sentence: what the number means and why the default
+    minimum: float = 0.0
+    maximum: float = math.inf
+
+    def __post_init__(self):
+        if not NAME.fullmatch(self.name):
+            raise ValueError(f"a parameter name is lower case letters, digits and _: {self.name!r}")
+        if not self.minimum <= self.default <= self.maximum:
+            raise ValueError(f"parameter {self.name}: the default is outside its range")
+        if "\n" in self.help or not self.help.endswith("."):
+            raise ValueError(f"parameter {self.name}: the help is one sentence ending in '.'")
+
+
+@dataclass(frozen=True)
+class Flag:
+    id: str
+    description: str  # what the evidence rows show, one sentence
+    caveat: str  # what else could explain them, one sentence
+    params: tuple[Param, ...]
+    sql: str  # a template over `{rows}` and `{<param>}` returning `EVIDENCE_COLUMNS`
+
+    def __post_init__(self):
+        if not NAME.fullmatch(self.id):
+            raise ValueError(f"a flag id is lower case letters, digits and _: {self.id!r}")
+        for field, sentence in (("description", self.description), ("caveat", self.caveat)):
+            if "\n" in sentence or not sentence.endswith("."):
+                raise ValueError(f"flag {self.id}: the {field} is one sentence ending in '.'")
+            judging = [word for word in VERDICT_WORDS if word in sentence.lower()]
+            if judging:
+                raise ValueError(f"flag {self.id}: the {field} judges ({', '.join(judging)})")
+        check_unique([param.name for param in self.params])
+        used = {name for _, name, _, _ in Formatter().parse(self.sql) if name}
+        wanted = {"rows", *(param.name for param in self.params)}
+        if used != wanted:
+            raise ValueError(
+                f"flag {self.id}: the SQL uses {sorted(used)} but the flag has {sorted(wanted)}"
+            )
+
+    def settings(self, overrides: Mapping[str, float] | None = None) -> dict[str, float]:
+        """The value of each parameter: the override where there is one, else the default.
+
+        Raises ValueError for a name the flag does not have or a value outside the parameter's
+        range.
+        """
+        overrides = overrides or {}
+        known = {param.name: param for param in self.params}
+        unknown = sorted(set(overrides) - set(known))
+        if unknown:
+            raise ValueError(
+                f"flag {self.id} has no parameter {', '.join(unknown)} "
+                f"(available: {', '.join(known) or 'none'})"
+            )
+        settings = {}
+        for param in self.params:
+            value = float(overrides.get(param.name, param.default))
+            if not param.minimum <= value <= param.maximum:
+                raise ValueError(
+                    f"flag {self.id}: {param.name} must be from {param.minimum:g} to "
+                    f"{param.maximum:g}, got {value:g}"
+                )
+            settings[param.name] = value
+        return settings
+
+    def query(self, rows: str, settings: Mapping[str, float]) -> str:
+        """The SQL with `rows` (a table, view or parenthesised SELECT) and the settings in it."""
+        literals = {name: f"CAST('{value!r}' AS DOUBLE)" for name, value in settings.items()}
+        return self.sql.format(rows=rows, **literals)
+
+
+def check_unique(names: list[str]) -> None:
+    """Raises ValueError naming a name that two of `names` share."""
+    repeated = sorted({name for name in names if names.count(name) > 1})
+    if repeated:
+        raise ValueError(f"names must be unique, repeated: {', '.join(repeated)}")

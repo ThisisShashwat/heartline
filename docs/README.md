@@ -17,7 +17,8 @@ Read these in order to get caught up:
 13. [claude-parser-rules.md](claude-parser-rules.md): the rules by which a Claude Code transcript becomes heartbeats, traced to wakatime-cli and plugin code with line numbers, and what is unverified. The spec for the transcript predictor (T029 to T032). Written by T028.
 14. [transcripts.md](transcripts.md): where the transcript bridge stands: the reader (what it walks, decodes and leaves out) and the synthetic fixture. Written by T029, extended by T030 to T032.
 15. [features.md](features.md): every per-session feature with its exact definition and caveats, the columns that are not features, labels by run, the split by run and the leakage guards. The table in it is checked against the registry. Written by T040.
-16. [scheduling.md](scheduling.md): how workers are launched, logged and recovered.
+16. [flags.md](flags.md): what a flag is (evidence with the innocent explanations beside it, never a verdict), the registered flags with their parameters, and an example whose output is checked by a test. Written by T041.
+17. [scheduling.md](scheduling.md): how workers are launched, logged and recovered.
 
 Ground truth for the dataset:
 - `runs.jsonl` has one start line and one end line per agent run (UTC times, claude and wakatime-cli versions, session id).

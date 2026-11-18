@@ -21,6 +21,7 @@ PAGES = {
     "sessions.md": "synthetic-day.json",
     "breakdown.md": "synthetic-projects.json",
     "gaps.md": "synthetic-day.json",
+    "flags.md": "synthetic-flags.json",
 }
 
 
@@ -50,7 +51,13 @@ def database(tmp_path_factory):
 
 def test_the_pages_have_the_examples_they_show():
     counts = {page: len(examples(page)) for page in PAGES}
-    assert counts == {"durations.md": 6, "sessions.md": 2, "breakdown.md": 3, "gaps.md": 1}
+    assert counts == {
+        "durations.md": 6,
+        "sessions.md": 2,
+        "breakdown.md": 3,
+        "gaps.md": 1,
+        "flags.md": 1,
+    }
 
 
 @pytest.mark.parametrize(

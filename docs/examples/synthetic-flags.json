@@ -1,0 +1,16 @@
+{
+  "export_info": {
+    "exported_at": "2023-11-20T06:00:00+00:00",
+    "date_range": {"start_date": "2023-11-14", "end_date": "2023-11-14"},
+    "total_heartbeats": 6,
+    "total_duration_seconds": 150
+  },
+  "heartbeats": [
+    {"id": 1, "time": "2023-11-14T09:00:00+00:00", "created_at": "2023-11-14T09:00:01+00:00", "entity": "/src/app.py", "type": "file", "category": "coding", "project": "demo", "language": "Python", "editor": "vscode", "is_write": true, "source_type": "direct_entry"},
+    {"id": 2, "time": "2023-11-14T09:00:30+00:00", "created_at": "2023-11-14T08:50:00+00:00", "entity": "/src/app.py", "type": "file", "category": "coding", "project": "demo", "language": "Python", "editor": "vscode", "is_write": true, "source_type": "direct_entry"},
+    {"id": 3, "time": "2023-11-14T09:01:00+00:00", "created_at": "2023-11-14T09:01:02+00:00", "entity": "/src/models.py", "type": "file", "category": "coding", "project": "demo", "language": "Python", "editor": "vscode", "is_write": true, "source_type": "direct_entry"},
+    {"id": 4, "time": "2023-11-14T09:01:30+00:00", "created_at": "2023-11-16T09:01:31+00:00", "entity": "/src/models.py", "type": "file", "category": "ai coding", "project": "demo", "language": "Python", "editor": "claude-code", "is_write": true, "source_type": "direct_entry"},
+    {"id": 5, "time": "2023-11-14T09:02:00+00:00", "created_at": "2023-11-14T09:02:01+00:00", "entity": "/src/views.py", "type": "file", "category": "coding", "project": "demo", "language": "Python", "editor": "vscode", "is_write": true, "source_type": "direct_entry"},
+    {"id": 6, "time": "2023-11-14T09:02:30+00:00", "created_at": "2023-11-14T09:02:30+00:00", "entity": "/src/views.py", "type": "file", "category": "coding", "project": "demo", "language": "Python", "editor": "vscode", "is_write": true, "source_type": "direct_entry"}
+  ]
+}

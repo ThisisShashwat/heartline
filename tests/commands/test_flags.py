@@ -1,0 +1,155 @@
+"""`heartline flags` through the CLI.
+
+The database holds eight heartbeats of the subject `me`. Seven are at T, T+1, ... T+6 with a
+`created_at` 1,000 s before their time, so `future_time` has seven rows, each 1,000 s ahead. The
+eighth is at T+100, an `ai coding` heartbeat whose `created_at` is two days after its time, so
+`late_arrival` has one row of 172,800 s (48.0 h). Every time is a whole second, but the source has
+no fractions, so `whole_second_times` has none.
+"""
+
+import json
+
+import pytest
+from typer.testing import CliRunner
+
+from factories import heartbeat
+from heartline.cli import app
+from heartline.store.connect import connect
+from heartline.store.imports import create_import
+from heartline.store.insert import insert_batch
+from heartline.store.migrate import migrate
+
+runner = CliRunner(env={"COLUMNS": "200"})
+T = 1_700_000_000.0  # 2023-11-14 22:13:20 UTC, which is 2023-11-15 03:43:20 in Asia/Kolkata
+
+
+@pytest.fixture(scope="module")
+def db(tmp_path_factory):
+    path = tmp_path_factory.mktemp("flags") / "flags.duckdb"
+    rows = [heartbeat(time=T + n, entity=f"/f{n}", created_at=T + n - 1000) for n in range(7)] + [
+        heartbeat(time=T + 100, entity="/late", category="ai coding", created_at=T + 100 + 172_800)
+    ]
+    con = connect(path)
+    migrate(con)
+    insert_batch(con, create_import(con, "me", "hackatime-export"), "me", rows)
+    con.close()
+    return path
+
+
+def flags(db, *args):
+    return runner.invoke(app, ["flags", *args, "--db", str(db)])
+
+
+def cells(line):
+    return [cell.strip() for cell in line.strip("│ ").split("│")]
+
+
+def table_rows(output):
+    return [cells(line) for line in output.splitlines() if line.startswith("│")]
+
+
+def test_the_summary_says_how_much_evidence_each_flag_has_and_that_it_is_not_a_verdict(db):
+    result = flags(db)
+    assert result.exit_code == 0, result.output
+    lines = result.output.splitlines()
+    assert lines[0] == "subject me, 3 flags checked"
+    assert lines[1] == "Flags are evidence for a human reviewer, not verdicts."
+    summary = table_rows(result.output)[:4]
+    assert [row[:2] for row in summary] == [
+        ["flag", "evidence"],
+        ["future_time", "7"],
+        ["late_arrival", "1"],
+        ["whole_second_times", "0"],
+    ]
+
+
+def test_a_flag_with_evidence_shows_its_caveat_and_the_first_rows(db):
+    result = flags(db, "--flag", "future_time", "--limit", "2", "--tz", "Asia/Kolkata")
+    assert result.exit_code == 0, result.output
+    assert "future_time: 7 evidence rows (tolerance_s=300)" in result.output
+    assert "could also be: A device clock set ahead" in result.output
+    rows = table_rows(result.output)
+    assert rows[-3:] == [
+        ["time", "value", "detail"],
+        [
+            "2023-11-15 03:43:20",
+            "1000",
+            "time is 1000.0 s after created_at, when the server received it",
+        ],
+        [
+            "2023-11-15 03:43:21",
+            "1000",
+            "time is 1000.0 s after created_at, when the server received it",
+        ],
+    ]
+    assert "and 5 more, see --limit" in result.output
+
+
+def test_a_flag_without_evidence_has_no_section(db):
+    output = flags(db, "--flag", "whole_second_times").output
+    assert "whole_second_times: " not in output
+    assert "could also be" not in output
+
+
+def test_limit_zero_shows_no_rows_but_the_count(db):
+    output = flags(db, "--flag", "late_arrival", "--limit", "0").output
+    assert "late_arrival: 1 evidence row (min_lag_s=86400)" in output
+    assert "and 1 more, see --limit" in output
+
+
+def test_late_arrival_shows_the_lag_and_the_category(db):
+    rows = table_rows(flags(db, "--flag", "late_arrival").output)
+    assert rows[-1] == [
+        "2023-11-14 22:15:00",
+        "172800",
+        "created_at is 48.0 h after time (category ai coding)",
+    ]
+
+
+def test_the_window_narrows_the_evidence(db):
+    # --until is the 2023-11-14 22:13:23 instant, so T, T+1 and T+2 are in and the rest are out.
+    output = flags(db, "--flag", "future_time", "--until", "2023-11-14T22:13:23+00:00").output
+    assert "future_time: 3 evidence rows" in output
+
+
+def test_json_has_every_flag_with_its_settings_and_evidence(db):
+    result = flags(db, "--json", "--limit", "1")
+    assert result.exit_code == 0, result.output
+    report = json.loads(result.output)
+    assert report["subject"] == "me"
+    assert report["note"] == "Flags are evidence for a human reviewer, not verdicts."
+    by_id = {entry["id"]: entry for entry in report["flags"]}
+    assert list(by_id) == ["future_time", "late_arrival", "whole_second_times"]
+    future = by_id["future_time"]
+    assert future["settings"] == {"tolerance_s": 300.0}
+    assert future["evidence_count"] == 7
+    assert future["evidence"] == [
+        {
+            "seq": future["evidence"][0]["seq"],
+            "start_time": T,
+            "end_time": T,
+            "value": 1000.0,
+            "detail": "time is 1000.0 s after created_at, when the server received it",
+        }
+    ]
+    assert by_id["whole_second_times"]["evidence"] == []
+    assert by_id["late_arrival"]["caveat"].startswith("wakatime-cli's offline queue")
+
+
+def test_a_wrong_choice_is_an_error_and_not_a_traceback(db):
+    for args, message in (
+        (["--flag", "nope"], "error: unknown flag 'nope'"),
+        (["--scope", "nope"], "error: unknown scope 'nope'"),
+        (["--tz", "Nowhere/Land"], "error: unknown time zone 'Nowhere/Land'"),
+        (["--subject", "you"], "error: no heartbeats for subject 'you'"),
+    ):
+        result = flags(db, *args)
+        assert result.exit_code == 1, args
+        assert message in result.output, args
+        assert "Traceback" not in result.output
+
+
+def test_a_missing_database_says_so(tmp_path):
+    result = flags(tmp_path / "none.duckdb")
+    assert result.exit_code == 1
+    assert "no database at" in result.output

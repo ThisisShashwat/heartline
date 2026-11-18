@@ -7,6 +7,7 @@ from heartline.commands import (
     db,
     durations,
     features,
+    flags,
     gaps,
     importing,
     inspect,
@@ -24,6 +25,7 @@ app.command(name="days")(days.days)
 app.command(name="sessions")(sessions.sessions)
 app.command(name="breakdown")(breakdown.breakdown)
 app.command(name="gaps")(gaps.gaps)
+app.command(name="flags")(flags.flags)
 app.add_typer(transcripts.app, name="transcripts")
 app.add_typer(runs.app, name="runs")
 app.command(name="verify")(verify.verify)
