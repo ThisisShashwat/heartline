@@ -19,6 +19,23 @@ DbOption = Annotated[
 
 DEFAULT_DB = Path("heartline.duckdb")
 
+NEVER = float("inf")
+
+ScopeOption = Annotated[str, typer.Option(help="Which heartbeats count: all, coding_only, ...")]
+SubjectOption = Annotated[
+    str | None, typer.Option(help="Whose heartbeats. The only stored subject when left out.")
+]
+# The window is parsed after `--tz` is known: a date or a time with no offset is local to it.
+BOUND_HELP = " Epoch seconds, a date or an ISO 8601 time; with no offset it is local to --tz."
+SinceOption = Annotated[
+    str | None,
+    typer.Option(metavar="WHEN", help="Start of the window, included." + BOUND_HELP),
+]
+UntilOption = Annotated[
+    str | None,
+    typer.Option(metavar="WHEN", help="End of the window, not included." + BOUND_HELP),
+]
+
 
 def instant(text: str, tz: str = "UTC") -> float:
     """Epoch seconds from a number, a date or an ISO 8601 date and time.
@@ -40,3 +57,19 @@ def instant(text: str, tz: str = "UTC") -> float:
         check_zone(tz)
         moment = moment.replace(tzinfo=ZoneInfo(tz))
     return moment.timestamp()
+
+
+def window(since: str | None, until: str | None, tz: str) -> tuple[float, float] | None:
+    """The `[since, until)` window in epoch seconds, open on the side that was left out."""
+    if since is None and until is None:
+        return None
+    start = -NEVER if since is None else _bound(since, tz, "--since")
+    end = NEVER if until is None else _bound(until, tz, "--until")
+    return (start, end)
+
+
+def _bound(text: str, tz: str, option: str) -> float:
+    try:
+        return instant(text, tz)
+    except typer.BadParameter as error:
+        raise typer.BadParameter(error.message, param_hint=option) from None

@@ -6,7 +6,15 @@ from typing import Annotated
 import typer
 
 from heartline.commands.opening import open_readonly
-from heartline.commands.options import DEFAULT_DB, DbOption, instant
+from heartline.commands.options import (
+    DEFAULT_DB,
+    DbOption,
+    ScopeOption,
+    SinceOption,
+    SubjectOption,
+    UntilOption,
+    window,
+)
 from heartline.commands.render import console, fail, plain, table
 from heartline.durations.base import DAY, EngineParams, server_integer
 from heartline.durations.compare import Comparison, Side, explain
@@ -18,29 +26,14 @@ app = typer.Typer(
     invoke_without_command=True,
 )
 
-NEVER = float("inf")
 ENGINE_NAMES = ", ".join(ENGINES)
 
-ScopeOption = Annotated[str, typer.Option(help="Which heartbeats count: all, coding_only, ...")]
 TzOption = Annotated[
     str,
     typer.Option(
         help="Time zone of local days, such as Asia/Kolkata: for --group-by day, and where the "
         "wakapi engine starts a new duration."
     ),
-]
-# The window is parsed after `--tz` is known: a date or a time with no offset is local to it.
-BOUND_HELP = " Epoch seconds, a date or an ISO 8601 time; with no offset it is local to --tz."
-SinceOption = Annotated[
-    str | None,
-    typer.Option(metavar="WHEN", help="Start of the window, included." + BOUND_HELP),
-]
-UntilOption = Annotated[
-    str | None,
-    typer.Option(metavar="WHEN", help="End of the window, not included." + BOUND_HELP),
-]
-SubjectOption = Annotated[
-    str | None, typer.Option(help="Whose heartbeats. The only stored subject when left out.")
 ]
 
 
@@ -72,7 +65,7 @@ def durations(
         return
     try:
         params = EngineParams(
-            timeout, tuple(group_by or ()), tz, window=_window(since, until, tz), scope=scope
+            timeout, tuple(group_by or ()), tz, window=window(since, until, tz), scope=scope
         )
         with open_readonly(db) as con:
             report = build_report(con, subject, engine, params)
@@ -104,7 +97,7 @@ def compare(
 ) -> None:
     """Why two engines credit different time: their credit per heartbeat, by pair of outcomes."""
     try:
-        params = EngineParams(timeout, tz=tz, window=_window(since, until, tz), scope=scope)
+        params = EngineParams(timeout, tz=tz, window=window(since, until, tz), scope=scope)
         with open_readonly(db) as con:
             used, comparison = build_comparison(con, subject, a, b, params)
     except ValueError as error:
@@ -113,21 +106,6 @@ def compare(
         typer.echo(json.dumps(_comparison_dict(used, comparison), indent=2))
     else:
         _print_comparison(used, comparison)
-
-
-def _window(since: str | None, until: str | None, tz: str) -> tuple[float, float] | None:
-    if since is None and until is None:
-        return None
-    start = -NEVER if since is None else _bound(since, tz, "--since")
-    end = NEVER if until is None else _bound(until, tz, "--until")
-    return (start, end)
-
-
-def _bound(text: str, tz: str, option: str) -> float:
-    try:
-        return instant(text, tz)
-    except typer.BadParameter as error:
-        raise typer.BadParameter(error.message, param_hint=option) from None
 
 
 def _print_comparison(subject: str, comparison: Comparison) -> None:
