@@ -1,5 +1,8 @@
 import os
+import shutil
 import socket
+import subprocess
+from pathlib import Path
 
 import duckdb
 import pytest
@@ -10,6 +13,9 @@ from factories import literal
 from heartline.store.imports import create_import
 from heartline.store.insert import insert_batch
 from heartline.store.migrate import migrate
+from heartline.web.frontend import BUNDLED, has_frontend
+
+ROOT = Path(__file__).parents[1]
 
 # No wall-clock deadline in either profile. Hypothesis's default is 200 ms an example. Run 013
 # measured the slowest example of the tests that had no deadline of their own at 20 to 40 ms on a
@@ -110,3 +116,31 @@ def load(shared):
         ]
 
     return load_rows
+
+
+@pytest.fixture(scope="session")
+def built_frontend():
+    """The Vite build in the package, made now if it is not there (it needs `npm`)."""
+    if not has_frontend(BUNDLED):
+        npm = shutil.which("npm")
+        if npm is None:
+            pytest.skip("no built dashboard and no npm: run `npm --prefix web run build`")
+        subprocess.run([npm, "--prefix", str(ROOT / "web"), "run", "build"], check=True)
+    return BUNDLED
+
+
+@pytest.fixture(scope="session")
+def dist(built_frontend, tmp_path_factory):
+    """`uv build`: the sdist, and the wheel built from it, in a temporary directory."""
+    uv = shutil.which("uv")
+    if uv is None:
+        pytest.skip("no uv on the path to build a package")
+    out = tmp_path_factory.mktemp("dist")
+    subprocess.run([uv, "build", "--out-dir", str(out), str(ROOT)], check=True)
+    return out
+
+
+@pytest.fixture(scope="session")
+def wheel(dist):
+    [built] = dist.glob("heartline-*.whl")
+    return built

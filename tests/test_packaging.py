@@ -1,0 +1,168 @@
+"""What `uv build` makes: the metadata a package index shows, what is in the files and what runs.
+
+The sdist and the wheel come from the `dist` fixture in `tests/conftest.py`. The smoke test installs
+the wheel into a throwaway environment, so it finds out when a file the program reads at run time
+(the migrations, the SQL, the dashboard) is not in the wheel: the source tree always has them.
+"""
+
+import json
+import re
+import shutil
+import subprocess
+import tarfile
+import tomllib
+import zipfile
+from email.parser import Parser
+from pathlib import Path
+
+import pytest
+from trove_classifiers import classifiers as known_classifiers
+
+ROOT = Path(__file__).parents[1]
+PYPROJECT = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+LICENSE_FILES = [p for p in ROOT.glob("LICEN[CS]E*") if p.is_file()]
+
+
+@pytest.fixture(scope="module")
+def metadata(wheel):
+    with zipfile.ZipFile(wheel) as archive:
+        [name] = [n for n in archive.namelist() if n.endswith(".dist-info/METADATA")]
+        return Parser().parsestr(archive.read(name).decode())
+
+
+@pytest.fixture(scope="module")
+def wheel_names(wheel):
+    with zipfile.ZipFile(wheel) as archive:
+        return archive.namelist()
+
+
+@pytest.fixture(scope="module")
+def sdist_names(dist):
+    [built] = dist.glob("heartline-*.tar.gz")
+    with tarfile.open(built) as archive:
+        return archive.getnames()
+
+
+class TestTheMetadata:
+    def test_name_version_and_python_come_from_pyproject(self, metadata):
+        assert metadata["Name"] == "heartline"
+        assert metadata["Version"] == PYPROJECT["version"]
+        assert metadata["Requires-Python"] == PYPROJECT["requires-python"]
+
+    def test_the_summary_is_the_description_on_one_line(self, metadata):
+        assert metadata["Summary"] == PYPROJECT["description"]
+        assert "\n" not in metadata["Summary"]
+        assert len(metadata["Summary"]) > 40
+
+    def test_the_long_description_is_the_readme(self, metadata):
+        assert metadata.get_payload().strip() == (ROOT / "README.md").read_text("utf-8").strip()
+        assert metadata["Description-Content-Type"] == "text/markdown"
+
+    def test_every_classifier_is_one_a_package_index_accepts(self):
+        unknown = [c for c in PYPROJECT["classifiers"] if c not in known_classifiers]
+        assert unknown == []
+
+    def test_the_classifiers_reach_the_wheel(self, metadata):
+        assert metadata.get_all("Classifier") == PYPROJECT["classifiers"]
+
+    def test_the_classifiers_claim_only_what_is_tested(self):
+        # The suite runs on one interpreter family. Say each new one here when CI runs it.
+        versions = [c for c in PYPROJECT["classifiers"] if c.startswith("Programming Language")]
+        assert "Programming Language :: Python :: 3.12" in versions
+        assert not any(re.search(r":: 3\.(1[3-9]|[2-9]\d)$", c) for c in versions)
+
+    def test_there_are_keywords(self, metadata):
+        assert "hackatime" in metadata["Keywords"].split(",")
+
+    def test_the_dependencies_are_the_ones_pyproject_lists(self, metadata):
+        listed = {re.split(r"[ <>=;]", d, maxsplit=1)[0] for d in PYPROJECT["dependencies"]}
+        built = {re.split(r"[ <>=;(]", d, maxsplit=1)[0] for d in metadata.get_all("Requires-Dist")}
+        assert built == listed
+
+    def test_no_test_only_package_is_a_dependency(self, metadata):
+        built = " ".join(metadata.get_all("Requires-Dist"))
+        for dev_only in ("pytest", "hypothesis", "syrupy", "ruff", "httpx2", "import-linter"):
+            assert dev_only not in built
+
+    def test_the_license_is_declared_only_with_a_license_file(self, metadata, wheel_names):
+        """The license is the author's decision (docs/releasing.md). Whichever way it goes, the
+        metadata, the classifier and the file have to agree."""
+        declared = metadata["License-Expression"] or metadata["License"]
+        classified = [c for c in PYPROJECT["classifiers"] if c.startswith("License ::")]
+        packed = [n for n in wheel_names if "/licenses/" in n]
+        if LICENSE_FILES:
+            assert declared, "there is a LICENSE file and the metadata does not name the license"
+            assert packed, "the LICENSE file is not in the wheel"
+        else:
+            assert not declared
+            assert not classified
+            assert not packed
+
+
+class TestTheEntryPoint:
+    def test_the_command_is_heartline(self, wheel):
+        with zipfile.ZipFile(wheel) as archive:
+            [name] = [n for n in archive.namelist() if n.endswith("entry_points.txt")]
+            text = archive.read(name).decode()
+        assert "[console_scripts]" in text
+        assert "heartline = heartline.cli:app" in text
+
+
+class TestTheFiles:
+    def test_the_wheel_has_the_files_the_program_reads_at_run_time(self, wheel_names):
+        assert "heartline/store/migrations/0001_init.sql" in wheel_names
+        assert any(n.startswith("heartline/durations/reference/") for n in wheel_names)
+        assert any(n.endswith("sessionize.sql") for n in wheel_names)
+        assert "heartline/web/static/index.html" in wheel_names
+
+    def test_the_wheel_holds_no_tests_and_no_other_top_level_package(self, wheel_names):
+        tops = {n.split("/")[0] for n in wheel_names}
+        assert tops == {"heartline", f"heartline-{PYPROJECT['version']}.dist-info"}
+
+    @pytest.mark.parametrize("pattern", [r"\.duckdb", r"\.salt$", r"(^|/)\.env", r"\.wal$"])
+    def test_no_data_or_secret_is_packed(self, pattern, wheel_names, sdist_names):
+        assert [n for n in wheel_names + sdist_names if re.search(pattern, n)] == []
+
+    def test_the_sdist_has_the_build_inputs(self, sdist_names):
+        root = f"heartline-{PYPROJECT['version']}"
+        for needed in ("pyproject.toml", "README.md", "src/heartline/__init__.py"):
+            assert f"{root}/{needed}" in sdist_names
+
+
+def isolated(wheel, *command, cwd):
+    """Run `heartline ...` from the wheel alone, in an environment made for this one call."""
+    uv = shutil.which("uv")
+    result = subprocess.run(
+        [uv, "run", "--isolated", "--no-project", "--with", str(wheel), "heartline", *command],
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    if result.returncode and re.search(r"Failed to fetch|error sending request", result.stderr):
+        pytest.skip(f"the package index cannot be reached: {result.stderr.strip().splitlines()[0]}")
+    return result
+
+
+class TestTheInstalledWheel:
+    """`uv run --isolated` makes a new environment, installs the wheel and its dependencies from
+    the package index, and runs the command: the program as a user gets it."""
+
+    def test_version(self, wheel, tmp_path):
+        result = isolated(wheel, "--version", cwd=tmp_path)
+        assert result.returncode == 0, result.stderr
+        assert result.stdout.strip() == f"heartline {PYPROJECT['version']}"
+
+    def test_a_synthetic_file_imports_and_has_credit(self, wheel, tmp_path):
+        """The generator, the importer, the migrations and the SQL of the Hackatime engine, all of
+        them as the wheel holds them."""
+        made = isolated(wheel, "synth", "--out", "demo.json", "--days", "2", cwd=tmp_path)
+        assert made.returncode == 0, made.stderr
+        credited = int(re.search(r"\((\d+) s credited", made.stdout).group(1))
+        loaded = isolated(
+            wheel, "--db", "demo.duckdb", "import", "demo.json", "--subject", "demo", cwd=tmp_path
+        )
+        assert loaded.returncode == 0, loaded.stderr
+        report = isolated(wheel, "--db", "demo.duckdb", "durations", "--json", cwd=tmp_path)
+        assert report.returncode == 0, report.stderr
+        assert json.loads(report.stdout)["total"]["server_s"] == credited > 0

@@ -1,10 +1,27 @@
 [project]
 name = "heartline"
 version = "0.1.0"
-description = "Forensics toolkit for WakaTime-compatible heartbeat data."
+description = "Forensics toolkit for WakaTime-compatible heartbeat data: reproduce the duration rules, rebuild sessions, raise explainable flags."
 readme = "README.md"
 authors = [
     { name = "The author", email = "129974594+ThisisShashwat@users.noreply.github.com" }
+]
+keywords = ["wakatime", "hackatime", "wakapi", "heartbeats", "time-tracking", "forensics", "duckdb"]
+# No license entry and no License classifier: the license is the author's open decision
+# (docs/releasing.md, a blocking step). tests/test_packaging.py keeps the metadata and the
+# LICENSE file in step once one is chosen.
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Environment :: Web Environment",
+    "Framework :: FastAPI",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Information Analysis",
+    "Topic :: Utilities",
 ]
 requires-python = ">=3.12"
 dependencies = [
@@ -34,6 +51,7 @@ dev = [
     "pytest-cov>=7.1.0",
     "ruff>=0.17.5",
     "syrupy>=7.0.2",
+    "trove-classifiers>=2026.9.21.13",
 ]
 
 [tool.pytest.ini_options]

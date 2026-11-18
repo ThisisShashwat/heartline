@@ -1,22 +1,18 @@
 """The built dashboard served at `/`, beside the API, and inside the wheel.
 
-The wheel test builds the real thing: the Vite build in `web/` (when it is not there yet), then
-`uv build --wheel`, then serves the files it finds in the wheel.
+The wheel tests use the real thing: the Vite build in `web/` and the wheel `uv build` makes from it
+(the `built_frontend` and `wheel` fixtures in `tests/conftest.py`), and serve the files they find.
 """
 
 import re
-import shutil
-import subprocess
 import zipfile
-from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from heartline.web.app import create_app
-from heartline.web.frontend import BUNDLED, has_frontend
+from heartline.web.frontend import has_frontend
 
-ROOT = Path(__file__).parents[2]
 PAGE = '<!doctype html><title>fake dashboard</title><script src="/assets/app.js"></script>'
 SCRIPT = "console.log('fake');"
 
@@ -87,28 +83,6 @@ class TestWithoutABuild:
         assert not has_frontend(tmp_path)
         assert not has_frontend(tmp_path / "nowhere")
         assert has_frontend(fake_build)
-
-
-@pytest.fixture(scope="module")
-def built_frontend():
-    """The Vite build in the package, made now if it is not there (it needs `npm`)."""
-    if not has_frontend(BUNDLED):
-        npm = shutil.which("npm")
-        if npm is None:
-            pytest.skip("no built dashboard and no npm: run `npm --prefix web run build`")
-        subprocess.run([npm, "--prefix", str(ROOT / "web"), "run", "build"], check=True)
-    return BUNDLED
-
-
-@pytest.fixture(scope="module")
-def wheel(built_frontend, tmp_path_factory):
-    uv = shutil.which("uv")
-    if uv is None:
-        pytest.skip("no uv on the path to build a wheel")
-    out = tmp_path_factory.mktemp("wheel")
-    subprocess.run([uv, "build", "--wheel", "--out-dir", str(out), str(ROOT)], check=True)
-    [built] = out.glob("heartline-*.whl")
-    return built
 
 
 def assets_of(page: str) -> list[str]:
