@@ -1,0 +1,129 @@
+# Not run yet: nothing here has executed on GitHub (the repository has no remote). tests/test_ci.py
+# checks that this file parses and follows the GitHub workflow schema, and that every command and
+# option it names exists. docs/releasing.md has the first-run checklist.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_PYTHON: "3.12"
+  # The `ci` Hypothesis profile is derandomised, so a failure is reproducible from the log.
+  HYPOTHESIS_PROFILE: ci
+
+jobs:
+  lint:
+    name: Lint and layering
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run lint-imports
+
+  frontend:
+    name: Dashboard build and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm --prefix web ci
+      - run: npm --prefix web run build
+      - run: npm --prefix web test
+
+  test:
+    name: Tests on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      # The wheel tests pack the built dashboard, so it is built before pytest starts.
+      - run: npm --prefix web ci
+      - run: npm --prefix web run build
+      # The browser tests need Chromium; one operating system is enough for them, and they skip
+      # (saying why) where it is not installed.
+      - if: runner.os == 'Linux'
+        run: npm --prefix web exec -- playwright install-deps chromium
+      - if: runner.os == 'Linux'
+        run: npm --prefix web run e2e:install
+      - run: uv sync --locked
+      - run: uv run pytest
+
+  wheel:
+    name: Wheel and clean-environment smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm --prefix web ci
+      - run: npm --prefix web run build
+      - run: uv build
+      - name: Run the installed wheel in a new environment
+        run: uv run --isolated --no-project --with dist/*.whl heartline --version
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+
+  oracle:
+    name: Hackatime's SQL on Postgres
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      HEARTLINE_PG_DSN: postgresql://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - run: uv sync --locked --group oracle
+      - run: uv run pytest tests/oracle -v

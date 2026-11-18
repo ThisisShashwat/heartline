@@ -11,7 +11,13 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from durations.reference import reference_rows, reference_total, upstream_day_expression
+from durations.reference import (
+    engine_groups,
+    engine_total,
+    reference_rows,
+    reference_total,
+    upstream_day_expression,
+)
 from durations.spec import BARE
 from factories import (
     EPOCH,
@@ -44,22 +50,8 @@ def with_id(shared, load_bare):
     )
 
 
-def engine_total(shared, timeout=None):
-    credits = ENGINE.credits(shared, BARE, EngineParams(timeout_s=timeout))
-    return credits.aggregate("coalesce(sum(credit_s), 0)").fetchall()[0][0]
-
-
 def upstream_total(shared, timeout=120.0):
     return reference_total(shared, UNGROUPED, WITH_ID, timeout)
-
-
-def engine_groups(shared, timeout=None, group_by=("project",), tz="UTC"):
-    """Each group's credited seconds from the engine, keyed by the group value."""
-    params = EngineParams(timeout_s=timeout, group_by=group_by, tz=tz)
-    credits = ENGINE.credits(shared, BARE, params)
-    keys = ", ".join(f'"{column}"' for column in group_by)
-    rows = credits.aggregate(f"{keys}, coalesce(sum(credit_s), 0)", keys).fetchall()
-    return {row[0]: row[1] for row in rows}
 
 
 def upstream_groups(shared, group_expr='"project"', timeout=120.0):

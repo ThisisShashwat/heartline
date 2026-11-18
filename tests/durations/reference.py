@@ -4,6 +4,9 @@ import re
 from importlib.resources import files
 from pathlib import Path
 
+from durations.spec import BARE
+from heartline.durations.base import EngineParams
+from heartline.durations.hackatime import Hackatime
 from heartline.durations.scoped import double
 
 HEARTBEATABLE = (
@@ -41,3 +44,18 @@ def reference_rows(con, name: str, relation: str, timeout: float, **fill: str) -
 def reference_total(con, name: str, relation: str, timeout: float) -> float:
     """The one number the ungrouped query gives."""
     return reference_rows(con, name, relation, timeout)[0][0]
+
+
+def engine_total(shared, timeout=None):
+    """What the Hackatime engine credits in all, over the relation `load_bare` filled."""
+    credits = Hackatime().credits(shared, BARE, EngineParams(timeout_s=timeout))
+    return credits.aggregate("coalesce(sum(credit_s), 0)").fetchall()[0][0]
+
+
+def engine_groups(shared, timeout=None, group_by=("project",), tz="UTC"):
+    """Each group's credited seconds from the Hackatime engine, keyed by the group value."""
+    params = EngineParams(timeout_s=timeout, group_by=group_by, tz=tz)
+    credits = Hackatime().credits(shared, BARE, params)
+    keys = ", ".join(f'"{column}"' for column in group_by)
+    rows = credits.aggregate(f"{keys}, coalesce(sum(credit_s), 0)", keys).fetchall()
+    return {row[0]: row[1] for row in rows}
