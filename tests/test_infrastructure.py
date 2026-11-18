@@ -4,9 +4,20 @@ import pytest
 from hypothesis import settings
 
 
-def test_network_connect_is_refused():
+@pytest.mark.parametrize("address", [("203.0.113.1", 80), ("::2", 80)])
+def test_a_connection_beyond_this_machine_is_refused(address):
+    # 203.0.113.0/24 is documentation space, which is not routed. IP literals only, so that the
+    # test does not make a DNS query.
     with pytest.raises(RuntimeError, match="must not use the network"):
-        socket.create_connection(("127.0.0.1", 9), timeout=1)
+        socket.create_connection(address, timeout=1)
+
+
+def test_a_connection_to_this_machine_is_allowed():
+    with socket.socket() as server:
+        server.bind(("127.0.0.1", 0))
+        server.listen(1)
+        with socket.create_connection(server.getsockname(), timeout=1):
+            pass
 
 
 def test_ci_hypothesis_profile_is_deterministic_with_200_examples():

@@ -16,9 +16,18 @@ settings.register_profile("ci", max_examples=200, derandomize=True)
 settings.load_profile(os.environ.get("HYPOTHESIS_PROFILE", "default"))
 
 
+LOOPBACK = ("127.0.0.1", "::1", "localhost")
+
+
 @pytest.fixture(autouse=True)
 def no_network(monkeypatch):
+    """Refuse a connection to anywhere but this machine. asyncio on Windows builds its wake-up
+    socket pair by connecting to 127.0.0.1, so the web tests' event loop needs loopback."""
+    connect = socket.socket.connect
+
     def refuse(self, address):
+        if isinstance(address, tuple) and address[0] in LOOPBACK:
+            return connect(self, address)
         raise RuntimeError(f"tests must not use the network (connect to {address!r})")
 
     monkeypatch.setattr(socket.socket, "connect", refuse)
