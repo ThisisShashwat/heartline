@@ -24,13 +24,19 @@ def db(tmp_path_factory):
 
 
 @pytest.fixture
-def uvicorn_run(monkeypatch):
-    """The calls the command makes to `uvicorn.run`, as (app, options)."""
+def uvicorn_run(monkeypatch, tmp_path):
+    """The calls the command makes to `uvicorn.run`, as (app, options). The dashboard counts as
+    built, so that what a test finds on stderr does not depend on whether this checkout has run
+    `npm run build`."""
     calls = []
 
     def record(asgi, **options):
         calls.append((asgi, options))
 
+    built = tmp_path / "static"
+    built.mkdir()
+    (built / "index.html").write_text("<!doctype html>")
+    monkeypatch.setattr("heartline.commands.serve.BUNDLED", built)
     monkeypatch.setattr("heartline.commands.serve.uvicorn.run", record)
     return calls
 
@@ -90,6 +96,23 @@ class TestTheWarning:
             False,
             False,
         ]
+
+
+class TestTheDashboard:
+    def test_a_built_dashboard_needs_no_note(self, db, uvicorn_run):
+        result = runner.invoke(app, ["serve", "--db", str(db)])
+        assert result.exit_code == 0, result.output
+        assert "dashboard" not in result.stderr
+
+    def test_a_checkout_without_one_is_told_to_build_it_and_still_serves_the_api(
+        self, db, uvicorn_run, monkeypatch, tmp_path
+    ):
+        monkeypatch.setattr("heartline.commands.serve.BUNDLED", tmp_path / "not-built")
+        result = runner.invoke(app, ["serve", "--db", str(db)])
+        assert result.exit_code == 0, result.output
+        assert "note: the dashboard is not built here" in result.stderr
+        assert "npm --prefix web run build" in result.stderr
+        assert len(uvicorn_run) == 1
 
 
 class TestWhatItRefuses:

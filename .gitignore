@@ -34,3 +34,6 @@ web/dist/
 Thumbs.db
 .idea/
 .vscode/
+
+# The built dashboard, copied in by `npm run build` (T053)
+src/heartline/web/static/

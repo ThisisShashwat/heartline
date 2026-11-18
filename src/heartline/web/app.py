@@ -11,6 +11,7 @@ from fastapi.routing import APIRoute
 from heartline import __version__
 from heartline.store.connect import connect
 from heartline.store.migrate import has_schema_version
+from heartline.web.frontend import BUNDLED, has_frontend, serve_frontend
 from heartline.web.routes import (
     database,
     durations,
@@ -22,10 +23,12 @@ from heartline.web.routes import (
 )
 
 
-def create_app(db: Path) -> FastAPI:
+def create_app(db: Path, frontend: Path = BUNDLED) -> FastAPI:
     """An app that reads `db`, opened read-only when the app starts and closed when it stops.
 
-    Starting fails with an error naming `db` when it is not a heartline database.
+    Starting fails with an error naming `db` when it is not a heartline database. The built
+    dashboard in `frontend` is served at `/` when it exists, and a checkout where it was never
+    built has the API alone.
     """
 
     @asynccontextmanager
@@ -57,6 +60,8 @@ def create_app(db: Path) -> FastAPI:
         runs.router,
     ):
         app.include_router(router)
+    if has_frontend(frontend):
+        serve_frontend(app, frontend)
     return app
 
 

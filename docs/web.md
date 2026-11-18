@@ -11,7 +11,7 @@ heartline serve [--host 127.0.0.1] [--port 8000] [--db heartline.duckdb]
 - **It listens on the loopback address by default.** Any other `--host` (`0.0.0.0`, a LAN address, a name) prints a warning on stderr and still runs: other machines can reach it, it has no authentication, and it shows the raw heartbeats (file paths, project names, times). `localhost`, `127.0.0.1`, `::1` and the rest of `127.0.0.0/8` are loopback.
 - **The database is opened read-only**, so another process can read the file at the same time and none can import into it while the server runs. A missing file or one that is not a heartline database is an `error:` line and exit status 1 before the server starts.
 - `--db`, and the root option `--db` and `HEARTLINE_DB`, work as for every command ([cli.md](cli.md)). `--subject`, `--tz` and `--json` mean nothing to it.
-- The API is under `/api`, the machine-readable schema at `/openapi.json` and the interactive documentation at `/docs` (both are FastAPI's own).
+- The dashboard is at `/`, the API under `/api`, the machine-readable schema at `/openapi.json` and the interactive documentation at `/docs` (both are FastAPI's own). The dashboard is the build of `web/` that sits in the package (`src/heartline/web/static`, below). Where that build is missing, which is a checkout that never ran `npm --prefix web run build`, `serve` prints a note on stderr and serves the API alone: `/` is then a 404.
 
 ## Endpoints
 
@@ -183,14 +183,14 @@ The examples are the synthetic day of [durations.md](durations.md), and `tests/w
 
 ## The dashboard front end
 
-`web/` at the repo root (not in the Python package) is a Vite and React app in TypeScript. T048 is the scaffold and the toolchain around it, T049 the overview page, T050 the timeline. T051 is the session detail, T052 the runs view, and T053 (not done) has the package serve the build.
+`web/` at the repo root (not in the Python package) is a Vite and React app in TypeScript. T048 is the scaffold and the toolchain around it, T049 the overview page, T050 the timeline. T051 is the session detail, T052 the runs view, and T053 has the package serve the build.
 
 ```text
 cd web
 npm install          # once
 npm run dev          # Vite on :5173, /api proxied to `heartline serve` on 127.0.0.1:8000
 npm test             # vitest run: jsdom component tests and unit tests, headless, no server
-npm run build        # tsc --noEmit, then vite build into web/dist (not committed)
+npm run build        # tsc --noEmit, then vite build into ../src/heartline/web/static (not committed)
 npm run generate     # web/src/api/schema.d.ts from web/openapi.json
 npm run measure      # timings of the timeline on 100,000 heartbeats (not part of npm test)
 ```
@@ -209,7 +209,8 @@ npm run measure      # timings of the timeline on 100,000 heartbeats (not part o
 - **How the timeline is tested.** The tests run the real ECharts with its SVG renderer in jsdom (the app uses canvas; tests register the SVG renderer themselves) and read the shapes back: with a 784 px plot over a 1,320 s axis every x and width is worked out by hand in the test's comment, as are the zoom windows that the page then asks for. `useRefresh` and the debounce are tested through the page.
 - **Measured: a window of 100,000 heartbeats** (`npm run measure`, `tests/benchmarks/test_web.py`; this noisy machine, two runs, so a range). **Server** (in process): the page's own request, `limit=5000`, comes back as 3,160 buckets in 55 ms and 0.21 MB; every heartbeat as a point (`limit=100000`) takes 1.0 to 1.1 s and 16.2 MB; `/api/sessions` took **16.1 s** and, after the sessionizer's running count was rewritten (decisions.md), takes 0.55 s. **Browser JavaScript before the paint**, for 100,000 ticks: `JSON.parse` of the 16.2 MB answer 72 to 163 ms, the gaps 3 to 5 ms, the option 4 to 7 ms, ECharts' `setOption` (data, layout, shapes) 112 to 137 ms, so roughly 0.2 to 0.3 s of main-thread work; for the 3,160 buckets the page asks for, the option 1 ms and `setOption` 45 to 56 ms. **Not measured: the canvas paint**, and so no frame time and no claim that the page does not stutter. There is no browser here: ECharts' no-DOM (server-side) mode times everything but the paint, and the SVG string it makes (340 ms for 100,000 ticks, 78 to 94 ms for the buckets) is not the paint. In large mode the 100,000 ticks are one path of 100,000 rectangles, which a canvas draws in one call; that is why it is expected to be quick, and it is an expectation.
 - **Not tried in a real browser.** The tests render in jsdom with a faked `fetch` and an SVG chart; nobody has looked at the page in a browser in this environment, so the CSS (the layout, the tooltip position, the dark theme, the slider under the chart, how 24 px bars and the timeline sit on a phone) is unverified by sight.
-- **The built app calls `/api` on the origin that served it**, which is why T053 can have FastAPI serve `web/dist` and why the dev server proxies `/api`.
+- **The built app calls `/api` on the origin that served it**, which is why FastAPI can serve it and why the dev server proxies `/api`.
+- **Where the build goes, and how it ships (T053).** `npm run build` writes `index.html` and `assets/` (the app, its stylesheet and the lazy `Timeline` chunk, about 800 kB in all) straight into `src/heartline/web/static`, which is gitignored: Vite's `build.outDir` replaces a copy step (decisions.md). `create_app(db, frontend=...)` (`web/frontend.py`) mounts that directory at `/` after the routes, so `/api`, `/docs` and `/openapi.json` win and an unknown `/api/...` is still a JSON 404; a path that is not a file is a 404, not the page, because the dashboard has no client-side routes. The build backend (`uv_build`) packs everything under `src/heartline`, so `uv build` puts the dashboard in the wheel and the sdist with no setting for it: **build the dashboard before `uv build`**, or the package has the API alone. `tests/web/test_frontend.py` builds the dashboard when it is missing (it needs `npm`), builds a wheel, checks the wheel holds the page, every asset the page loads and the `Timeline` chunk, and gets `/` from an app serving the unpacked wheel.
 
 ## How it is built
 
@@ -222,7 +223,7 @@ npm run measure      # timings of the timeline on 100,000 heartbeats (not part o
 
 ## Testing it
 
-`tests/web/` uses FastAPI's `TestClient` (which needs `httpx2`, see below) against a temporary database, and one test starts the real server, uvicorn on a loopback port the system picks, and calls it over HTTP. `tests/commands/test_serve.py` replaces `uvicorn.run` and checks the host, the port, the warning and the refusals. `tests/benchmarks/test_web.py` (`slow`, run with `uv run pytest -m slow -s tests/benchmarks/test_web.py`) times the timeline's three requests on 100,000 generated heartbeats.
+`tests/web/` uses FastAPI's `TestClient` (which needs `httpx2`, see below) against a temporary database, `test_frontend.py` covers the served dashboard and the wheel (above), and one test starts the real server, uvicorn on a loopback port the system picks, and calls it over HTTP. `tests/commands/test_serve.py` replaces `uvicorn.run` and checks the host, the port, the warning and the refusals. `tests/benchmarks/test_web.py` (`slow`, run with `uv run pytest -m slow -s tests/benchmarks/test_web.py`) times the timeline's three requests on 100,000 generated heartbeats.
 
 Two things the tests needed that are worth knowing:
 

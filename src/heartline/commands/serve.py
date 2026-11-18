@@ -9,6 +9,7 @@ import uvicorn
 from heartline.commands.opening import open_readonly
 from heartline.commands.options import DEFAULT_DB, DbOption
 from heartline.web.app import create_app
+from heartline.web.frontend import BUNDLED, has_frontend
 
 LOCAL_HOST = "127.0.0.1"
 
@@ -27,8 +28,8 @@ def serve(
     """Serve the API of the dashboard over the database, read-only, until interrupted.
 
     The database is opened read-only, so another process can read it at the same time but none can
-    import into it. The API is at `/api`, its schema at `/openapi.json` and its documentation at
-    `/docs`.
+    import into it. The dashboard is at `/`, the API at `/api`, its schema at `/openapi.json` and
+    its documentation at `/docs`.
     """
     with open_readonly(db):
         pass  # a missing or foreign file is an error line here, not a traceback from the app
@@ -40,6 +41,12 @@ def serve(
             err=True,
         )
     typer.echo(f"serving {db} at http://{host}:{port}")
+    if not has_frontend(BUNDLED):
+        typer.echo(
+            "note: the dashboard is not built here, so only the API is served. "
+            "Build it with `npm --prefix web run build`.",
+            err=True,
+        )
     uvicorn.run(create_app(db), host=host, port=port, log_level="warning")
 
 
