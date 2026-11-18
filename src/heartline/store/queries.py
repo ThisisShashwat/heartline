@@ -1,4 +1,4 @@
-"""Read-only questions about what is stored, for `heartline inspect` (T013).
+"""Read-only questions about what is stored, for `heartline inspect` (T013) and the web API (T046).
 
 Plain data in, plain data out: the commands decide how it looks. A `subject` of None means every
 subject. Column names that go into SQL text come from constants here, never from the caller.
@@ -17,6 +17,18 @@ class Stats(NamedTuple):
     first: float | None  # earliest and latest `time`, None when there are no rows
     last: float | None
     counts: dict[str, list[tuple[str | None, int]]]  # per grouped column, most common first
+
+
+class SubjectRows(NamedTuple):
+    subject: str
+    rows: int
+    first: float  # earliest and latest `time`
+    last: float
+
+
+class Intake(NamedTuple):
+    imports: int  # import runs, including ones that kept no heartbeat
+    rejects: int  # rows those imports could not read
 
 
 class Reject(NamedTuple):
@@ -62,6 +74,27 @@ def subjects(con: duckdb.DuckDBPyConnection) -> list[str]:
     """Every subject that has heartbeats, in name order."""
     rows = con.execute("SELECT DISTINCT subject FROM heartbeats ORDER BY subject").fetchall()
     return [subject for (subject,) in rows]
+
+
+def subject_rows(con: duckdb.DuckDBPyConnection) -> list[SubjectRows]:
+    """Every subject that has heartbeats, with its row count and time range, in name order."""
+    rows = con.execute(
+        "SELECT subject, count(*), min(time), max(time) FROM heartbeats "
+        "GROUP BY subject ORDER BY subject"
+    ).fetchall()
+    return [SubjectRows(*row) for row in rows]
+
+
+def intake(con: duckdb.DuckDBPyConnection, subject: str | None = None) -> Intake:
+    """How many imports a subject has and how many rows they rejected."""
+    where, parameters = _subject_filter(subject)
+    return Intake(
+        *con.execute(
+            f"SELECT (SELECT count(*) FROM imports {where}), "
+            f"(SELECT count(*) FROM rejects WHERE import_id IN (SELECT id FROM imports {where}))",
+            parameters * 2,
+        ).fetchone()
+    )
 
 
 def _subject_filter(subject: str | None) -> tuple[str, list]:

@@ -3,7 +3,18 @@ import pytest
 from factories import heartbeat
 from heartline.store.imports import create_import, record_rejects
 from heartline.store.insert import insert_batch
-from heartline.store.queries import HEAD_COLUMNS, Reject, head, rejects, stats, subjects
+from heartline.store.queries import (
+    HEAD_COLUMNS,
+    Intake,
+    Reject,
+    SubjectRows,
+    head,
+    intake,
+    rejects,
+    stats,
+    subject_rows,
+    subjects,
+)
 
 BASE = 1_700_000_000.0
 
@@ -36,6 +47,44 @@ class TestSubjects:
 
     def test_none_in_an_empty_store(self, migrated):
         assert subjects(migrated) == []
+
+
+class TestSubjectRows:
+    def test_each_subject_with_its_count_and_time_range(self, loaded):
+        assert subject_rows(loaded) == [
+            SubjectRows("me", 4, BASE, BASE + 30),
+            SubjectRows("other", 1, BASE + 99, BASE + 99),
+        ]
+
+    def test_none_in_an_empty_store(self, migrated):
+        assert subject_rows(migrated) == []
+
+
+class TestIntake:
+    @pytest.fixture
+    def with_rejects(self, loaded):
+        """`me` is import 1 with one reject, `other` import 2 with two, and `only` an import
+        whose rows were all rejected, so that it has no heartbeats."""
+        record_rejects(loaded, 1, [(0, "a", {})])
+        record_rejects(loaded, 2, [(0, "b", {}), (1, "c", {})])
+        record_rejects(loaded, create_import(loaded, "only", "x"), [(0, "d", {})])
+        return loaded
+
+    def test_the_imports_and_rejects_of_one_subject(self, with_rejects):
+        assert intake(with_rejects, "me") == Intake(1, 1)
+        assert intake(with_rejects, "other") == Intake(1, 2)
+
+    def test_a_subject_whose_import_only_rejected_rows_still_has_an_intake(self, with_rejects):
+        assert intake(with_rejects, "only") == Intake(1, 1)
+
+    def test_no_subject_means_every_subject(self, with_rejects):
+        assert intake(with_rejects) == Intake(3, 4)
+
+    def test_a_subject_with_no_imports(self, with_rejects):
+        assert intake(with_rejects, "nobody") == Intake(0, 0)
+
+    def test_an_import_with_no_rejects_counts_zero_rejects(self, loaded):
+        assert intake(loaded, "me") == Intake(1, 0)
 
 
 class TestStats:
