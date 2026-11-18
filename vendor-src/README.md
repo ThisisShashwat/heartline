@@ -20,6 +20,7 @@ Files:
 - wakatime-cli: `pkg/ai/claude.go`, `pkg/ai/ai.go`, `cmd/heartbeat/ai_sync.go`, plus, added for run 007: `cmd/heartbeat/heartbeat.go`, `pkg/heartbeat/heartbeat.go`, `pkg/ai/checkpoints.go`, `pkg/ai/sync_lock.go`, `pkg/ai/transcript_clock.go`
 - hackatime, added for run 007: `config/routes.rb`, `app/services/heartbeat_ingest.rb`
 - added for run 008: wakatime-cli `pkg/ai/wsl.go`, `pkg/ai/wsl_stub.go`, `pkg/ai/wsl_windows.go`, `cmd/handler/handler.go`, `cmd/handler/option.go` (option.go only wires the preprocessors; if their bodies are elsewhere, request those packages by name), hackatime `app/controllers/api/hackatime/v1/hackatime_controller.rb`, `db/schema.rb`
+- added for run 009: wakatime-cli `pkg/heartbeat/category.go`, `entity.go`, `entity_modify.go`, `format.go`, `sanitize.go`
 - claude-code-wakatime: `src/*.ts`, `hooks/hooks.json`
 
 All four licenses are permissive. When code is ported or quoted into heartline, keep the upstream copyright notice in the file header, as the license requires.
