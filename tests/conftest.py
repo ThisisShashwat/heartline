@@ -1,8 +1,15 @@
 import os
 import socket
 
+import duckdb
 import pytest
 from hypothesis import settings
+
+from durations.spec import BARE
+from factories import literal
+from heartline.store.imports import create_import
+from heartline.store.insert import insert_batch
+from heartline.store.migrate import migrate
 
 settings.register_profile("default", max_examples=100)
 settings.register_profile("ci", max_examples=200, derandomize=True)
@@ -15,3 +22,57 @@ def no_network(monkeypatch):
         raise RuntimeError(f"tests must not use the network (connect to {address!r})")
 
     monkeypatch.setattr(socket.socket, "connect", refuse)
+
+
+@pytest.fixture(scope="module")
+def shared():
+    """One migrated in-memory database for a module, because Hypothesis tests cannot take a
+    function-scoped fixture. `load` empties the table before each use."""
+    con = duckdb.connect()
+    migrate(con)
+    yield con
+    con.close()
+
+
+@pytest.fixture(scope="module")
+def load_bare(shared):
+    """`load_bare(rows)` fills `BARE` from the rows' time, project and category, and returns `seq`s.
+
+    An engine needs only `seq`, `time` and the columns it groups or scopes by from a relation, and
+    filling this table takes about 3 ms where `heartbeats` takes 13 ms and `insert_batch` 65 ms,
+    so the Hypothesis tests use it. A time outside the model's band is built with `model_copy`.
+    `seq` is the list position plus one, which is what `insert_batch` assigns to a fresh table. The
+    rows are stored in reverse of `seq`, so an engine that forgets the `seq` tie-break puts equal
+    times in storage order and fails instead of matching by accident.
+    """
+    shared.execute(
+        f"CREATE TABLE {BARE} (seq BIGINT, time DOUBLE, project VARCHAR, category VARCHAR)"
+    )
+
+    def load_rows(rows):
+        shared.execute(f"DELETE FROM {BARE}")
+        if rows:
+            numbered = reversed(list(enumerate(rows, 1)))
+            values = ", ".join(
+                f"({seq}, {row.time!r}, {literal(row.project)}, {literal(row.category)})"
+                for seq, row in numbered
+            )
+            shared.execute(f"INSERT INTO {BARE} VALUES {values}")
+        return list(range(1, len(rows) + 1))
+
+    return load_rows
+
+
+@pytest.fixture(scope="module")
+def load(shared):
+    """`load(rows)` replaces the stored heartbeats and returns their `seq` values in list order."""
+    import_id = create_import(shared, "me", "hackatime-export")
+
+    def load_rows(rows):
+        shared.execute("DELETE FROM heartbeats")
+        insert_batch(shared, import_id, "me", rows)
+        return [
+            seq for (seq,) in shared.execute("SELECT seq FROM heartbeats ORDER BY seq").fetchall()
+        ]
+
+    return load_rows
