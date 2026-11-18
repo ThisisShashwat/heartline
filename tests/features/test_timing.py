@@ -33,7 +33,7 @@ import math
 from itertools import pairwise
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import given
 from hypothesis import strategies as st
 
 from factories import heartbeat, heartbeat_lists
@@ -246,7 +246,6 @@ def _spec_session(run: list[float]) -> dict:
     }
 
 
-@settings(deadline=None)
 @given(rows=heartbeat_lists(), threshold_s=st.sampled_from([60.0, 120.0, 900.0, 5000.0]))
 def test_the_features_equal_a_plain_loop_over_the_sorted_times(shared, load, rows, threshold_s):
     if not rows:

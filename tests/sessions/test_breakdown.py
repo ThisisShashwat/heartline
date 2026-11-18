@@ -204,7 +204,7 @@ def with_category_from_project(rows):
     return [row.model_copy(update={"category": row.project}) for row in rows]
 
 
-@settings(max_examples=30, deadline=None)
+@settings(max_examples=30)
 @given(
     rows=heartbeat_lists(projects=PROJECTS),
     timeout=TIMEOUTS,
@@ -220,7 +220,7 @@ def test_owner_under_hackatime_is_the_vendored_attributed_durations_by(
     assert {row.value: row.credited_s for row in mine.rows if row.value is not None} == upstream
 
 
-@settings(max_examples=25, deadline=None)
+@settings(max_examples=25)
 @given(
     rows=heartbeat_lists(projects=PROJECTS),
     timeout=st.one_of(st.none(), TIMEOUTS),

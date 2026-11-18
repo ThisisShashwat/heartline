@@ -10,7 +10,7 @@ import math
 from collections import Counter
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import given
 from hypothesis import strategies as st
 
 from factories import EPOCH, dyadic_times, heartbeat
@@ -159,7 +159,6 @@ class TestBucketWidth:
         assert bucket_width(span * 2, limit) >= bucket_width(span, limit)
 
 
-@settings(deadline=None)
 @given(
     times=st.lists(dyadic_times(), min_size=5, max_size=120),
     limit=st.integers(MIN_LIMIT, 40),

@@ -163,7 +163,7 @@ def test_the_scope_reaches_the_sessions_and_the_credit(shared, load):
     assert (coding.sessions[0].heartbeats, coding.sessions[0].credited_s["hackatime"]) == (2, 120.0)
 
 
-@settings(max_examples=25, deadline=None)
+@settings(max_examples=25)
 @given(
     rows=heartbeat_lists(projects=("a", "b", None)),
     threshold=TIMEOUTS,

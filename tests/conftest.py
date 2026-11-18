@@ -11,8 +11,13 @@ from heartline.store.imports import create_import
 from heartline.store.insert import insert_batch
 from heartline.store.migrate import migrate
 
-settings.register_profile("default", max_examples=100)
-settings.register_profile("ci", max_examples=200, derandomize=True)
+# No wall-clock deadline in either profile. Hypothesis's default is 200 ms an example. Run 013
+# measured the slowest example of the tests that had no deadline of their own at 20 to 40 ms on a
+# quiet machine, and six pytest processes on four cores made the same tests take 280 to 340 ms and
+# fail as "Unreliable test timings" (the replay took 50 to 100 ms), so a deadline measures the
+# machine's load and not the property. Speed regressions are the `slow` benchmarks' job.
+settings.register_profile("default", max_examples=100, deadline=None)
+settings.register_profile("ci", max_examples=200, derandomize=True, deadline=None)
 settings.load_profile(os.environ.get("HYPOTHESIS_PROFILE", "default"))
 
 

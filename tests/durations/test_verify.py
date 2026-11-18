@@ -172,9 +172,7 @@ def test_a_file_that_is_not_a_listing_is_refused(tmp_path):
         verify_listing(path)
 
 
-@settings(
-    deadline=None, max_examples=25, suppress_health_check=[HealthCheck.function_scoped_fixture]
-)
+@settings(max_examples=25, suppress_health_check=[HealthCheck.function_scoped_fixture])
 @given(rows=heartbeat_lists(max_size=25), tick=st.integers(0, TICK - 1))
 def test_any_listing_with_a_spec_total_matches_and_a_tampered_one_does_not(tmp_path, rows, tick):
     times = [beat.time for beat in rows]
@@ -295,9 +293,7 @@ def test_a_file_that_is_neither_a_listing_nor_an_export_is_refused(tmp_path):
         verify_file(path)
 
 
-@settings(
-    deadline=None, max_examples=60, suppress_health_check=[HealthCheck.function_scoped_fixture]
-)
+@settings(max_examples=60, suppress_health_check=[HealthCheck.function_scoped_fixture])
 @given(
     start=st.floats(0, 3600),
     gaps=st.lists(

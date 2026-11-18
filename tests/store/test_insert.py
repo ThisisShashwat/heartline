@@ -189,7 +189,7 @@ KEY_FREE_FIELDS = {"source_format", "source_row_id", "created_at", "origin"}
 
 # Each insert_batch call costs about 50 ms of DuckDB planning however small the batch is, so the
 # properties below run 25 examples on one shared connection instead of the profile's 100 or 200.
-SLOW_PROPERTY = settings(deadline=None, max_examples=25)
+SLOW_PROPERTY = settings(max_examples=25)
 
 
 def empty(con) -> int:

@@ -97,7 +97,7 @@ rows_strategy = st.lists(
 )
 
 
-@settings(deadline=None, max_examples=50)
+@settings(max_examples=50)
 @given(rows_strategy, st.integers(1, 200))
 def test_the_rows_do_not_depend_on_the_read_buffer_size(rows, read_size):
     document = {"heartbeats": rows}
@@ -107,7 +107,7 @@ def test_the_rows_do_not_depend_on_the_read_buffer_size(rows, read_size):
 
 
 @pytest.mark.parametrize("wrap", ["plain", "gzip", "zip"])
-@settings(deadline=None, max_examples=20)
+@settings(max_examples=20)
 @given(rows=rows_strategy, read_size=st.integers(1, 200))
 def test_the_rows_do_not_depend_on_the_buffer_size_in_any_container(
     wrap, rows, read_size, tmp_path_factory

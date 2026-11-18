@@ -14,7 +14,7 @@ from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 import pytest
-from hypothesis import assume, given, settings
+from hypothesis import assume, given
 from hypothesis import strategies as st
 
 import heartline.durations.wakapi as wakapi_module
@@ -37,9 +37,6 @@ from heartline.durations.scoped import quote_identifier
 from heartline.durations.wakapi import Wakapi
 
 ENGINE = Wakapi()
-# Each example builds a table, runs the engine up to three times and runs the port, so a slow
-# moment on a busy machine must not fail one that is correct.
-NO_DEADLINE = settings(deadline=None)
 WIDE = "wide_heartbeats"
 COLUMNS = (
     "seq, time, type, entity, project, language, editor, operating_system, machine, category, "
@@ -382,7 +379,6 @@ def local_midnight(zone, days_from_epoch):
     return datetime(start.year, start.month, start.day, tzinfo=ZoneInfo(zone)).timestamp()
 
 
-@NO_DEADLINE
 @given(
     rows=wakapi_heartbeats(),
     timeout=TIMEOUTS,
@@ -416,7 +412,6 @@ def test_the_query_credits_what_the_ported_loop_builds(
     assert credited_by(by_day, "day") == ported_by(durations, day_of)
 
 
-@NO_DEADLINE
 @given(rows=wakapi_heartbeats(), timeout=TIMEOUTS)
 def test_groups_add_up_to_the_total_because_a_gap_is_credited_once(
     load_wide, shared, rows, timeout
@@ -427,7 +422,6 @@ def test_groups_add_up_to_the_total_because_a_gap_is_credited_once(
     assert sum(credited_by(grouped, "project").values()) == total(plain)
 
 
-@NO_DEADLINE
 @given(rows=wakapi_heartbeats(), marks=st.lists(st.booleans(), max_size=40), timeout=TIMEOUTS)
 def test_a_dropped_heartbeat_is_the_same_as_one_that_was_never_there(
     load_wide, shared, rows, marks, timeout
@@ -454,7 +448,6 @@ def strict_wakatime_total(shared, relation, timeout):
     return shared.sql(sql).aggregate("coalesce(sum(credit_s), 0)").fetchall()[0][0]
 
 
-@NO_DEADLINE
 @given(
     gaps=st.lists(dyadic_gaps(), max_size=40),
     start=st.integers(0, 3600 * TICK),

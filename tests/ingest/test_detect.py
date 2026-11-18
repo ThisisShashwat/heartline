@@ -80,7 +80,7 @@ def test_it_does_not_read_a_big_array_it_does_not_need():
     assert stream.tell() < 1_000
 
 
-@settings(deadline=None, max_examples=40)
+@settings(max_examples=40)
 @given(st.integers(1, 200), st.sampled_from([EXPORT, API, DUMP, CLI]))
 def test_the_read_size_does_not_change_the_answer(read_size, expected):
     path = {
