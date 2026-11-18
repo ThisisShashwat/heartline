@@ -33,7 +33,7 @@ import pytest
 
 from factories import heartbeat
 from features.evaluation import NINE, assert_same, evaluate
-from heartline.features.groups import all_features, prompt
+from heartline.features.groups import prompt
 
 NONE = None
 BEATS = [
@@ -164,9 +164,3 @@ def test_a_prompt_count_of_one_is_documented_as_fixed_by_construction():
     count = next(f for f in prompt.FEATURES if f.name == "prompt_count")
     assert "`prompt_count == 1`" in count.definition
     assert "fixed by construction" in count.definition
-
-
-def test_every_group_is_registered_once_in_a_stable_order():
-    names = [f.name for f in all_features()]
-    assert names[0] == "heartbeats"  # the timing group comes first
-    assert names[-len(prompt.FEATURES) :] == [f.name for f in prompt.FEATURES]

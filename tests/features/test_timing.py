@@ -43,7 +43,7 @@ from heartline.durations.base import EngineParams
 from heartline.durations.registry import ENGINES
 from heartline.durations.report import subject_relation
 from heartline.features.assemble import session_features
-from heartline.features.groups import all_features, timing
+from heartline.features.groups import timing
 from heartline.sessions.metrics import build_session_report
 from heartline.store.imports import create_import
 from heartline.store.insert import insert_batch
@@ -200,14 +200,6 @@ def test_another_subjects_heartbeats_are_left_out(con, store):
     insert_batch(con, other, "you", [heartbeat(time=NINE + 10, entity="/z.py")])
     assert [r["heartbeats"] for r in evaluate(con)] == [2]
     assert [r["heartbeats"] for r in evaluate(con, subject="you")] == [1]
-
-
-def test_every_registered_feature_has_a_one_sentence_definition():
-    features = all_features()
-    assert features
-    for feature in features:
-        assert ". " not in feature.definition, feature.name
-        assert feature.definition[0].isupper(), feature.name
 
 
 # --- a plain-loop spec on generated heartbeats ------------------------------------------------

@@ -15,6 +15,25 @@ DTYPES = ("BIGINT", "DOUBLE")  # DuckDB type names, which are also what the Parq
 NAME = re.compile(r"[a-z][a-z0-9_]*")
 
 
+SESSION = "PARTITION BY session ORDER BY time, seq"  # the window of a column that looks back
+
+
+@dataclass(frozen=True)
+class InputColumn:
+    """A value computed for each heartbeat, for the features that need to look at its neighbours
+    (a switch is a heartbeat whose entity differs from the one before). `sql` is an expression
+    over the input row and may use a window, `OVER (SESSION)` for one that stays in the session."""
+
+    name: str
+    sql: str
+
+    def __post_init__(self):
+        if not NAME.fullmatch(self.name):
+            raise ValueError(
+                f"a column name is lower case letters, digits and _, got {self.name!r}"
+            )
+
+
 def credit_column(engine: str) -> str:
     """The input column with the credit of the gap into each heartbeat under the engine `engine`
     (0 when the engine has no row for it)."""
@@ -42,10 +61,10 @@ class Feature:
             raise ValueError(f"feature {self.name}: the definition is one sentence ending in '.'")
 
 
-def check_unique(features: list[Feature]) -> list[Feature]:
-    """`features` unchanged, or a ValueError naming a name that two of them share."""
-    names = [feature.name for feature in features]
+def check_unique[T: (Feature, InputColumn)](items: list[T]) -> list[T]:
+    """`items` unchanged, or a ValueError naming a name that two of them share."""
+    names = [item.name for item in items]
     repeated = sorted({name for name in names if names.count(name) > 1})
     if repeated:
-        raise ValueError(f"feature names must be unique, repeated: {', '.join(repeated)}")
-    return features
+        raise ValueError(f"names must be unique, repeated: {', '.join(repeated)}")
+    return items

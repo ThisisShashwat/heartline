@@ -8,7 +8,9 @@ computed in one pass over `feature_rows`, which has one row per heartbeat and th
 - every column of the stored heartbeat (`seq`, `time`, `entity`, `project`, ...);
 - `credit_<engine>` for every registered engine (`registry.credit_column`): the credit of the gap
   into the heartbeat, 0 where the engine has no row for it. A session's credit is the sum over the
-  rows that do not start it, the same rule `sessions.metrics` uses.
+  rows that do not start it, the same rule `sessions.metrics` uses;
+- the `InputColumn`s of the groups (`groups.all_columns`), computed last so that they can look at
+  any of the columns above.
 
 The params give the scope, the window and the zone. A timeout in them is ignored and every engine
 is credited at its own default, so that a feature means one thing wherever it was computed.
@@ -21,6 +23,7 @@ import duckdb
 from heartline.durations.base import EngineParams
 from heartline.durations.registry import ENGINES
 from heartline.durations.scoped import quote_identifier
+from heartline.features.groups import all_columns
 from heartline.features.registry import Feature, check_unique, credit_column
 from heartline.sessions.sessionize import DEFAULT_THRESHOLD_S, sessionize
 
@@ -46,7 +49,8 @@ def feature_rows(
         rows = joined.project(
             f"* EXCLUDE (credit_seq, {column}), coalesce({column}, 0.0) AS {column}"
         )
-    return rows
+    columns = ", ".join(f"{column.sql} AS {column.name}" for column in all_columns())
+    return rows.project(f"*, {columns}")
 
 
 def session_features(
