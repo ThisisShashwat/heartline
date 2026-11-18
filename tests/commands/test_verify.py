@@ -1,6 +1,8 @@
 """`heartline verify` through the CLI."""
 
 import json
+import math
+from datetime import UTC, datetime
 
 from typer.testing import CliRunner
 
@@ -124,3 +126,77 @@ def test_nothing_is_written_next_to_the_listing(tmp_path):
     path = write_listing(tmp_path, 190)
     verify(path)
     assert [entry.name for entry in tmp_path.iterdir()] == ["listing.json"]
+
+
+def write_export(tmp_path, total, times=TIMES, count=None):
+    """A Hackatime export: whole-second ISO times, and the server's own total in `export_info`."""
+    path = tmp_path / "export.json"
+    rows = [
+        {
+            "id": n,
+            "time": datetime.fromtimestamp(math.floor(t), UTC).isoformat(),
+            "entity": f"/f{n}.py",
+            "type": "file",
+            "category": "coding",
+            "source_type": "direct_entry",
+        }
+        for n, t in enumerate(times)
+    ]
+    info = {
+        "total_heartbeats": len(rows) if count is None else count,
+        "total_duration_seconds": total,
+    }
+    path.write_text(json.dumps({"export_info": info, "heartbeats": rows}))
+    return path
+
+
+def test_a_matching_export_exits_zero_and_names_its_own_total(tmp_path):
+    result = verify(write_export(tmp_path, 190))
+    assert result.exit_code == 0, result.output
+    assert "MATCH: heartline reaches the server's total." in result.output
+    assert ["190", "190.000", "190", "+0"] in table_rows(result.output)
+    assert "server total_duration_seconds" in result.output
+    assert "window" not in result.output  # an export has no window: the total covers every row
+    flat = " ".join(result.output.split())
+    assert "can differ by up to 2 s here" in flat
+
+
+def test_a_difference_the_whole_second_times_explain_is_a_match_that_says_so(tmp_path):
+    # The server summed true times 0.9, 30.1 and 60.2 s after EPOCH, 59.3 s, and said 59. The file
+    # holds 0, 30 and 60, which heartline sums to 60: one second more, and the bound is 1.
+    times = [EPOCH + 0.9, EPOCH + 30.1, EPOCH + 60.2]
+    result = verify(write_export(tmp_path, 59, times))
+    assert result.exit_code == 0, result.output
+    assert "MATCH within the bound: heartline is larger by 1 s" in " ".join(result.output.split())
+    assert ["59", "60.000", "60", "+1"] in table_rows(result.output)
+
+
+def test_a_difference_beyond_the_bound_exits_one_and_says_what_the_bound_was(tmp_path):
+    times = [EPOCH + 0.9, EPOCH + 30.1, EPOCH + 60.2]
+    result = verify(write_export(tmp_path, 57, times))
+    assert result.exit_code == 1
+    assert "DIFFERENT: heartline is larger by 3 s, more than the 1 s the times allow." in (
+        " ".join(result.output.split())
+    )
+    assert "cut short" in " ".join(result.output.split())
+
+
+def test_an_export_that_is_missing_rows_says_so(tmp_path):
+    result = verify(write_export(tmp_path, 190, count=9))
+    assert "warning: export_info says 9 heartbeats but the file has 5 rows" in (
+        " ".join(result.output.split())
+    )
+
+
+def test_json_for_an_export_carries_the_bound(tmp_path):
+    data = json.loads(verify(write_export(tmp_path, 190), "--json").output)
+    assert (data["kind"], data["exact"], data["matches"], data["tolerance_s"]) == (
+        "hackatime-export",
+        True,
+        True,
+        2,
+    )
+    assert data["window"] is None
+    assert (
+        json.loads(verify(write_listing(tmp_path, 190), "--json").output)["kind"] == "hackatime-api"
+    )

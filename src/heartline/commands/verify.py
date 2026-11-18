@@ -1,4 +1,4 @@
-"""`heartline verify`: check the Hackatime engine against the server's total in an API listing."""
+"""`heartline verify`: check the Hackatime engine against the server's total in a file it wrote."""
 
 import json
 from pathlib import Path
@@ -7,15 +7,22 @@ from typing import Annotated
 import typer
 
 from heartline.commands.render import console, fail, plain, span, table
-from heartline.durations.verify import Verification, verify_listing
+from heartline.durations.verify import EXPORT, Verification, verify_file
 from heartline.ingest.runner import IMPORT_ERRORS
 
 LARGER = {True: "heartline", False: "the server"}
+SERVER_TOTAL = {True: "server total_duration_seconds", False: "server total_seconds"}
 
 
 def verify(
-    listing: Annotated[
-        Path, typer.Argument(exists=True, dir_okay=False, help="A saved `/api/v1/my/heartbeats`.")
+    source: Annotated[
+        Path,
+        typer.Argument(
+            exists=True,
+            dir_okay=False,
+            metavar="FILE",
+            help="A saved `/api/v1/my/heartbeats` listing, or a Hackatime export (.json or .zip).",
+        ),
     ],
     timeout: Annotated[
         float | None,
@@ -23,12 +30,14 @@ def verify(
     ] = None,
     as_json: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
 ) -> None:
-    """Does heartline reach the server's total_seconds for the listing? Exit status 1 if not.
+    """Does heartline reach the server's own total for the file? Exit status 1 if not.
 
-    Reads only the file. Nothing is stored and nothing is sent anywhere.
+    A listing has `total_seconds`, an export has `export_info.total_duration_seconds`. An export's
+    times are whole seconds, so a difference up to a stated bound counts as a match. Reads only the
+    file. Nothing is stored and nothing is sent anywhere.
     """
     try:
-        result = verify_listing(listing, timeout)
+        result = verify_file(source, timeout)
     except (ValueError, *IMPORT_ERRORS) as error:
         fail(str(error))
     if as_json:
@@ -40,8 +49,9 @@ def verify(
 
 
 def _print(result: Verification) -> None:
+    export = result.kind == EXPORT
     console().print(plain(_verdict(result)))
-    summary = table(None, "server total_seconds", "heartline s", "heartline whole s", "difference")
+    summary = table(None, SERVER_TOTAL[export], "heartline s", "heartline whole s", "difference")
     summary.add_row(
         str(result.server_s),
         f"{result.computed_s:.3f}",
@@ -49,19 +59,37 @@ def _print(result: Verification) -> None:
         f"{result.difference_s:+d}",
     )
     console().print(summary)
-    console().print(plain(f"window {span(*result.window)} (both ends included)"))
+    if result.window is not None:
+        console().print(plain(f"window {span(*result.window)} (both ends included)"))
     console().print(plain(_rows_line(result)))
     console().print(plain(f"engine hackatime ({result.fidelity}), timeout {result.timeout_s:g} s"))
+    for warning in result.warnings:
+        console().print(plain(f"warning: {warning}"))
+    if export:
+        console().print(plain(_bound_line(result)))
     if not result.matches:
         for line in _causes(result):
             console().print(plain(line))
 
 
 def _verdict(result: Verification) -> str:
-    if result.matches:
+    if result.exact:
         return "MATCH: heartline reaches the server's total."
     larger = LARGER[result.difference_s > 0]
-    return f"DIFFERENT: {larger} is larger by {abs(result.difference_s)} s."
+    size = f"{larger} is larger by {abs(result.difference_s)} s"
+    if result.matches:
+        return f"MATCH within the bound: {size}, and the export's whole-second times allow that."
+    if result.kind == EXPORT:
+        return f"DIFFERENT: {size}, more than the {result.tolerance_s} s the times allow."
+    return f"DIFFERENT: {size}."
+
+
+def _bound_line(result: Verification) -> str:
+    return (
+        f"An export's times are whole seconds and the server summed the full ones, so the totals "
+        f"can differ by up to {result.tolerance_s} s here: 1 s, and 1 s more for each gap above "
+        f"{result.timeout_s - 1:g} s, the timeout less 1 s (docs/durations.md)."
+    )
 
 
 def _rows_line(result: Verification) -> str:
@@ -78,24 +106,34 @@ def _causes(result: Verification) -> list[str]:
     causes = []
     if result.rejected:
         causes.append("Rows were rejected on import, so they are missing from heartline's total.")
-    causes.append(
-        "The server computes the rows and the total from one query, so look at the window, "
-        "whether the file was cut short, and the timeout (try --timeout)."
-    )
+    if result.kind == EXPORT:
+        causes.append(
+            "The server computed the total over exactly the rows it exported, so look at whether "
+            "the file was cut short (see any warning above) and at the timeout (try --timeout)."
+        )
+    else:
+        causes.append(
+            "The server computes the rows and the total from one query, so look at the window, "
+            "whether the file was cut short, and the timeout (try --timeout)."
+        )
     return [f"  - {cause}" for cause in causes]
 
 
 def _as_dict(result: Verification) -> dict:
     return {
         "matches": result.matches,
+        "exact": result.exact,
+        "kind": result.kind,
         "server_s": result.server_s,
         "computed_s": result.computed_s,
         "computed_whole_s": result.computed_whole_s,
         "difference_s": result.difference_s,
-        "window": list(result.window),
+        "tolerance_s": result.tolerance_s,
+        "window": None if result.window is None else list(result.window),
         "heartbeats": result.heartbeats,
         "deleted": result.deleted,
         "rejected": result.rejected,
+        "warnings": list(result.warnings),
         "engine": "hackatime",
         "fidelity": result.fidelity,
         "timeout_s": result.timeout_s,

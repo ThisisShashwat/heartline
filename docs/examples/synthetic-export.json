@@ -1,0 +1,21 @@
+{
+  "export_info": {
+    "exported_at": "2023-11-15T06:00:00+00:00",
+    "date_range": {"start_date": "2023-11-14", "end_date": "2023-11-14"},
+    "total_heartbeats": 11,
+    "total_duration_seconds": 749
+  },
+  "heartbeats": [
+    {"id": 1, "time": "2023-11-14T09:00:00+00:00", "entity": "/src/app.py", "type": "file", "category": "coding", "project": "demo", "language": "Python", "editor": "vscode", "is_write": true, "source_type": "direct_entry"},
+    {"id": 2, "time": "2023-11-14T09:00:30+00:00", "entity": "/src/app.py", "type": "file", "category": "coding", "project": "demo", "language": "Python", "editor": "vscode", "is_write": true, "source_type": "direct_entry"},
+    {"id": 3, "time": "2023-11-14T09:01:00+00:00", "entity": "/src/models.py", "type": "file", "category": "coding", "project": "demo", "language": "Python", "editor": "vscode", "is_write": true, "source_type": "direct_entry"},
+    {"id": 4, "time": "2023-11-14T09:01:30+00:00", "entity": "/src/models.py", "type": "file", "category": "coding", "project": "demo", "language": "Python", "editor": "vscode", "is_write": true, "source_type": "direct_entry"},
+    {"id": 5, "time": "2023-11-14T09:06:30+00:00", "entity": "/src/models.py", "type": "file", "category": "coding", "project": "demo", "language": "Python", "editor": "vscode", "is_write": true, "source_type": "direct_entry"},
+    {"id": 6, "time": "2023-11-14T09:07:00+00:00", "entity": "/src/views.py", "type": "file", "category": "coding", "project": "demo", "language": "Python", "editor": "vscode", "is_write": true, "source_type": "direct_entry"},
+    {"id": 7, "time": "2023-11-14T09:27:00+00:00", "entity": "/src/views.py", "type": "file", "category": "coding", "project": "demo", "language": "Python", "editor": "vscode", "is_write": true, "source_type": "direct_entry"},
+    {"id": 8, "time": "2023-11-14T09:37:00+00:00", "entity": "/src/app.py", "type": "file", "category": "coding", "project": "demo", "language": "Python", "editor": "vscode", "is_write": true, "source_type": "direct_entry"},
+    {"id": 9, "time": "2023-11-14T09:47:00+00:00", "entity": "/src/app.py", "type": "file", "category": "coding", "project": "demo", "language": "Python", "editor": "vscode", "is_write": true, "source_type": "direct_entry"},
+    {"id": 10, "time": "2023-11-14T12:47:00+00:00", "entity": "/src/views.py", "type": "file", "category": "coding", "project": "demo", "language": "Python", "editor": "vscode", "is_write": true, "source_type": "direct_entry"},
+    {"id": 11, "time": "2023-11-14T12:47:30+00:00", "entity": "/src/views.py", "type": "file", "category": "coding", "project": "demo", "language": "Python", "editor": "vscode", "is_write": true, "source_type": "direct_entry"}
+  ]
+}

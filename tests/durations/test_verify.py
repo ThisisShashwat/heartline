@@ -1,6 +1,9 @@
 """Verifying a listing: a synthetic one whose total comes from the spec, and tampered ones."""
 
 import json
+from datetime import UTC, datetime
+from itertools import accumulate
+from math import floor
 
 import pytest
 from hypothesis import HealthCheck, given, settings
@@ -9,7 +12,13 @@ from hypothesis import strategies as st
 from durations.spec import spec_credits
 from factories import EPOCH, TICK, heartbeat_lists
 from heartline.durations.base import server_integer
-from heartline.durations.verify import verify_listing
+from heartline.durations.verify import (
+    EXPORT,
+    LISTING,
+    verify_export,
+    verify_file,
+    verify_listing,
+)
 
 START = EPOCH - 1000
 END = EPOCH + 100_000
@@ -176,3 +185,134 @@ def test_any_listing_with_a_spec_total_matches_and_a_tampered_one_does_not(tmp_p
         tmp_path, times, total + 1 + tick % 3, start=EPOCH - 1, end=EPOCH + 40 * 86_400
     )
     assert not verify_listing(tampered).matches
+
+
+# --- An export: the engine against export_info.total_duration_seconds ---------------------------
+
+
+def iso(seconds):
+    """A time as `Time.at(t).iso8601` writes it: cut down to a whole second."""
+    return datetime.fromtimestamp(floor(seconds), UTC).isoformat()
+
+
+def export(tmp_path, times, total, count=None, info=None):
+    """An export file with whole-second times, and a header saying what the server summed."""
+    path = tmp_path / "export.json"
+    rows = [
+        {key: value for key, value in row(n, iso(t)).items() if key != "deleted_at"}
+        for n, t in enumerate(times)
+    ]
+    header = {"total_heartbeats": len(rows) if count is None else count}
+    header["total_duration_seconds"] = total
+    path.write_text(
+        json.dumps({"export_info": info if info is not None else header, "heartbeats": rows})
+    )
+    return path
+
+
+def test_an_export_with_whole_second_times_matches_exactly(tmp_path):
+    # Gaps 30, 30, 310 and 10: 30 + 30 + 120 + 10 = 190. One gap is above 119 s, so the bound is 2.
+    times = [EPOCH, EPOCH + 30, EPOCH + 60, EPOCH + 370, EPOCH + 380]
+    result = verify_export(export(tmp_path, times, total=190))
+    assert (result.kind, result.window, result.heartbeats) == (EXPORT, None, 5)
+    assert (result.server_s, result.computed_whole_s, result.difference_s) == (190, 190, 0)
+    assert (result.exact, result.matches, result.tolerance_s) == (True, True, 2)
+
+
+def test_a_difference_from_cutting_times_to_whole_seconds_is_a_match_that_shows_it(tmp_path):
+    # True times 0.9, 30.1 and 60.2 s after EPOCH: gaps 29.2 and 30.1, so the server summed 59.3
+    # and reported 59. The export holds 0, 30 and 60, and heartline sums 60: one second more.
+    # No gap is near the cap, so the bound is 1 and the difference is inside it.
+    times = [EPOCH + 0.9, EPOCH + 30.1, EPOCH + 60.2]
+    result = verify_export(export(tmp_path, times, total=59))
+    assert (result.computed_whole_s, result.difference_s) == (60, 1)
+    assert (result.exact, result.matches, result.tolerance_s) == (False, True, 1)
+
+
+def test_a_difference_beyond_the_bound_is_a_mismatch(tmp_path):
+    times = [EPOCH + 0.9, EPOCH + 30.1, EPOCH + 60.2]
+    result = verify_export(export(tmp_path, times, total=57))  # heartline sums 60: 3 s more
+    assert (result.difference_s, result.tolerance_s, result.matches) == (3, 1, False)
+
+
+def test_the_bound_grows_by_one_for_each_gap_near_the_cap(tmp_path):
+    # The times are cut to whole seconds, so the exported gaps are 119, 120, 250 and 10 s. Only the
+    # two above 119 s count, and the bound is 2 + 1. (A true gap of 119.5 s is cut to 119: it is
+    # under the cap in both, so it can not be capped on one side only.)
+    times = [EPOCH, EPOCH + 119.5, EPOCH + 239.5, EPOCH + 489.5, EPOCH + 499.5]
+    result = verify_export(export(tmp_path, times, total=0))
+    assert result.tolerance_s == 3
+
+
+def test_a_gap_cut_to_exactly_the_timeout_counts_toward_the_bound(tmp_path):
+    # True times 0.95, 31.05, 151.95 and 182.05 s after EPOCH. The gaps are 30.1, 120.9 and 30.1,
+    # so the server credits 30.1 + 120 + 30.1 = 180.2 and reports 180. Cut to whole seconds the
+    # times are 0, 31, 151 and 182, the gaps 31, 120 and 31, and heartline credits 182: two more.
+    # The 120.9 s gap became exactly 120 s, so it is not above the timeout, yet it separates two
+    # runs whose cutting errors (+0.9 each) cannot cancel. Counting only gaps above the timeout
+    # would give a bound of 1 and call this a mismatch.
+    times = [EPOCH + 0.95, EPOCH + 31.05, EPOCH + 151.95, EPOCH + 182.05]
+    result = verify_export(export(tmp_path, times, total=180))
+    assert (result.computed_whole_s, result.difference_s) == (182, 2)
+    assert (result.tolerance_s, result.matches) == (2, True)
+
+
+def test_an_export_missing_rows_is_flagged_by_its_own_count(tmp_path):
+    result = verify_export(export(tmp_path, [EPOCH, EPOCH + 30], total=30, count=10))
+    assert any(
+        "export_info says 10 heartbeats but the file has 2 rows" in w for w in result.warnings
+    )
+
+
+def test_an_empty_export_totals_zero(tmp_path):
+    assert verify_export(export(tmp_path, [], total=0)).matches
+    assert not verify_export(export(tmp_path, [], total=7)).matches
+
+
+def test_verify_file_tells_an_export_from_a_listing(tmp_path):
+    times = [EPOCH, EPOCH + 30]
+    assert verify_file(export(tmp_path, times, total=30)).kind == EXPORT
+    assert verify_file(listing(tmp_path, times, total=30)).kind == LISTING
+
+
+@pytest.mark.parametrize(
+    ("info", "message"),
+    [
+        ({}, "export_info has no total_duration_seconds"),
+        ({"total_duration_seconds": 1.5}, "total_duration_seconds is not a whole number"),
+        ({"total_duration_seconds": "190"}, "total_duration_seconds is not a whole number"),
+    ],
+)
+def test_an_export_without_a_usable_total_is_refused(tmp_path, info, message):
+    with pytest.raises(ValueError, match=message):
+        verify_export(export(tmp_path, [EPOCH], total=0, info=info))
+
+
+def test_a_file_that_is_neither_a_listing_nor_an_export_is_refused(tmp_path):
+    path = tmp_path / "other.json"
+    path.write_text(json.dumps([{"time": EPOCH}]))
+    with pytest.raises(ValueError, match="not a Hackatime listing or export"):
+        verify_file(path)
+
+
+@settings(
+    deadline=None, max_examples=60, suppress_health_check=[HealthCheck.function_scoped_fixture]
+)
+@given(
+    start=st.floats(0, 3600),
+    gaps=st.lists(
+        st.one_of(st.floats(0, 4), st.floats(118.0, 122.0), st.floats(0, 400)), max_size=30
+    ),
+)
+def test_the_bound_holds_for_times_cut_to_whole_seconds(tmp_path, start, gaps):
+    # The server summed the true times: the spec on them, as floats and then as a whole number.
+    # heartline sums the same times cut down to whole seconds, as the export wrote them. Their
+    # float totals differ by less than the bound, so the whole-second ones differ by at most it.
+    times = list(accumulate(gaps, initial=EPOCH + start))
+    exact = sum(credit[3] for credit in spec_credits(list(enumerate(times, 1)), 120.0))
+    result = verify_export(export(tmp_path, times, total=server_integer(exact)))
+    assert abs(result.computed_s - exact) < result.tolerance_s
+    assert result.matches
+    # A total off by more than twice the bound can not be explained by cutting times.
+    wrong = server_integer(exact) + 2 * result.tolerance_s + 1
+    assert not verify_export(export(tmp_path, times, total=wrong)).matches

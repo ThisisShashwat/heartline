@@ -44,10 +44,11 @@ by the job (any name is accepted here). Plain and gzipped JSON also open.
  "heartbeats": [ {...}, {...} ]}
 ```
 
-Rows are streamed from `heartbeats.item`. `export_info` is not stored yet: `total_heartbeats` is a
-cross-check on the number of rows read, and `total_duration_seconds` is the server's own total for
-the window, so it could verify the duration engines the way a `hackatime-api` listing does (see the
-note under T012 in the backlog).
+Rows are streamed from `heartbeats.item`. `export_info` is stored in `imports.meta` (T012):
+`total_heartbeats` is checked against the number of rows read (a shortfall is a warning), and
+`total_duration_seconds` is the server's own total over exactly the exported rows, which `heartline
+verify` compares the engine with the way it does a `hackatime-api` listing (T022a). The rows' times
+are whole seconds, so the comparison has a stated bound (docs/durations.md, "Checking an export").
 
 **Rows.** The 27 fields of `HEARTBEAT_EXPORT_FIELDS` plus `time`, `created_at` and `updated_at`:
 

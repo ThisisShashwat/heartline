@@ -192,6 +192,34 @@ timeout (try --timeout).
 
 How to read a result. The server's total is a whole number, so heartline rounds its own float total the same way before comparing (half to the even neighbour, see above). Rows the server had soft-deleted (`deleted_at` set) are left out on import and reported as `deleted`, since the server does not count them either. Any other rejected row is reported too, because it is missing from heartline's total. A match on a real listing is the strongest evidence that the port is right. The engine's SQL already agrees with the query copied from Hackatime's source, so a mismatch most likely comes from the data or the window. One thing no local test can rule out is a difference between the server's Postgres and DuckDB in arithmetic or rounding (architecture.md section 7.3, layer 5).
 
+### Checking an export
+
+A Hackatime export carries an oracle of its own. `export_info.total_duration_seconds` is `duration_seconds` over exactly the rows written (`HeartbeatExportJob` takes the rows and the total from one relation), so `heartline verify` takes an export as well as a listing, tells them apart by their first keys, and runs the engine over every row of the file: there is no window to get wrong. The export's own `total_heartbeats` is checked against the rows read, and a shortfall is printed as a warning, because a file cut short is the first thing that makes the totals differ.
+
+What an export cannot give is exact agreement. Its `time` is written as `Time.at(t).iso8601`, which has no fractional digits, while the server summed the full times. (That is Ruby's default and was read, not seen in a real export. If a real export carries fractions the difference is smaller and the bound below still holds.) So the engine, which sees times cut down to a whole second, can be off by a bounded amount, and `verify` reports a difference inside the bound as a match, with the difference shown:
+
+- **The bound.** Cutting a time down changes it by less than a second. A gap that is not capped changes by the difference of those two cuts, so along a run of uncapped gaps the changes cancel and leave less than 1 s however long the run is. A capped gap, and a gap capped on one side only, adds less than 1 s more and ends the run. So the totals differ by less than `c + 1` seconds, where `c` is the number of gaps capped on either side, and because the cut times are whole seconds that is at most the number of exported gaps above the timeout less 1 s (119 s by default). Both totals are then rounded to whole seconds, and the rounded numbers differ by a whole number below `c + 2`, so by at most `c + 1`. `verify` prints this number as the bound for the file.
+- **How it was checked.** `tests/durations/test_verify.py` builds exports from generated true times (including gaps within a few seconds of the cap), writes them cut to whole seconds, takes the server's number from the executable spec on the true times, and requires the float totals to differ by less than the bound and the whole-second ones to match; a total that is off by more than twice the bound must not. A hand-built case shows that a gap cut to exactly the timeout has to count: a true 120.9 s gap becomes 120 s, two runs either side of it cannot cancel, and the totals differ by 2 s although no exported gap is above the timeout.
+- **What it is worth.** A listing verifies exactly. An export can only be shown not to disagree by more than the bound, and a long history has many gaps over the cap, so the bound grows. Use a listing when you need an exact answer, and an export when you only have the file.
+
+[examples/synthetic-export.json](examples/synthetic-export.json) is the synthetic day as an export, with whole-second times and a `total_duration_seconds` of 749, the number a server could report for times that had fractions: heartline sums the cut times to 750. The bound is 6 (1, and one for each of the five gaps above 119 s), so it is a match with the difference shown (exit status 0):
+
+```text
+$ heartline verify docs/examples/synthetic-export.json
+MATCH within the bound: heartline is larger by 1 s, and the export's whole-second times allow that.
+┌───────────────────────────────┬─────────────┬───────────────────┬────────────┐
+│ server total_duration_seconds │ heartline s │ heartline whole s │ difference │
+├───────────────────────────────┼─────────────┼───────────────────┼────────────┤
+│ 749                           │ 750.000     │ 750               │ +1         │
+└───────────────────────────────┴─────────────┴───────────────────┴────────────┘
+11 heartbeats counted
+engine hackatime (reference-sql), timeout 120 s
+An export's times are whole seconds and the server summed the full ones, so the totals can differ by up to 6 s here: 1 s, and 1 s
+more for each gap above 119 s, the timeout less 1 s (docs/durations.md).
+```
+
+A difference beyond the bound exits with status 1, as for a listing, and says how large the bound was.
+
 ## Limits of this page
 
 - The example day has no change of project and no midnight, so it does not show the `split` outcome of the Wakapi engine (a duration cut at local midnight or on a change of project, file extension and so on). `tests/commands/test_durations.py` has a comparison that does.
