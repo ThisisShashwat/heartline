@@ -45,3 +45,6 @@ src/heartline/web/static/
 web/e2e-output/
 web/test-results/
 web/playwright-report/
+
+# The built documentation site (uv run sphinx-build -W --keep-going -b html docs site)
+site/

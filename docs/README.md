@@ -2,7 +2,7 @@
 
 Read these in order to get caught up:
 
-1. [../CLAUDE.md](../CLAUDE.md): the purpose of the repo and the rules every agent follows.
+1. `CLAUDE.md` in the repository root: the purpose of the repo and the rules every agent follows.
 2. [project.md](project.md): what heartline is, who it is for, and its scope.
 3. [architecture.md](architecture.md): how heartline is built: research findings, schema, storage, engines, tests, privacy. Written by T001 and binding for later workers.
 4. [formats.md](formats.md): each input format: container, layout, field mapping, rejects, quirks and what is unverified. A section is added by the item that writes the reader.
@@ -23,6 +23,11 @@ Read these in order to get caught up:
 19. [scheduling.md](scheduling.md): how workers are launched, logged and recovered.
 20. [privacy.md](privacy.md): what leaves the machine when you export, what is pseudonymised, what stays identifying, how to share safely and what never to share. Its tables, lists and examples are checked against the code by `tests/privacy/test_doc.py`. Written by T058.
 21. [synthetic.md](synthetic.md): `heartline synth`, the synthetic data generator for tests and demos: how its files say they are not real data, the three profiles (`human`, `autonomous`, `prompted`), everything they assume and how their features differ. Held to the code by `tests/synth/test_doc.py` and `test_profiles.py`. Written by T059, extended by T060.
+
+22. [guide/index.md](guide/index.md): the user guide: install, import, durations, sessions, flags, features, privacy, the dashboard and the API. Every command in it is run by `tests/test_guide.py`, and where it shows output the test checks it. Written by T064.
+23. [releasing.md](releasing.md): the release checklist, the steps only the author can take (the license, the repository's address, publishing) and the coverage gate. Written by T065. The changes of each version are in `CHANGELOG.md` in the repository root.
+
+The documentation site is built from this folder with `uv run sphinx-build -W --keep-going -b html docs site` (T063, decisions.md). `index.md` is its home page and holds the table of contents; this file is the same list in reading order, for GitHub, and a test fails when a page is in neither.
 
 Ground truth for the dataset:
 - `runs.jsonl` has one start line and one end line per agent run (UTC times, claude and wakatime-cli versions, session id).

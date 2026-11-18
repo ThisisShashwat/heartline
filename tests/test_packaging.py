@@ -55,7 +55,9 @@ class TestTheMetadata:
         assert len(metadata["Summary"]) > 40
 
     def test_the_long_description_is_the_readme(self, metadata):
-        assert metadata.get_payload().strip() == (ROOT / "README.md").read_text("utf-8").strip()
+        # A checkout with CRLF line ends (Windows with autocrlf) puts them in the wheel as well.
+        payload = metadata.get_payload().replace("\r\n", "\n").strip()
+        assert payload == (ROOT / "README.md").read_text("utf-8").replace("\r\n", "\n").strip()
         assert metadata["Description-Content-Type"] == "text/markdown"
 
     def test_every_classifier_is_one_a_package_index_accepts(self):

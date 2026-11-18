@@ -55,6 +55,11 @@ dev = [
     "syrupy>=7.0.2",
     "trove-classifiers>=2026.9.21.13",
 ]
+docs = [
+    "furo>=2025.12.19",
+    "myst-parser>=5.2.0",
+    "sphinx>=9.1.1",
+]
 oracle = [
     "psycopg[binary]>=3.3.9",
 ]
@@ -130,3 +135,24 @@ src = ["src", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "C4", "PT", "RUF"]
+
+[tool.uv]
+# `uv sync` installs the test tools and the documentation tools. The Postgres driver of the oracle
+# tests is the optional group `oracle` (`uv sync --group oracle`).
+default-groups = ["dev", "docs"]
+
+[tool.coverage.run]
+source = ["heartline"]
+# Line coverage through sys.monitoring: with the default tracer the Hypothesis tests that build
+# lists in Python ran about 7 times slower (run 018, branch coverage). Branch coverage is not
+# available on this core for Python 3.12.
+core = "sysmon"
+branch = false
+
+[tool.coverage.report]
+# Measured on 2026-11-18 (run 018): 99.33 percent of 5,334 statements, with the browser tests,
+# the Postgres tests and two platform tests skipped. The gate sits a little under that so a drop
+# fails it and a few lines that only one operating system runs do not. docs/releasing.md.
+fail_under = 98
+show_missing = true
+skip_covered = true

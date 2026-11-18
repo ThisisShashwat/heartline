@@ -69,6 +69,7 @@ def test_the_tests_run_on_linux_macos_and_windows(workflow):
         ("lint", "uv run ruff format --check ."),
         ("lint", "uv run lint-imports"),
         ("test", "uv run pytest"),
+        ("test", "uv run pytest --cov"),
         ("frontend", "npm --prefix web test"),
         ("frontend", "npm --prefix web run build"),
         ("wheel", "uv build"),

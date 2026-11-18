@@ -1,0 +1,83 @@
+# Changelog
+
+What changed in each version of heartline, in the style of [Keep a Changelog](https://keepachangelog.com/).
+The version is the one in `pyproject.toml`; nothing here has been published (`docs/releasing.md` is
+the checklist and says what is still undecided).
+
+## [Unreleased]
+
+Nothing yet.
+
+## [0.1.0] (not released)
+
+The first version. Everything below is new. Where a claim rests on something that could not be checked
+against real data, the page it points to says so.
+
+### Import
+
+- `heartline import` reads five formats: a Hackatime export, a Hackatime API listing, a WakaTime data
+  dump (with an optional user-agents file), the JSON of `wakatime-cli --print-offline-heartbeats`, and
+  the files `heartline synth` writes. A zip, a gzip or plain JSON, detected from the first bytes.
+- Rows are validated one by one. A row that fails is stored with its position and every reason, never
+  dropped and never a crash. A second import of the same file inserts nothing; two sources that cover the
+  same hours under one subject are refused unless `--allow-overlap`.
+- `heartline inspect stats|head|rejects` and `heartline db init|info`.
+- The user agent of a heartbeat is parsed as Hackatime's own parser does, for the editor, the operating
+  system and the AI model.
+
+### Duration engines
+
+- Three engines, each labelled with how sure we are of it: `hackatime` (Hackatime's own SQL, copied from
+  its source, gives the same totals on every input tested), `wakatime` (documented, not checked against
+  the server) and `wakapi` (ported from its Go code).
+- `heartline durations` (grouped by project, language, day and more, with scopes and a window),
+  `durations compare A B` (why two engines differ, heartbeat by heartbeat), `heartline days` (daily totals
+  and the streak as Hackatime counts them) and `heartline verify` (against a server's listing, or an
+  export's own total, within a stated bound).
+
+### Sessions
+
+- `heartline sessions` (credit per engine inside each session), `heartline breakdown` (two attributions,
+  with a line saying what the split lost) and `heartline gaps` (a histogram and the longest gaps).
+
+### Claude Code transcripts
+
+- `heartline transcripts predict` reads a directory of Claude Code transcripts and stores the heartbeats
+  the plugin should make from them, following the rules in `docs/claude-parser-rules.md`.
+- `heartline runs load|validate` saves labelled runs and compares predicted heartbeats with observed ones.
+  The comparison has only been run on synthetic data: no real export was available.
+
+### Features and flags
+
+- 33 per-session features (timing, prompts and tokens, entity switching, time of day) in SQL, exported
+  to Parquet by `heartline features export`, redacted by default, with run labels and a split by run.
+- Ten explainable flags, each with what else could explain it, thresholds in a TOML file and a
+  Markdown or JSON report that does not change between runs. Flags are evidence and not verdicts. The
+  default thresholds are judgement, not measured.
+
+### Interfaces
+
+- A single set of options (`--db`, `--subject`, `--tz`, `--json`) for every command, one `error:` line
+  and exit status 1 for a bad input.
+- `heartline serve`: a read-only local API and a dashboard (overview, a zoomable timeline, a session's
+  flags and features, a runs view), served from the package.
+
+### Privacy
+
+- `heartline privacy init|export|scan`: pseudonyms keyed by a secret salt, paths kept in shape, time
+  shifted by whole weeks, a leak scan that blocks an export that fails it. Pseudonymised is not
+  anonymous, and `docs/privacy.md` says what stays identifying.
+
+### Shipping
+
+- `heartline synth`: made-up Hackatime exports of three profiles (`human`, `autonomous`, `prompted`),
+  marked as synthetic inside the file and stored as such.
+- A wheel that carries the dashboard, a CI workflow (not yet run on GitHub), a Postgres job that checks
+  Hackatime's SQL on a real Postgres (not yet run), this documentation site and a user guide whose
+  commands are run by the test suite.
+
+### Known limits
+
+- No real Hackatime export, WakaTime dump or transcript has been used: every fixture is synthetic, and
+  `docs/architecture.md` section 11 lists what is unverified and what would settle it.
+- The license is not chosen, so the package carries none.

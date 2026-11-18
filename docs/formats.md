@@ -38,7 +38,7 @@ by the job (any name is accepted here). Plain and gzipped JSON also open.
 
 **Layout.** One object, `export_info` first:
 
-```json
+```text
 {"export_info": {"exported_at": "...", "date_range": {"start_date": "...", "end_date": "..."},
                  "total_heartbeats": 0, "total_duration_seconds": 0},
  "heartbeats": [ {...}, {...} ]}

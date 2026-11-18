@@ -78,7 +78,11 @@ jobs:
       - if: runner.os == 'Linux'
         run: npm --prefix web run e2e:install
       - run: uv sync --locked
-      - run: uv run pytest
+      # The coverage gate (pyproject.toml) is checked on one operating system.
+      - if: runner.os == 'Linux'
+        run: uv run pytest --cov
+      - if: runner.os != 'Linux'
+        run: uv run pytest
 
   wheel:
     name: Wheel and clean-environment smoke test

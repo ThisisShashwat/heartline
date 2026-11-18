@@ -126,36 +126,36 @@ Container is detected by magic bytes (`PK\x03\x04` zip, `1f 8b` gzip), not by fi
 
 ## 4. Package layout
 
-`uv init --package` src layout. The distribution and the import package are both `heartline`. The CLI entry point is `heartline = "heartline.cli:app"`.
+`uv init --package` src layout. The distribution and the import package are both `heartline`. The CLI entry point is `heartline = "heartline.cli:app"`. Each line below lists the modules of a package between braces and its sub-folders after them; `tests/test_layout_doc.py` fails when the list and the folder differ.
 
 ```
 src/heartline/
   __init__.py        __version__, read from package metadata (pyproject.toml is the single source)
   cli.py             Typer root app: global options, registers command groups, no logic
-  commands/          thin Typer modules, one per group: db, importing, inspect, durations,
-                     sessions, transcripts, features, flags, runs, serve (T046), privacy, synth;
-                     options.py holds the shared option types (--db)
-  model/             heartbeat.py (pydantic Heartbeat, normalize_time), vocab.py (categories, types)
-  store/             connect.py, migrate.py, info.py, migrations/NNNN_*.sql, insert.py,
-                     imports.py, sql/*.sql (queries too long to inline), queries.py
-  ingest/            container.py (zip/gzip/plain), stream.py (ijson), detect.py, useragent.py,
-                     formats/{hackatime_export,hackatime_api,wakatime_dump,wakatime_cli}.py,
-                     runner.py (file -> parsed batches -> store)
-  durations/         base.py (EngineParams, DurationEngine), registry.py, hackatime.py,
-                     wakatime.py, wakapi.py, scopes.py (named predicates), scoped.py (narrow by
-                     scope and window), render.py (fill the SQL templates), sql/*.sql (the ports),
-                     reference/*.sql (vendored), report.py (totals for the CLI), compare.py
-  sessions/          sessionize.py, metrics.py, breakdown.py, days.py, gaps.py
-  transcripts/       claude.py (JSONL reader), predict.py, runs.py (runs.jsonl), verify.py
-  features/          registry.py, groups/*.py, assemble.py, export.py (Parquet)
-  flags/             registry.py, rules/*.py (SQL templates), evaluate.py, thresholds.py
-                     (heartline.toml), report.py (Markdown and JSON)
-  privacy/           pseudonymize.py, export.py, scan.py
-  synth/             generator.py (the registry of profiles, `write_export`), rows.py (an export
-                     row from a profile's dict), human.py (the `human` profile; T060 adds more)
-  web/               app.py (FastAPI), routes/*.py, static/ (built frontend, not committed)
+  commands/          {breakdown, days, db, durations, features, flags, gaps, globals, group, importing, inspect, opening, options, privacy, redaction, render, runs, serve, sessions, synth, transcripts, verify}
+                     thin Typer modules, one per command or group; globals, group, opening, options,
+                     redaction and render are the helpers they share
+  model/             {heartbeat, time, vocab}
+                     the pydantic Heartbeat, normalize_time, the category and type vocabulary
+  store/             {connect, imports, info, insert, migrate, queries}  migrations/ sql/
+                     DuckDB: schema, dedupe insert, import bookkeeping, queries too long to inline
+  ingest/            {container, detect, rows, runner, stream, useragent}  formats/
+  ingest/formats/    {hackatime_api, hackatime_export, synthetic, wakatime_cli, wakatime_dump}
+  synth/             {ai, autonomous, clock, generator, human, prompted, rows}
+                     the synthetic generator and its three profiles
+  durations/         {base, by_day, compare, hackatime, registry, render, report, scoped, scopes, verify, wakapi, wakatime}  reference/ sql/
+                     the three engines, scopes, compare and verify; reference/ is Hackatime's SQL
+  sessions/          {breakdown, days, gaps, metrics, sessionize, timeline}  sql/
+  transcripts/       {claude, counting, lenient, lines, predict, relabel, runreport, runs, store, tree, useragent, verify}
+  features/          {assemble, export, labels, registry, split}  groups/
+  features/groups/   {entity, prompt, timeofday, timing}
+  flags/             {evaluate, registry, report, thresholds}  rules/
+  flags/rules/       {activity, clock, timing}
+  privacy/           {export, fields, pseudonymize, salt, scan, sessions, tables, useragent}
+  web/               {app, deps, frontend, models, params}  routes/  static/ (built frontend, not committed)
+  web/routes/        {database, durations, features, flags, heartbeats, runs, sessions}
 web/                 frontend source (Vite, React, TypeScript), repo root, outside the Python package
-tests/               mirrors src/heartline; tests/fixtures/<format>/; tests/golden/
+tests/               mirrors src/heartline; synthetic fixtures in tests/fixtures/<format>/, syrupy goldens in __snapshots__/ beside the test
 docs/
 ```
 
@@ -260,7 +260,7 @@ T008 then moved the two time normalisations out of `clean_row` into field valida
 
 ## 6. Libraries
 
-Versions are the ones resolved on 2026-11-18. A library is added to `pyproject.toml` by the first item that needs it, not before. Today only `typer`, `pytest` and `ruff` are installed.
+Versions are the ones resolved on 2026-11-18. A library is added to `pyproject.toml` by the first item that needs it, not before. Added since the table was written: `psycopg[binary]` in the optional group `oracle` (T062, the Postgres oracle tests), `pyyaml` and `check-jsonschema` (dev, T062, to read the CI file), `trove-classifiers` (dev, T061, to check the package's classifiers) and the `docs` group (T063).
 
 | Need | Choice | Why | Rejected |
 |---|---|---|---|
@@ -274,7 +274,7 @@ Versions are the ones resolved on 2026-11-18. A library is added to `pyproject.t
 | Frontend (milestone 7) | Vite 8.3.8, React 19.3.1, **TypeScript 5.9.3 (not 7.0.2, T048: `openapi-typescript` cannot run on 7)**, vitest 5.1.1 with jsdom and Testing Library, openapi-typescript 7.13.0 with openapi-fetch 0.17.0, ECharts 6.1.0 (T050, only the canvas renderer, the custom and scatter charts, grid, tooltip and `dataZoom`, loaded as its own chunk) | ECharts draws on canvas, has `dataZoom` and a `large` mode, and supports custom series for session bands. React is chosen because it is the most familiar stack to later workers. T048 built it: the versions work together except TypeScript 7 (decisions.md, "The frontend toolchain"). | uPlot (great line charts, no bands), vis-timeline (DOM-based, tends to struggle with tens of thousands of items, not tested here), Plotly.js (large bundle), raw D3 (more code to write), Vue or Svelte (no gain) |
 | Tests | pytest 9.2.0, hypothesis 6.170.15, syrupy 7.0.2 (snapshots for goldens), pytest-cov 7.1.0, import-linter 2.16 | Section 8. | unittest, hand-rolled golden helpers |
 | Lint and format | ruff 0.17.5, already configured | One tool for both. | black, isort, flake8 |
-| Docs site (milestone 9) | decide in T063 | `mkdocs-material` resolves to 9.8.1, but I recall its maintainers moving to a successor project in late 2025. That is from memory and unverified, so check before choosing. | choosing now |
+| Docs site (milestone 9) | Sphinx 9.1.1 with MyST-Parser 5.2.0 and Furo 2025.12.19 (T063) | `mkdocs-material` went into maintenance mode on 2025-11-05 (checked, run 018), so it was not chosen. Sphinx is mature, MyST reads the pages as CommonMark the way GitHub does, and `sphinx-build -W` fails on a broken link or an orphan page. | `mkdocs-material` (maintenance mode), MkDocs 1.6.1 (a 2.0 rewrite pending), Zensical 0.1.2 (beta, and it uses a different Markdown dialect from the pages), see decisions.md |
 
 Deliberately not added: a logging framework (stdlib `logging` only), a config library (CLI options and env vars are enough), an ORM (SQL is the product), retry helpers, `orjson` (add only if profiling shows `json` is the bottleneck), `platformdirs`.
 
@@ -360,11 +360,11 @@ Five layers, strongest last. A layer a worker cannot build is stated, not skippe
 
 ## 8. Test strategy
 
-Gate before every commit: `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .`. Tests run offline, deterministically, in well under a minute, and never touch real data.
+Gate before every commit: `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .`. Tests are deterministic and never touch real data. The default suite takes about 13 minutes on the development machine (2,858 tests in run 018; the Hypothesis and database-heavy files dominate, and `uv run pytest tests/<folder>` is the loop while working). It does not need the network except for the wheel tests: `uv build` fetches the build backend and the clean-environment smoke test installs the dependencies from the package index (`tests/test_packaging.py`; uv's cache serves them after the first run, an unreachable index makes the smoke test skip, saying why, and `uv build` fail). The browser tests skip, saying why, without Playwright's Chromium.
 
 **Ground rules.**
 - A `conftest.py` autouse fixture makes `socket.socket.connect` raise, so a test that tries the network fails loudly.
-- Every database test gets its own DuckDB file under `tmp_path`. No shared state.
+- Every database test gets its own database: an in-memory connection (the `con` fixture) or a DuckDB file under `tmp_path`. No shared state; a module-scoped database (`shared`) exists only for Hypothesis tests, which cannot take a function-scoped fixture, and empties its table before each example.
 - Fixtures are synthetic and say so. Each `tests/fixtures/<format>/README.md` states what the fixture is shaped from (the source file and commit from section 1) and lists which fields are `?` readings. Real exports are never committed. The `.gitignore` already blocks `*.duckdb` and `/data/`.
 - Containers (zip, gzip) are built from the plain JSON fixtures at test time in `tmp_path`, so the repo holds only text.
 - `tests/factories.py` has `heartbeat(**overrides)` and the Hypothesis strategies (`dyadic_times()`, `heartbeat_lists()`).
@@ -380,13 +380,14 @@ Gate before every commit: `uv run pytest`, `uv run ruff check .`, `uv run ruff f
    - Privacy: the pseudonymiser is deterministic, collision-free on the test sample, keeps path depth and the final extension, and engine credits, sessions and feature vectors are unchanged by redaction and by a shift of whole weeks (`tests/privacy/test_invariance.py`, T057).
 4. **CLI tests** run in process with Typer's `CliRunner` against a temp database, asserting exit code, output and database state.
 5. **Architecture tests**: the import-linter contracts from section 4, and a schema-sync test (pydantic `Heartbeat` fields against `information_schema.columns`).
-6. **Web**: FastAPI `TestClient` against a temp database. Frontend: vitest unit tests. A smoke test checks that the built `index.html` ships in the wheel.
+6. **Web**: FastAPI `TestClient` against a temp database. Frontend: vitest unit tests (`npm --prefix web test`), and Playwright tests of the built dashboard in Chromium (`tests/web/test_browser.py` runs them under pytest). The wheel tests check that the built `index.html` and every asset it loads ship in the wheel.
 7. **Slow tests** carry `@pytest.mark.slow` and are excluded by default (`-m "not slow"` in `addopts`, marker registered because `--strict-markers` is on). They hold the benchmarks in `tests/benchmarks/` and assert only generous ceilings, and each prints its numbers. Run them with `uv run pytest -m slow -s tests/benchmarks`. `HEARTLINE_BENCH_ROWS` sets the stored row count of the insert benchmark (default 5 million, 500,000 is a quick check that takes about 30 s). The msgspec comparison skips unless msgspec is supplied: `uv run --with msgspec pytest -m slow -s tests/benchmarks/test_validation_alternatives.py`. Pytest's output file only shows progress lines in batches when run in the background, so read it a minute after it starts.
-8. **Optional Postgres oracle** (section 7.3), skipped unless `HEARTLINE_PG_DSN` is set.
+8. **Optional Postgres oracle** (section 7.3), skipped unless `HEARTLINE_PG_DSN` is set (`tests/oracle/`).
+9. **Release and documentation tests**, which hold files that are not code to the code: `tests/test_packaging.py` (the built wheel's metadata and files, and a clean-environment run of it), `tests/test_ci.py` (the CI workflow), `tests/test_docs_site.py` (the documentation site builds strictly, no broken internal link), `tests/test_guide.py` (every command of the user guide and the README is run and its shown output compared), `tests/test_doc_commands.py` (no page names a command or option that does not exist), `tests/test_layout_doc.py` (section 4's layout), `tests/test_releasing.py` (the release checklist) and, per page, `tests/test_docs.py` and the `test_doc.py` files beside the packages.
 
 **Hypothesis settings.** A `ci` profile with `derandomize=True` and 200 examples, a local default of 100. The `.hypothesis/` directory is gitignored. A failing example found by Hypothesis becomes an explicit `@example(...)` in the same commit that fixes it.
 
-**Coverage.** `pytest-cov` reports only. Target 90% for `durations/`, `ingest/` and `privacy/`. No repo-wide gate until T065.
+**Coverage.** `uv run pytest --cov` measures `src/heartline` (line coverage through `sys.monitoring`, because the default tracer made the Hypothesis tests about 7 times slower and has no cheaper branch mode on Python 3.12) and fails below `fail_under` in `pyproject.toml`, 98 percent (T065, run 018). Measured that day: 99.33 percent of 5,334 statements, and per package `durations`, `features`, `privacy`, `sessions`, `synth`, `web` and `model` at 100, `ingest` 96.8, `store` 98.9, `flags` 99.2, `commands` 99.5 and `transcripts` 99.7, so the earlier target of 90 percent for `durations/`, `ingest/` and `privacy/` is met. Branch coverage was not measured. CI checks the gate on Linux only.
 
 **First contact with real files is the biggest risk.** Every parser here was written from reading source code, not from a real file. When a worker or the user runs `heartline import` on a real export, the result must be zero rejects or each reject explained. Every surprise goes into `docs/formats.md` (created in T008) together with a minimal synthetic fixture that reproduces it.
 
@@ -463,24 +464,32 @@ Gate before every commit: `uv run pytest`, `uv run ruff check .`, `uv run ruff f
 
 ## 11. Unverified items and parked work
 
-Each item names what settles it.
+Each item names what settles it. **Status** is `settled` (with where) or `open` (with why it is still open); it was reconciled with the code and the docs in T066 (run 018). Nothing here has been checked against a real Hackatime, WakaTime or Claude Code export, because the repository has none.
 
-| Item | Settled by |
-|---|---|
-| Hackatime export `time` carries whole seconds only (inferred from Ruby's `iso8601` default) | a real export, T008 |
-| WakaTime dump layout (`days[].heartbeats[]`), compression, and the `?` cells in section 3 | a real dump, T010 |
-| `/api/v1/my/heartbeats` JSON shape, and that `total_seconds` equals R1 over the listing's window | a real listing, T011 and T022 |
-| `HeartbeatExclusion.visibility_predicate` effect on totals | read in T015a from the vendored model (section 7.2): hidden rows are absent from the rows and from the totals the server produces, the export included. `user.heartbeats` is a plain `has_many` (`app/models/user.rb`, run 006), so the premise holds |
-| `no_ai_coding` predicate in `stats_controller.rb` | settled in T016b for the `total_seconds` request (`category != 'ai coding'`, section 7.2). The `boundary_aware` request is a different function and the `WakatimeService` branch is not vendored, so what `no_ai_coding` does there is still open |
-| Postgres `float8::integer` rounding and window semantics versus DuckDB | settled in T062 (run 018) on PostgreSQL 16.2: the oracle tests (section 7.3 layer 5) pass on 13 goldens and properties, rounding and `AT TIME ZONE` in four zones included. Not checked on another version; the CI job repeats it on 17 once the repository has a remote |
-| WakaTime server algorithm, including whether the boundary is `<` or `<=` | cannot be settled, only documented |
-| ijson C backend wheel on Windows | settled in T007: wheel installs, `yajl2_c` active (Windows 10, CPython 3.12) |
-| Dedupe by anti-join versus a primary key at 5 million rows | settled in T006 (anti-join) and T006b (time range), section 5 |
-| `ai_session` equals the Claude `session_id` | T028 and T034 |
-| Frontend toolchain compatibility (TypeScript 7, Vite 8, React 19, ECharts 6) | settled for TypeScript, Vite, React and Vitest in T048: all work except TypeScript 7 (`openapi-typescript` crashes on it), so 5.9.3 is pinned. ECharts 6.1.0 was checked in T050: it installs with no peer dependencies and draws the timeline (modular import, 548 kB as its own chunk, 185 kB gzipped) |
-| Docs-site tool (mkdocs-material maintenance status) | T063 |
-| DuckDB 2.0 storage format version: the guide says 69, this build wrote 999 for `latest` and `v2.0.0` | the DuckDB docs or a DuckDB maintainer. The rest of `storage_compatibility_version` is settled in section 5 (T004) |
-| License for the package | the user. No LICENSE file is added until the user chooses. T061 lists this in the worklog as a question |
+| Item | Status | What settles it, or how it was settled |
+|---|---|---|
+| Hackatime export `time` carries whole seconds only (inferred from Ruby's `iso8601` default) | open | a real export. The reader accepts fractions too, and `whole_second_times` never triggers on this format because of it |
+| WakaTime dump layout (`days[].heartbeats[]`), compression, and the `?` cells in section 3 | open | a real dump |
+| `/api/v1/my/heartbeats` JSON shape, and that `total_seconds` equals R1 over the listing's window | open | a real listing. The route and its parameters were read from Hackatime's controller and routes (run 006 and 007), and `heartline verify` is built to settle the rest |
+| `HeartbeatExclusion.visibility_predicate` effect on totals | settled | read in T015a from the vendored model (section 7.2): hidden rows are absent from the rows and from the totals the server produces, the export included. `user.heartbeats` is a plain `has_many` (`app/models/user.rb`, run 006), so the premise holds |
+| `no_ai_coding` predicate in `stats_controller.rb` | settled for one request, open for the rest | settled in T016b for the `total_seconds` request (`category != 'ai coding'`, section 7.2). The `boundary_aware` request is a different function and the `WakatimeService` branch is not vendored, so what `no_ai_coding` does there is open |
+| Postgres `float8::integer` rounding and window semantics versus DuckDB | settled on PostgreSQL 16.2 | T062 (run 018): the oracle tests (section 7.3 layer 5) pass on 13 goldens and properties, rounding and `AT TIME ZONE` in four zones included. Not checked on another version; the CI job repeats it on 17 once the repository has a remote |
+| WakaTime server algorithm, including whether the boundary is `<` or `<=` | open, cannot be settled | only documented. The engine is labelled `documented` everywhere it is shown |
+| ijson C backend wheel on Windows | settled | T007: wheel installs, `yajl2_c` active (Windows 10, CPython 3.12) |
+| Dedupe by anti-join versus a primary key at 5 million rows | settled | T006 (anti-join) and T006b (time range), section 5 |
+| `ai_session` equals the Claude `session_id` | open | T034 built the check (`heartline runs validate`) and the code was read, but no observed export exists, so it is unmeasured: T034b |
+| The predictor's precision and recall against observed heartbeats | open | T034b, a real export of a run window |
+| Frontend toolchain compatibility (TypeScript 7, Vite 8, React 19, ECharts 6) | settled | T048 and T050: all work except TypeScript 7 (`openapi-typescript` crashes on it), so 5.9.3 is pinned. ECharts 6.1.0 installs with no peer dependencies and draws the timeline |
+| Docs-site tool (mkdocs-material maintenance status) | settled | T063 (run 018): maintenance mode since 2025-11-05, so Sphinx with MyST and Furo; decisions.md has the comparison |
+| DuckDB 2.0 storage format version: the guide says 69, this build wrote 999 for `latest` and `v2.0.0` | open | the DuckDB docs or a DuckDB maintainer. The rest of `storage_compatibility_version` is settled in section 5 (T004) |
+| The default thresholds of the ten flags | open, judgement | measured against real data, which does not exist here (docs/flags.md and decisions.md say each is a default and not a measurement) |
+| The privacy defaults: the 10 character extension rule, `~` for a home directory, the fixed operating system and architecture lists, the scan's 4 character minimum and no override | open, judgement | a real export, and the author's view on whether a scan hit needs an override |
+| The synthetic profiles' numbers (`human`, `autonomous`, `prompted`) | open, invented | they are invented and say so; nothing in the repository was measured from a person or an agent |
+| What `active_hours_fraction` should mean (T038 built it as the share of the 24 local clock hours with a heartbeat) | open | the author's answer to the worklog's question |
+| Whether the dashboard's gap blocks should be drawn across the nights (T050c) | open | the author's answer to the worklog's question |
+| License for the package | open, the author's | no LICENSE file is added until the author chooses. docs/releasing.md lists it as the first blocking step, and `tests/test_packaging.py` keeps the metadata and the file in step once there is one |
+| Project URLs, the repository's address, the package name on PyPI | open, the author's | docs/releasing.md |
+| The CI workflow | open, never run | the first push to a remote (docs/releasing.md); `tests/test_ci.py` only reads it |
 
 **Parked: reading the raw wakatime-cli offline queue (`offline_heartbeats.bdb`).** It is a bbolt file. No maintained Python reader was found, and the queue only holds heartbeats that have not been sent yet. `wakatime-cli --print-offline-heartbeats N` already prints it as JSON that the `wakatime-cli-json` reader accepts. If a raw reader is ever wanted: write a minimal read-only bbolt page parser and validate it against a `.bdb` taken from wakatime-cli's own test data, if such a file exists at the pinned tag (unchecked).
 
