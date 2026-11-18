@@ -11,7 +11,8 @@ Read these in order to get caught up:
 7. [worklog.md](worklog.md): the chronological log of every run, with failures and reasons.
 8. [decisions.md](decisions.md): decisions and rejected options.
 9. [hackatime-tracking.md](hackatime-tracking.md): how Claude Code time reaches Hackatime. This shapes how the whole run is organized.
-10. [scheduling.md](scheduling.md): how workers are launched, logged and recovered.
+10. [claude-parser-rules.md](claude-parser-rules.md): the rules by which a Claude Code transcript becomes heartbeats, traced to wakatime-cli and plugin code with line numbers, and what is unverified. The spec for the transcript predictor (T029 to T032). Written by T028.
+11. [scheduling.md](scheduling.md): how workers are launched, logged and recovered.
 
 Ground truth for the dataset:
 - `runs.jsonl` has one start line and one end line per agent run (UTC times, claude and wakatime-cli versions, session id).
