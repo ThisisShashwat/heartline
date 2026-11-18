@@ -5,7 +5,7 @@ import json
 import pytest
 from typer.testing import CliRunner
 
-from factories import EPOCH
+from factories import EPOCH, KOLKATA_MIDNIGHT
 from heartline.cli import app
 
 runner = CliRunner(env={"COLUMNS": "200"})
@@ -334,6 +334,87 @@ class TestCompare:
         result = compared(path, "hackatime", "wakatime")
         assert result.exit_code == 1
         assert "pass --subject: found one, two" in result.output
+
+
+@pytest.fixture(scope="module")
+def kolkata_db(tmp_path_factory):
+    """Heartbeats 60 and 30 s before and 30 and 90 s after the midnight that starts 15 November
+    2023 in Kolkata, which is 18:30:00Z on the 14th."""
+    folder = tmp_path_factory.mktemp("kolkata")
+    source = folder / "heartbeats.json"
+    source.write_text(
+        json.dumps(
+            [
+                {
+                    "time": KOLKATA_MIDNIGHT + at,
+                    "entity": f"/f{n}.py",
+                    "type": "file",
+                    "project": "a",
+                }
+                for n, at in enumerate((-60, -30, 30, 90))
+            ]
+        )
+    )
+    path = folder / "kolkata.duckdb"
+    result = runner.invoke(app, ["import", str(source), "--subject", "me", "--db", str(path)])
+    assert result.exit_code == 0, result.output
+    return path
+
+
+class TestBoundsInTheZone:
+    # Hackatime at 120 s over the four heartbeats: gaps 30, 60 (across local midnight) and 60.
+    def test_a_date_starts_that_day_in_the_zone(self, kolkata_db):
+        # From Kolkata midnight on: the rows at +30 and +90 and the gap of 60 between them.
+        result = durations(kolkata_db, "--since", "2023-11-15", "--tz", "Asia/Kolkata")
+        assert ["2", "60.000", "60", "0.000"] in table_rows(result.output)
+
+    def test_until_a_date_stops_at_that_midnight(self, kolkata_db):
+        # Before Kolkata midnight: the rows at -60 and -30 and the gap of 30.
+        result = durations(kolkata_db, "--until", "2023-11-15", "--tz", "Asia/Kolkata")
+        assert ["2", "30.000", "30", "0.000"] in table_rows(result.output)
+
+    def test_without_a_zone_the_same_date_is_midnight_utc(self, kolkata_db):
+        # Midnight UTC on the 15th is 5.5 hours after Kolkata's, so all four rows come first.
+        since = durations(kolkata_db, "--since", "2023-11-15")
+        assert ["0", "0.000", "0", "0.000"] in table_rows(since.output)
+        until = durations(kolkata_db, "--until", "2023-11-15")
+        assert ["4", "150.000", "150", "0.000"] in table_rows(until.output)
+
+    def test_a_time_with_no_offset_is_local_to_the_zone_and_since_includes_it(self, kolkata_db):
+        # 00:00:30 local is exactly the row at +30, which since includes. A second later it is not.
+        at = durations(kolkata_db, "--since", "2023-11-15T00:00:30", "--tz", "Asia/Kolkata")
+        assert ["2", "60.000", "60", "0.000"] in table_rows(at.output)
+        after = durations(kolkata_db, "--since", "2023-11-15T00:00:31", "--tz", "Asia/Kolkata")
+        assert ["1", "0.000", "0", "0.000"] in table_rows(after.output)
+
+    def test_an_offset_or_epoch_seconds_ignore_the_zone(self, kolkata_db):
+        # +05:30 is Kolkata's own offset, and 1,699,986,630 is midnight plus 30 s: both keep the
+        # rows at +30 and +90.
+        with_offset = durations(
+            kolkata_db, "--since", "2023-11-15T00:00:00+05:30", "--tz", "America/New_York"
+        )
+        assert ["2", "60.000", "60", "0.000"] in table_rows(with_offset.output)
+        epoch = durations(
+            kolkata_db, "--since", str(KOLKATA_MIDNIGHT + 30), "--tz", "America/New_York"
+        )
+        assert ["2", "60.000", "60", "0.000"] in table_rows(epoch.output)
+
+    def test_compare_reads_the_window_in_the_zone_too(self, kolkata_db):
+        data = compared_json(
+            kolkata_db, "hackatime", "wakatime", "--until", "2023-11-15", "--tz", "Asia/Kolkata"
+        )
+        assert sum(pair["heartbeats"] for pair in data["pairs"]) == 2
+
+    def test_a_zone_that_does_not_exist_is_refused_for_a_date(self, kolkata_db):
+        result = durations(kolkata_db, "--since", "2023-11-15", "--tz", "Mars/Olympus")
+        assert result.exit_code == 1
+        assert "unknown time zone 'Mars/Olympus'" in result.output
+
+    def test_a_bound_that_is_not_a_time_names_its_option(self, kolkata_db):
+        result = durations(kolkata_db, "--until", "tomorrow", "--tz", "Asia/Kolkata")
+        assert result.exit_code == 2
+        assert "--until" in result.output
+        assert "not epoch seconds" in result.output
 
 
 class TestWakapi:
