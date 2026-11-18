@@ -7,6 +7,7 @@ Asia/Kolkata.
 """
 
 from contextlib import closing
+from pathlib import Path
 
 import duckdb
 import pytest
@@ -15,7 +16,9 @@ from typer.testing import CliRunner
 from factories import heartbeat
 from features.evaluation import NINE
 from heartline.cli import app
+from heartline.features.assemble import META_COLUMNS
 from heartline.features.groups import all_features
+from heartline.features.labels import LABEL_COLUMNS
 from heartline.store.connect import connect
 from heartline.store.imports import create_import
 from heartline.store.insert import insert_batch
@@ -101,6 +104,61 @@ def test_a_wrong_choice_is_a_plain_error_with_status_one_and_no_file(db, tmp_pat
     result = export(db, out, *args)
     assert result.exit_code == 1
     assert f"error: {message}" in result.output
+    assert not out.exists()
+
+
+RUNS = Path(__file__).parents[1] / "fixtures" / "runs" / "runs.jsonl"
+
+
+@pytest.fixture(scope="module")
+def db_with_runs(db, tmp_path_factory):
+    # Run 001 of the fixture is [09:00, 10:00) and holds the first three heartbeats, which are a
+    # session of 90 s. The heartbeat at 10:00:00 is outside it, and runs 002 to 004 have none.
+    path = tmp_path_factory.mktemp("labelled") / "f.duckdb"
+    path.write_bytes(db.read_bytes())
+    loaded = runner.invoke(app, ["runs", "load", str(RUNS), "--db", str(path)])
+    assert loaded.exit_code == 0, loaded.output
+    return path
+
+
+def test_runs_labels_the_sessions_with_the_run(db_with_runs, tmp_path):
+    out = tmp_path / "labelled.parquet"
+    result = export(db_with_runs, out, "--runs")
+    assert result.exit_code == 0, result.output
+    assert "wrote 1 sessions of me" in result.output
+    assert "labelled by 4 saved runs" in result.output
+    row = first_row(out)
+    assert (row["run_id"], row["label"], row["wakatime_cli"]) == (
+        "20231114T085955Z",
+        "autonomous",
+        "v2.28.4",
+    )
+    assert (row["session_id"], row["heartbeats"], row["wall_s"]) == (0, 3, 90.0)
+    assert list(row)[:9] == [
+        *META_COLUMNS,
+        *LABEL_COLUMNS,
+    ]
+
+
+def test_without_runs_the_sessions_are_not_labelled(db_with_runs, tmp_path):
+    out = tmp_path / "plain.parquet"
+    assert export(db_with_runs, out).exit_code == 0
+    assert "run_id" not in first_row(out)
+
+
+def test_runs_with_none_saved_says_how_to_save_them(db, tmp_path):
+    out = tmp_path / "never.parquet"
+    result = export(db, out, "--runs")
+    assert result.exit_code == 1
+    assert "no runs to label with: run `heartline runs load" in result.output
+    assert not out.exists()
+
+
+def test_runs_with_a_window_that_holds_no_run_is_a_plain_error(db_with_runs, tmp_path):
+    out = tmp_path / "never.parquet"
+    result = export(db_with_runs, out, "--runs", "--since", "2023-11-15")
+    assert result.exit_code == 1
+    assert "leaves no run to label" in result.output
     assert not out.exists()
 
 

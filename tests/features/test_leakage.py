@@ -1,0 +1,101 @@
+"""The leakage guards of architecture.md section 10.
+
+A detector must learn how a session behaves, not which run it came from, who made it or when. So
+`run_id`, `ai_session`, `subject` and absolute times are never features: not by name, not read by
+a feature's SQL, and not through the values. The last is checked by shifting every heartbeat by
+four whole weeks (the same hour and weekday in UTC) and requiring every feature to stay as it was,
+which a feature that exposes an absolute time cannot do. The guard is itself tested on a feature
+that does expose one.
+"""
+
+import re
+
+import duckdb
+import pytest
+
+from factories import heartbeat
+from features.evaluation import NINE, assert_same, evaluate
+from heartline.features.assemble import META_COLUMNS
+from heartline.features.groups import all_columns, all_features
+from heartline.features.labels import LABEL_COLUMNS
+from heartline.features.registry import Feature
+from heartline.store.imports import create_import
+from heartline.store.insert import insert_batch
+from heartline.store.migrate import migrate
+
+# Columns that identify a run, a person, a machine or a stored row, and so must not be read.
+IDENTIFYING = (
+    "run_id",
+    "ai_session",
+    "subject",
+    "created_at",
+    "source_row_id",
+    "import_id",
+    "dedupe_key",
+    "machine",
+    "dependencies",
+)
+NOT_FEATURES = {*IDENTIFYING, *META_COLUMNS, *LABEL_COLUMNS, "time"}
+FOUR_WEEKS_S = 28 * 86_400
+
+LEAKY = Feature("first_time", 1, "DOUBLE", "The time of the first heartbeat.", "min(time)")
+
+
+def test_no_feature_is_named_like_an_identifier_a_label_or_a_time():
+    assert [f.name for f in all_features() if f.name in NOT_FEATURES] == []
+
+
+def test_the_identity_and_label_columns_are_not_features():
+    names = {f.name for f in all_features()}
+    assert names.isdisjoint(META_COLUMNS)
+    assert names.isdisjoint(LABEL_COLUMNS)
+    assert {"run_id", "subject", "ai_session"} <= {*META_COLUMNS, *LABEL_COLUMNS, *IDENTIFYING}
+
+
+@pytest.mark.parametrize("column", IDENTIFYING)
+def test_no_feature_and_no_input_column_reads_an_identifying_column(column):
+    reads = re.compile(rf"\b{column}\b")
+    sources = [(f.name, f.sql) for f in all_features()]
+    sources += [(c.name, c.sql) for c in all_columns()]
+    assert [name for name, sql in sources if reads.search(sql)] == []
+
+
+def rows_shifted_by(shift_s: float, features: list[Feature]) -> list[dict]:
+    """The features of two sessions of varied heartbeats, every time moved by `shift_s`."""
+    con = duckdb.connect()
+    try:
+        migrate(con)
+        beats = [
+            heartbeat(time=NINE + 0 + shift_s, entity="/a.py", type="app", ai_prompt_length=30),
+            heartbeat(time=NINE + 20 + shift_s, entity="/b.go", project="q", ai_line_changes=4),
+            heartbeat(time=NINE + 70 + shift_s, entity="/a.py", is_write=True, ai_input_tokens=9),
+            heartbeat(time=NINE + 4000 + shift_s, entity="/c.rs", human_line_changes=2),
+            heartbeat(time=NINE + 4010 + shift_s, entity="/c.rs", is_write=False),
+        ]
+        insert_batch(con, create_import(con, "me", "hackatime-export"), "me", beats)
+        return evaluate(con, features)
+    finally:
+        con.close()
+
+
+def moved_by_a_shift(features: list[Feature]) -> list[str]:
+    """The features whose values change when every heartbeat moves by four whole weeks."""
+    before = rows_shifted_by(0, features)
+    after = rows_shifted_by(FOUR_WEEKS_S, features)
+    assert len(before) == len(after) == 2
+    moved = set()
+    for first, second in zip(before, after, strict=True):
+        for name, value in first.items():
+            try:
+                assert_same(second, {name: value})
+            except AssertionError:
+                moved.add(name)
+    return sorted(moved)
+
+
+def test_no_feature_changes_when_every_time_moves_by_whole_weeks():
+    assert moved_by_a_shift(all_features()) == []
+
+
+def test_the_guard_catches_a_feature_that_exposes_an_absolute_time():
+    assert moved_by_a_shift([*all_features(), LEAKY]) == ["first_time"]

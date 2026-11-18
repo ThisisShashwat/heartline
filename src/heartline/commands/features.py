@@ -3,6 +3,7 @@
 from pathlib import Path
 from typing import Annotated
 
+import duckdb
 import typer
 
 from heartline.commands.opening import open_readonly
@@ -18,7 +19,9 @@ from heartline.commands.options import (
 from heartline.commands.render import console, fail, plain
 from heartline.durations.base import EngineParams, check_zone
 from heartline.features.export import export_features
+from heartline.features.labels import RunWindow
 from heartline.sessions.sessionize import DEFAULT_THRESHOLD_S
+from heartline.transcripts.runs import load_runs, windows
 
 app = typer.Typer(help="Per-session features for a detector.", no_args_is_help=True)
 
@@ -47,6 +50,14 @@ def export(
     since: SinceOption = None,
     until: UntilOption = None,
     subject: SubjectOption = None,
+    runs: Annotated[
+        bool,
+        typer.Option(
+            "--runs",
+            help="Compute the features inside each saved run's window and label the sessions "
+            "with the run (`heartline runs load` first).",
+        ),
+    ] = False,
     overwrite: Annotated[
         bool, typer.Option("--overwrite", help="Replace OUT when it exists.")
     ] = False,
@@ -60,13 +71,25 @@ def export(
         check_zone(tz)
         params = EngineParams(tz=tz, window=window(since, until, tz), scope=scope)
         with open_readonly(db) as con:
-            done = export_features(con, subject, out, params, threshold, overwrite=overwrite)
+            spans = run_windows(con) if runs else None
+            done = export_features(
+                con, subject, out, params, threshold, overwrite=overwrite, windows=spans
+            )
     except ValueError as error:
         fail(str(error))
+    labelled = "" if spans is None else f", labelled by {len(spans)} saved runs"
     console().print(
         plain(
             f"wrote {done.sessions} sessions of {done.subject} with {done.features} features "
-            f"to {done.path} (feature_version {done.feature_version})"
+            f"to {done.path} (feature_version {done.feature_version}{labelled})"
         )
     )
     console().print(plain("This file is not redacted: it has the subject and absolute times."))
+
+
+def run_windows(con: duckdb.DuckDBPyConnection) -> list[RunWindow]:
+    """The saved runs as the windows `features` labels sessions with."""
+    return [
+        RunWindow(run.run_id, run.mode, run.wakatime_cli, start, end)
+        for run, start, end in windows(load_runs(con))
+    ]
