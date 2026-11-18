@@ -1,6 +1,6 @@
 # The web API
 
-`heartline serve` runs a local HTTP API over the database, read-only. It is the back end of the dashboard (T048 on); the front end is not built yet. This page is the API as it stands: T046 wrote the skeleton and the database endpoints, T047 the heartbeats, sessions and durations; flags and runs come in T047a.
+`heartline serve` runs a local HTTP API over the database, read-only. It is the back end of the dashboard (T048 on); the front end is not built yet. This page is the API as it stands: T046 wrote the skeleton and the database endpoints, T047 the heartbeats, sessions and durations, T047a the flags and the runs. The runs validation report (`heartline runs validate`) has no endpoint yet: T052 adds it with the view that needs it.
 
 ## Running it
 
@@ -25,6 +25,8 @@ Times are epoch seconds, as a float, as in the `--json` output of the commands. 
 | `GET /api/heartbeats` | one subject's heartbeats in a window: every one as `points`, or past `limit` as at most `limit` time `buckets` (below) |
 | `GET /api/sessions` | what `heartline sessions` shows: each session's span, heartbeats, the credit of the gaps inside it under each engine and that over its wall time, write ratio, project and language mix, and per engine the credit inside and between sessions |
 | `GET /api/durations` | what `heartline durations` shows for each engine asked for: credited time in total and per `group_by` group, the server's whole-second total, the lost seconds, the engine's trust label and timeout |
+| `GET /api/flags` | what `heartline flags --json` prints, as the same mapping (a test compares the two): the fixed sentence that flags are evidence and not verdicts, and each flag asked for with its description, what else could explain it, the settings it used, how much evidence it found and the first `limit` rows of it. A flag with nothing is listed too. The API has no `heartline.toml`, so the thresholds are the flags' own defaults |
+| `GET /api/runs` | what `heartline runs --json` prints: each saved run (`heartline runs load`) with its label, task, model, status and the window it owns, and, for an `observed` and a `predicted` subject named, the heartbeats in the window and the time each engine credits there. No saved runs is `{"runs": []}`. A run with no end event owns the time until the next run starts, and the last such run has a `window_end` of null |
 
 ### The query parameters
 
@@ -37,7 +39,7 @@ The three heartbeat endpoints share these, as in the commands:
 | `tz` | IANA zone, default `UTC`: what a `day` group is read in |
 | `scope` | which heartbeats count: `all`, `coding_only`, `no_ai_coding` and the others `heartline durations --help` lists |
 
-`/api/heartbeats` adds `limit` (4 to 100,000, default 5,000). `/api/sessions` adds `engine` (repeatable, every engine when left out), `timeout` and `threshold` (seconds, default 900). `/api/durations` adds `engine`, `timeout` and `group_by` (repeatable: a heartbeat column or `day`). A parameter an endpoint does not have is a 422, not ignored: a misspelt `since` that was dropped would look exactly like a window that was applied.
+`/api/heartbeats` adds `limit` (4 to 100,000, default 5,000). `/api/sessions` adds `engine` (repeatable, every engine when left out), `timeout` and `threshold` (seconds, default 900). `/api/durations` adds `engine`, `timeout` and `group_by` (repeatable: a heartbeat column or `day`). `/api/flags` adds `flag` (repeatable id, every flag when left out), `threshold` (the session threshold, seconds, default 900) and `limit` (evidence rows per flag, 1 to 1,000, default 5). `/api/runs` does not take the window parameters, since a run decides its own: it has `observed` and `predicted` (subject names), `engine` (repeatable, **Hackatime alone when left out**), `timeout`, `tz` and `scope`. A parameter an endpoint does not have is a 422, not ignored: a misspelt `since` that was dropped would look exactly like a window that was applied.
 
 ### Downsampling
 
