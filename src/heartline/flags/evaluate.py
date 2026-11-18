@@ -15,6 +15,7 @@ from heartline.durations.report import resolve_subject, subject_relation
 from heartline.durations.scoped import scoped_rows
 from heartline.flags.registry import EVIDENCE_COLUMNS, Flag
 from heartline.flags.rules import all_flags, get_flag
+from heartline.sessions.sessionize import DEFAULT_THRESHOLD_S, check_threshold, sessionize_sql
 
 DEFAULT_LIMIT = 5
 
@@ -42,14 +43,26 @@ class FlagReport:
     results: list[FlagResult]
 
 
-def flag_rows(relation: str, params: EngineParams) -> str:
-    """The input of every flag as a parenthesised SELECT: the rows of `relation` that the scope and
-    window of `params` leave, and `imported_at_s`."""
-    scoped = scoped_rows(relation, replace(params, group_by=(), timeout_s=None))
-    return (
-        f"(SELECT h.*, epoch(i.imported_at) AS imported_at_s FROM ({scoped}) AS h "
-        "LEFT JOIN imports AS i ON i.id = h.import_id)"
-    )
+def flag_rows(
+    relation: str,
+    params: EngineParams,
+    threshold_s: float = DEFAULT_THRESHOLD_S,
+    sessions: bool = False,
+) -> str:
+    """The input of a flag as a parenthesised SELECT: the rows of `relation` that the scope and
+    window of `params` leave, and `imported_at_s`. With `sessions` each row also has the
+    sessionizer's `session`, `gap_s` and `starts` at `threshold_s`.
+
+    Raises ValueError for a scope that does not exist or a threshold that is not positive.
+    """
+    plain = replace(params, group_by=(), timeout_s=None)
+    columns = "h.*, epoch(i.imported_at) AS imported_at_s"
+    joins = "LEFT JOIN imports AS i ON i.id = h.import_id"
+    if sessions:
+        members = sessionize_sql(relation, plain, threshold_s)
+        columns = f"m.session, m.gap_s, m.starts, {columns}"
+        joins = f"JOIN ({members}) AS m ON m.seq = h.seq {joins}"
+    return f"(SELECT {columns} FROM ({scoped_rows(relation, plain)}) AS h {joins})"
 
 
 def build_flag_report(
@@ -59,12 +72,15 @@ def build_flag_report(
     params: EngineParams,
     limit: int = DEFAULT_LIMIT,
     overrides: Mapping[str, Mapping[str, float]] | None = None,
+    threshold_s: float = DEFAULT_THRESHOLD_S,
 ) -> FlagReport:
     """The flags of `flag_ids` (all when None) over one subject, each with its evidence.
 
-    `overrides` maps a flag id to parameter values that replace the defaults. Raises ValueError for
-    anything the user chose wrongly: a flag, a parameter, its value, the subject, the scope.
+    `overrides` maps a flag id to parameter values that replace the defaults, and `threshold_s` is
+    the gap that ends a session for the flags about sessions. Raises ValueError for anything the
+    user chose wrongly: a flag, a parameter, its value, the subject, the scope, the threshold.
     """
+    check_threshold(threshold_s)
     overrides = overrides or {}
     for flag_id in overrides:
         get_flag(flag_id)
@@ -72,9 +88,10 @@ def build_flag_report(
     settings = [flag.settings(overrides.get(flag.id)) for flag in flags]
     subject = resolve_subject(con, subject)
     with subject_relation(con, subject) as relation:
-        rows = flag_rows(relation, params)
         results = [
-            _evaluate(con, flag, rows, used, limit)
+            _evaluate(
+                con, flag, flag_rows(relation, params, threshold_s, flag.sessions), used, limit
+            )
             for flag, used in zip(flags, settings, strict=True)
         ]
     return FlagReport(subject, results)

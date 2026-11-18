@@ -5,7 +5,7 @@ import pytest
 from factories import heartbeat
 from flags.evaluation import T, run
 from heartline.durations.base import EngineParams
-from heartline.flags.evaluate import build_flag_report
+from heartline.flags.evaluate import build_flag_report, flag_rows
 from heartline.flags.registry import EVIDENCE_COLUMNS, NOT_A_VERDICT, VERDICT_WORDS, Flag, Param
 from heartline.flags.rules import all_flags, get_flag
 
@@ -25,7 +25,14 @@ def flag(**changes):
 
 def test_the_registered_flags_have_unique_ids_and_can_be_fetched():
     ids = [f.id for f in all_flags()]
-    assert ids == ["future_time", "late_arrival", "whole_second_times"]
+    assert ids == [
+        "future_time",
+        "late_arrival",
+        "whole_second_times",
+        "metronomic_cadence",
+        "gaps_just_above_cap",
+        "continuous_coverage",
+    ]
     assert [get_flag(i).id for i in ids] == ids
 
 
@@ -48,9 +55,8 @@ def test_every_registered_flag_returns_the_evidence_columns_and_nothing_on_a_qui
     con, store, registered
 ):
     store([heartbeat(time=T, entity="/quiet", created_at=T + 1.0)])
-    found = con.sql(
-        registered.query("(SELECT *, 0.0 AS imported_at_s FROM heartbeats)", registered.settings())
-    )
+    rows = flag_rows("heartbeats", EngineParams(), 900.0, registered.sessions)
+    found = con.sql(registered.query(rows, registered.settings()))
     assert tuple(found.columns) == EVIDENCE_COLUMNS
     assert run(con, registered.id).count == 0
 

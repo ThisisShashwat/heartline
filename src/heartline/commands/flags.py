@@ -27,6 +27,7 @@ from heartline.flags.evaluate import (
 )
 from heartline.flags.registry import NOT_A_VERDICT
 from heartline.flags.rules import all_flags
+from heartline.sessions.sessionize import DEFAULT_THRESHOLD_S
 
 FLAG_IDS = ", ".join(flag.id for flag in all_flags())
 CAVEAT_WIDTH = 100
@@ -51,6 +52,10 @@ def flags(
     limit: Annotated[
         int, typer.Option(min=0, help="Evidence rows to show for each flag.")
     ] = DEFAULT_LIMIT,
+    threshold: Annotated[
+        float,
+        typer.Option(help="Seconds without a heartbeat that end a session, for the session flags."),
+    ] = DEFAULT_THRESHOLD_S,
     as_json: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
     db: DbOption = DEFAULT_DB,
 ) -> None:
@@ -59,7 +64,7 @@ def flags(
         check_zone(tz)
         params = EngineParams(tz=tz, window=window(since, until, tz), scope=scope)
         with open_readonly(db) as con:
-            report = build_flag_report(con, subject, flag, params, limit)
+            report = build_flag_report(con, subject, flag, params, limit, threshold_s=threshold)
     except ValueError as error:
         fail(str(error))
     if as_json:

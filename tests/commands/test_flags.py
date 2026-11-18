@@ -4,7 +4,8 @@ The database holds eight heartbeats of the subject `me`. Seven are at T, T+1, ..
 `created_at` 1,000 s before their time, so `future_time` has seven rows, each 1,000 s ahead. The
 eighth is at T+100, an `ai coding` heartbeat whose `created_at` is two days after its time, so
 `late_arrival` has one row of 172,800 s (48.0 h). Every time is a whole second, but the source has
-no fractions, so `whole_second_times` has none.
+no fractions, so `whole_second_times` has none. They are one session of seven gaps (six of 1 s
+and one of 94 s), too few and too uneven for the session flags, so each has none.
 """
 
 import json
@@ -52,14 +53,17 @@ def test_the_summary_says_how_much_evidence_each_flag_has_and_that_it_is_not_a_v
     result = flags(db)
     assert result.exit_code == 0, result.output
     lines = result.output.splitlines()
-    assert lines[0] == "subject me, 3 flags checked"
+    assert lines[0] == "subject me, 6 flags checked"
     assert lines[1] == "Flags are evidence for a human reviewer, not verdicts."
-    summary = table_rows(result.output)[:4]
+    summary = [row for row in table_rows(result.output) if row[0]][:7]  # not wrapped lines
     assert [row[:2] for row in summary] == [
         ["flag", "evidence"],
         ["future_time", "7"],
         ["late_arrival", "1"],
         ["whole_second_times", "0"],
+        ["metronomic_cadence", "0"],
+        ["gaps_just_above_cap", "0"],
+        ["continuous_coverage", "0"],
     ]
 
 
@@ -119,7 +123,14 @@ def test_json_has_every_flag_with_its_settings_and_evidence(db):
     assert report["subject"] == "me"
     assert report["note"] == "Flags are evidence for a human reviewer, not verdicts."
     by_id = {entry["id"]: entry for entry in report["flags"]}
-    assert list(by_id) == ["future_time", "late_arrival", "whole_second_times"]
+    assert list(by_id) == [
+        "future_time",
+        "late_arrival",
+        "whole_second_times",
+        "metronomic_cadence",
+        "gaps_just_above_cap",
+        "continuous_coverage",
+    ]
     future = by_id["future_time"]
     assert future["settings"] == {"tolerance_s": 300.0}
     assert future["evidence_count"] == 7
@@ -136,12 +147,33 @@ def test_json_has_every_flag_with_its_settings_and_evidence(db):
     assert by_id["late_arrival"]["caveat"].startswith("wakatime-cli's offline queue")
 
 
+def test_the_session_flags_follow_the_threshold(tmp_path):
+    # 145 heartbeats 600 s apart: 144 gaps of exactly 600 s over 86,400 s = 24 h.
+    path = tmp_path / "day.duckdb"
+    rows = [heartbeat(time=T + 600 * n, entity=f"/f{n}") for n in range(145)]
+    con = connect(path)
+    migrate(con)
+    insert_batch(con, create_import(con, "me", "hackatime-export"), "me", rows)
+    con.close()
+
+    def evidence(*args):
+        report = json.loads(flags(path, "--json", *args).output)
+        return {entry["id"]: entry["evidence_count"] for entry in report["flags"]}
+
+    whole = evidence()
+    assert (whole["metronomic_cadence"], whole["continuous_coverage"]) == (1, 1)
+    # a threshold under 600 s ends a session at every gap: 145 sessions of one heartbeat
+    split = evidence("--threshold", "599")
+    assert (split["metronomic_cadence"], split["continuous_coverage"]) == (0, 0)
+
+
 def test_a_wrong_choice_is_an_error_and_not_a_traceback(db):
     for args, message in (
         (["--flag", "nope"], "error: unknown flag 'nope'"),
         (["--scope", "nope"], "error: unknown scope 'nope'"),
         (["--tz", "Nowhere/Land"], "error: unknown time zone 'Nowhere/Land'"),
         (["--subject", "you"], "error: no heartbeats for subject 'you'"),
+        (["--threshold", "0"], "error: the session threshold must be a positive number"),
     ):
         result = flags(db, *args)
         assert result.exit_code == 1, args

@@ -4,7 +4,9 @@ A flag is a question put to the heartbeats whose answer is a list of rows a revi
 It has an id, a sentence saying what the rows show, a sentence saying what else could explain them,
 numeric parameters with documented defaults, and the SQL that returns the evidence. The SQL is a
 template: `{rows}` is the scoped heartbeats (`evaluate.flag_rows`) and `{name}` is the value of the
-parameter `name`. It returns `EVIDENCE_COLUMNS`, one row per piece of evidence.
+parameter `name`. It returns `EVIDENCE_COLUMNS`, one row per piece of evidence. A flag about whole
+sessions sets `sessions`, and its rows then carry the sessionizer's `session`, `gap_s` and `starts`
+(`starts` marks the heartbeat that begins a session, and the gap into it belongs to no session).
 
 A flag never says what a person did. Its description reports what is in the data and its caveat
 names the innocent explanations, and `VERDICT_WORDS` keeps a word that judges out of both.
@@ -67,6 +69,7 @@ class Flag:
     caveat: str  # what else could explain them, one sentence
     params: tuple[Param, ...]
     sql: str  # a template over `{rows}` and `{<param>}` returning `EVIDENCE_COLUMNS`
+    sessions: bool = False  # whether `{rows}` also has `session`, `gap_s` and `starts`
 
     def __post_init__(self):
         if not NAME.fullmatch(self.id):
