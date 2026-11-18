@@ -5,7 +5,7 @@ from typing import Annotated
 import typer
 
 from heartline.commands.opening import open_readonly
-from heartline.commands.options import DEFAULT_DB, DbOption, instant
+from heartline.commands.options import BOUND_HELP, DEFAULT_DB, DbOption, bound
 from heartline.commands.render import console, plain, print_json, table
 from heartline.sessions.days import STREAK_DAY_SECONDS, STREAK_MAX_DAYS, Streak, build_streak
 
@@ -17,8 +17,8 @@ def days(
         typer.Option(help="Leave out browser editors (Chrome, Firefox, ...), as a leaderboard."),
     ] = False,
     as_of: Annotated[
-        float | None,
-        typer.Option(parser=instant, metavar="WHEN", help="The moment the streak is counted at."),
+        str | None,
+        typer.Option(metavar="WHEN", help="The moment the streak is counted at." + BOUND_HELP),
     ] = None,
     subject: Annotated[
         str | None, typer.Option(help="Whose heartbeats. The only stored subject when left out.")
@@ -29,7 +29,8 @@ def days(
 ) -> None:
     """Credited time per local day and the current streak, as Hackatime counts them."""
     with open_readonly(db) as con:
-        streak = build_streak(con, subject, tz, exclude_browser_time, as_of)
+        moment = None if as_of is None else bound(as_of, tz, "--as-of")
+        streak = build_streak(con, subject, tz, exclude_browser_time, moment)
     if as_json:
         print_json(_as_dict(streak))
     else:

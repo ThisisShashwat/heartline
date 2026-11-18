@@ -74,9 +74,64 @@ def test_the_zone_moves_the_days(db):
     # In Kolkata (UTC+5:30) 10:00Z is 15:30 the same day, so the days are the same dates. As of
     # 20:00Z on the 17th it is 01:30 on the 18th there: today is the 18th, which has nothing, and
     # the streak is the 17th, 16th and 15th.
-    result = days(db, "--tz", "Asia/Kolkata", "--as-of", "2023-11-17T20:00:00")
+    result = days(db, "--tz", "Asia/Kolkata", "--as-of", "2023-11-17T20:00:00+00:00")
     assert "Streak as of 2023-11-18: 3 days." in result.output
     assert "days in Asia/Kolkata" in result.output
+
+
+def as_of_day(db, *args):
+    result = days(db, "--json", *args)
+    assert result.exit_code == 0, result.output
+    return json.loads(result.output)["as_of_day"]
+
+
+def test_a_bare_time_is_local_to_the_zone(db):
+    # 23:00 on the 17th in Kolkata (UTC+5:30) is 17:30Z, still the 17th there. Read as UTC it would
+    # be 04:30 on the 18th in Kolkata, which is what this command did before.
+    assert as_of_day(db, "--tz", "Asia/Kolkata", "--as-of", "2023-11-17T23:00:00") == "2023-11-17"
+
+
+@pytest.mark.parametrize(
+    "tz", ["UTC", "Asia/Kolkata", "America/New_York", "Pacific/Auckland", "Pacific/Kiritimati"]
+)
+def test_a_bare_date_is_the_midnight_that_starts_that_day_in_the_zone(db, tz):
+    # Read as UTC, the midnight of the 17th is the evening of the 16th in New York.
+    assert as_of_day(db, "--tz", tz, "--as-of", "2023-11-17") == "2023-11-17"
+
+
+def test_an_offset_and_epoch_seconds_ignore_the_zone(db):
+    # 20:00Z on the 17th is 01:30 on the 18th in Kolkata, and 15:00 on the 17th in New York.
+    kolkata = ("--tz", "Asia/Kolkata")
+    assert as_of_day(db, *kolkata, "--as-of", "2023-11-17T20:00:00+00:00") == "2023-11-18"
+    assert as_of_day(db, *kolkata, "--as-of", "1700251200") == "2023-11-18"
+    assert as_of_day(db, *kolkata, "--as-of", "2023-11-17T20:00:00-05:00") == "2023-11-18"
+    assert as_of_day(db, "--tz", "America/New_York", "--as-of", "1700251200") == "2023-11-17"
+
+
+def test_days_and_durations_read_the_same_bare_time_the_same_way(db):
+    # `durations --since` and `days --as-of` take the same WHEN. The 17th's midnight in New York is
+    # 05:00Z, so a window that starts there leaves out the 16th's heartbeats (10:00Z on the 16th is
+    # 05:00 in New York) and keeps the 17th's 17 (10:00Z on the 17th).
+    when = ["--tz", "America/New_York"]
+    assert as_of_day(db, *when, "--as-of", "2023-11-17") == "2023-11-17"
+    window = runner.invoke(
+        app, ["durations", "--since", "2023-11-17", *when, "--json", "--db", str(db)]
+    )
+    assert window.exit_code == 0, window.output
+    assert json.loads(window.output)["total"]["heartbeats"] == HEARTBEATS[17]
+
+
+def test_a_bad_as_of_names_the_option(db):
+    result = days(db, "--as-of", "yesterday")
+    assert result.exit_code == 2
+    assert "--as-of" in result.output
+    assert "'yesterday' is not epoch seconds, a date or an ISO 8601 time" in result.output
+
+
+def test_an_unknown_zone_is_refused_for_a_bare_as_of(db):
+    result = days(db, "--tz", "Nowhere/City", "--as-of", "2023-11-17")
+    assert result.exit_code == 1
+    assert "unknown time zone 'Nowhere/City'" in result.output
 
 
 def test_json(db):
