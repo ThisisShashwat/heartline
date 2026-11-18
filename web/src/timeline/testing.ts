@@ -53,6 +53,7 @@ export function pointData(overrides: Partial<ChartData> = {}): ChartData {
     engine: "hackatime",
     timeoutS: 120,
     tz: "UTC",
+    selected: null,
     ...overrides,
   };
 }

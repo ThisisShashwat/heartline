@@ -25,6 +25,8 @@ export interface ChartData {
   engine: string;
   timeoutS: number;
   tz: string;
+  /** The index into `sessions` of the session the viewer chose, outlined; null for none. */
+  selected: number | null;
 }
 
 /** The two lanes on the value axis, which is hidden: sessions above, heartbeats below. */
@@ -34,6 +36,8 @@ const BEAT_LANE: [number, number] = [0.05, 0.95];
 const BEAT_MIDDLE = 0.5;
 /** Pixels, so that a heartbeat is a thin tick whatever the zoom. */
 const TICK = [1, 44];
+/** Pixels: the outline of the session the viewer chose. */
+const SELECTED_OUTLINE = 2;
 
 const ms = (seconds: number) => seconds * 1000;
 
@@ -50,11 +54,19 @@ interface Plot {
   height: number;
 }
 
+interface RectStyle {
+  fill: string;
+  opacity?: number;
+  stroke?: string;
+  lineWidth?: number;
+}
+
 /** A rectangle from the item's first time to its second across a lane, at least a pixel wide so a
- * short session or gap is still there, and clipped to the plot. `style` gives its fill. */
+ * short session or gap is still there, and clipped to the plot. `style` gives its fill, and may
+ * give an outline, from the item's value and its index in the series. */
 function laneRects(
   lane: [number, number],
-  style: (value: (dimension: number) => number) => { fill: string; opacity?: number },
+  style: (value: (dimension: number) => number, index: number) => RectStyle,
 ): CustomSeriesRenderItem {
   return (params, api) => {
     const value = (dimension: number) => api.value(dimension) as number;
@@ -65,7 +77,7 @@ function laneRects(
       { x: left, y: top, width: Math.max(right - left, 1), height: bottom - top },
       { x: plot.x, y: plot.y, width: plot.width, height: plot.height },
     );
-    return rect && { type: "rect", shape: rect, style: style(value) };
+    return rect && { type: "rect", shape: rect, style: style(value, params.dataIndex) };
   };
 }
 
@@ -76,7 +88,11 @@ function lanes(data: ChartData, theme: Theme) {
     type: "custom",
     z: 1,
     data: data.sessions.map((s) => [ms(s.start), ms(s.end)]),
-    renderItem: laneRects(SESSION_LANE, () => ({ fill: theme.track })),
+    renderItem: laneRects(SESSION_LANE, (_, index) =>
+      index === data.selected
+        ? { fill: theme.track, stroke: theme.series1, lineWidth: SELECTED_OUTLINE }
+        : { fill: theme.track },
+    ),
     tooltip: {
       formatter: (p: { dataIndex: number }) => {
         const session = data.sessions[p.dataIndex];

@@ -3,6 +3,7 @@ import type { Api } from "../api/client";
 import { unwrap } from "../api/errors";
 import type { components } from "../api/schema";
 import { Async } from "../Async";
+import { SessionDetail } from "../session/SessionDetail";
 import { useLoad, useRefresh } from "../useLoad";
 import { Chart, type ChartProps, type Range } from "./Chart";
 import {
@@ -79,6 +80,9 @@ interface BodyProps extends Omit<TimelineProps, "first" | "last" | "settleMs"> {
 
 function Body({ api, subject, span, sessions, tz, engine, onEngine, settleMs = 250, chart }: BodyProps) {
   const [zoom, setZoom] = useState<Range>(WHOLE);
+  /** The number of the session the viewer chose, on the chart or in the table. */
+  const [chosen, setChosen] = useState<number | null>(null);
+  const selected = sessions.sessions.findIndex((s) => s.session === chosen);
   const settled = useSettled(zoom, settleMs);
   const visible = windowQuery(span, settled[0], settled[1]);
   const beats = useRefresh(
@@ -95,8 +99,17 @@ function Body({ api, subject, span, sessions, tz, engine, onEngine, settleMs = 2
     if (beats.data === null || used === null) return null;
     const view = viewOf(beats.data);
     const gaps = view.kind === "points" ? longGaps(view.points, used.timeout_s) : [];
-    return { span, view, gaps, sessions: sessions.sessions, engine: used.name, timeoutS: used.timeout_s, tz };
-  }, [beats.data, used, span, sessions, tz]);
+    return {
+      span,
+      view,
+      gaps,
+      sessions: sessions.sessions,
+      engine: used.name,
+      timeoutS: used.timeout_s,
+      tz,
+      selected: selected < 0 ? null : selected,
+    };
+  }, [beats.data, used, span, sessions, tz, selected]);
   const option = useMemo(() => (data === null ? null : timelineOption(data, theme)), [data, theme]);
 
   if (used === null) return <p className="muted">The server named no engine to draw gaps for.</p>;
@@ -142,12 +155,24 @@ function Body({ api, subject, span, sessions, tz, engine, onEngine, settleMs = 2
             option={option}
             zoom={zoom}
             onZoom={setZoom}
+            onSelect={(index) => setChosen(sessions.sessions[index]?.session ?? null)}
             label={`Timeline. Sessions in the top row, heartbeats in the bottom row. ${summary}`}
           />
         </div>
       )}
       {data !== null && <Legend data={data} used={used} thresholdS={sessions.threshold_s} />}
-      <SessionTable sessions={sessions} engine={used.name} tz={tz} />
+      {selected >= 0 && sessions.sessions[selected] !== undefined && (
+        <SessionDetail
+          api={api}
+          subject={subject}
+          session={sessions.sessions[selected]}
+          engines={sessions.engines}
+          thresholdS={sessions.threshold_s}
+          tz={tz}
+          onClose={() => setChosen(null)}
+        />
+      )}
+      <SessionTable sessions={sessions} engine={used.name} tz={tz} chosen={chosen} onChoose={setChosen} />
     </>
   );
 }
@@ -173,7 +198,19 @@ function Legend({
   );
 }
 
-function SessionTable({ sessions, engine, tz }: { sessions: Sessions; engine: string; tz: string }) {
+function SessionTable({
+  sessions,
+  engine,
+  tz,
+  chosen,
+  onChoose,
+}: {
+  sessions: Sessions;
+  engine: string;
+  tz: string;
+  chosen: number | null;
+  onChoose: (session: number) => void;
+}) {
   const { rows, hidden } = sessionRows(sessions.sessions, engine, tz, TABLE_ROWS);
   return (
     <details>
@@ -187,6 +224,7 @@ function SessionTable({ sessions, engine, tz }: { sessions: Sessions; engine: st
             <th className="num">Wall time</th>
             <th className="num">Heartbeats</th>
             <th className="num">{engine} credit</th>
+            <th>Detail</th>
           </tr>
         </thead>
         <tbody>
@@ -198,6 +236,16 @@ function SessionTable({ sessions, engine, tz }: { sessions: Sessions; engine: st
               <td className="num">{row.wall}</td>
               <td className="num">{row.heartbeats}</td>
               <td className="num">{row.credit}</td>
+              <td>
+                <button
+                  type="button"
+                  aria-pressed={String(chosen) === row.session}
+                  aria-label={`Details of session ${row.session}`}
+                  onClick={() => onChoose(Number(row.session))}
+                >
+                  Details
+                </button>
+              </td>
             </tr>
           ))}
         </tbody>

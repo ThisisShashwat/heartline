@@ -73,15 +73,62 @@ interface Options {
   /** The heartbeats request with a `since` fails with a 400. */
   windowFails?: boolean;
   engines?: typeof ENGINES;
+  /** Held until released, keyed by the session number of the `/api/flags` request. */
+  flagGates?: Record<string, Promise<void>>;
+  /** `/api/features` fails with a 400. */
+  featuresFail?: boolean;
 }
 
-function server({ gates = {}, bucketed = false, sessionsStatus = 200, windowFails = false, engines = ENGINES }: Options = {}) {
+/** What the detail asks for about a session: the flags with evidence for session 0 only, and three features. */
+const flagsAnswer = (session: string | null) => ({
+  subject: "demo",
+  note: "Flags are evidence for a human reviewer, not verdicts.",
+  scope: "all",
+  window: null,
+  evidence_span: session === "0" ? [NINE, NINE + 560] : [NINE + 1600, NINE + 1600],
+  session_threshold_s: 900,
+  flags: [
+    {
+      id: "future_time", description: "Heartbeats ahead of when the server received them.",
+      caveat: "A client clock that runs fast looks the same.", settings: { tolerance_s: 300 },
+      evidence_count: session === "0" ? 1 : 0,
+      evidence: session === "0"
+        ? [{ seq: 2, start_time: NINE + 60, end_time: NINE + 60, value: 630, detail: "time is 630.0 s after created_at" }]
+        : [],
+    },
+    {
+      id: "late_arrival", description: "Heartbeats that arrived long after their time.",
+      caveat: "An AI sync sends late.", settings: { min_lag_s: 86400 },
+      evidence_count: 0, evidence: [],
+    },
+  ],
+});
+
+const featuresAnswer = (session: string | null) => ({
+  subject: "demo", session: Number(session), threshold_s: 900, tz: "UTC", feature_version: "abc123abc123",
+  features: [
+    { name: "heartbeats", version: 1, dtype: "BIGINT", definition: "The number of heartbeats.", value: session === "0" ? 4 : 1 },
+    { name: "gap_cv", version: 1, dtype: "DOUBLE", definition: "The spread of the gaps.", value: null },
+    { name: "rate_per_min", version: 1, dtype: "DOUBLE", definition: "Gaps per minute.", value: 5 / 7 },
+  ],
+});
+
+function server({ gates = {}, bucketed = false, sessionsStatus = 200, windowFails = false, engines = ENGINES, flagGates = {}, featuresFail = false }: Options = {}) {
   const requests: URL[] = [];
   const api = fakeApi(async (url) => {
     requests.push(url);
     if (url.pathname === "/api/sessions") {
       if (sessionsStatus !== 200) return json({ detail: "no heartbeats for subject 'demo'" }, sessionsStatus);
       return json(sessionsAnswer(engines));
+    }
+    if (url.pathname === "/api/flags") {
+      const session = url.searchParams.get("session");
+      await flagGates[session ?? "-"];
+      return json(flagsAnswer(session));
+    }
+    if (url.pathname === "/api/features") {
+      if (featuresFail) return json({ detail: "subject 'demo' has no session 9 at a threshold of 900 s" }, 400);
+      return json(featuresAnswer(url.searchParams.get("session")));
     }
     const since = url.searchParams.get("since");
     const until = url.searchParams.get("until");
@@ -117,7 +164,14 @@ function Harness({ api, settleMs = 0 }: { api: ReturnType<typeof fakeApi>; settl
   );
 }
 
-const chartBox = async () => (await screen.findByRole("img", { name: /^Timeline\./ })) as HTMLElement;
+/** The chart's box once ECharts has painted it. It paints on an animation frame, which a busy
+ * machine can delay past a test's first read of the shapes (the flake that showed as "expected 0
+ * to be 2" in a full run); the first frame draws every series, so one path is the signal. */
+const chartBox = async () => {
+  const box = (await screen.findByRole("img", { name: /^Timeline\./ })) as HTMLElement;
+  await waitFor(() => expect(box.querySelector("svg path")).not.toBeNull());
+  return box;
+};
 const gapRects = (box: HTMLElement) => rects(box, LIGHT.series2).length;
 const sessionRects = (box: HTMLElement) => rects(box, LIGHT.track).length;
 
@@ -335,14 +389,158 @@ describe("the table view", () => {
         Array.from(row.querySelectorAll("th, td")).map((c) => c.textContent),
       );
     expect(cells()).toEqual([
-      ["0", "2023-11-14 09:00", "2023-11-14 09:09", "9m 20s", "4", "4m 00s"],
-      ["1", "2023-11-14 09:26", "2023-11-14 09:26", "0s", "1", "0s"],
+      ["0", "2023-11-14 09:00", "2023-11-14 09:09", "9m 20s", "4", "4m 00s", "Details"],
+      ["1", "2023-11-14 09:26", "2023-11-14 09:26", "0s", "1", "0s", "Details"],
     ]);
     expect(within(table).getByText("hackatime credit")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("radio", { name: "wakatime" }));
     await waitFor(() => expect(cells()[0]?.[5]).toBe("9m 20s"));
     expect(within(table).getByText("wakatime credit")).toBeTruthy();
+  });
+});
+
+/* Choosing a session. On the 800 x 260 chart the plot is 784 px from x = 8 over 1,660 s, so
+   session 0 (30 to 590 s into the axis) is x = 22.2 to 286.7 and session 1, one instant at
+   1,630 s in, is a single pixel at x = 777.9. The session lane is y = 12.6 to 96. */
+describe("a chosen session", () => {
+  const clickChart = (box: HTMLElement, x: number, y: number) => {
+    const root = box.firstElementChild as HTMLElement;
+    for (const press of [fireEvent.mouseMove, fireEvent.mouseDown, fireEvent.mouseUp, fireEvent.click]) {
+      press(root, { clientX: x, clientY: y });
+    }
+  };
+  // Not by fill: the click's mouse move leaves the band in ECharts' hover state, which lightens it.
+  const outlined = (box: HTMLElement) =>
+    box.querySelectorAll(`svg path[stroke="${LIGHT.series1}"][stroke-width="2"]`).length;
+  const detailRequests = (requests: URL[]) =>
+    requests
+      .filter((r) => r.pathname === "/api/flags" || r.pathname === "/api/features")
+      .map((r) => `${r.pathname}?${[...r.searchParams].map(([k, v]) => `${k}=${v}`).sort().join("&")}`)
+      .sort();
+
+  it("shows nothing and asks for nothing until a session is chosen", async () => {
+    const { api, requests } = server();
+    render(<Harness api={api} />);
+    const box = await chartBox();
+    expect(screen.queryByRole("heading", { name: /^Session \d/ })).toBeNull();
+    expect(detailRequests(requests)).toEqual([]);
+    expect(outlined(box)).toBe(0);
+  });
+
+  it("shows the session whose band was clicked: metrics, flags with their evidence and features", async () => {
+    const { api, requests } = server();
+    render(<Harness api={api} />);
+    const box = await chartBox();
+    clickChart(box, 154, 54);
+    expect(await screen.findByRole("heading", { name: "Session 0" })).toBeTruthy();
+    expect(await screen.findByText("future_time", { selector: "code" })).toBeTruthy();
+    expect(await screen.findByText("rate_per_min")).toBeTruthy();
+
+    expect(detailRequests(requests)).toEqual([
+      "/api/features?session=0&subject=demo&threshold=900&tz=UTC",
+      "/api/flags?limit=20&session=0&subject=demo&threshold=900",
+    ]);
+    const detail = within(screen.getByRole("region", { name: "Session 0" }));
+    // The metrics the sessions answer already had: 560 s of wall time, 240 s credited (43%).
+    expect(detail.getByText("2023-11-14 09:00 to 2023-11-14 09:09")).toBeTruthy();
+    expect(detail.getByText("4m 00s (43% of the wall time)")).toBeTruthy();
+    // The evidence, with what else could explain it beside it, and the flag that found nothing.
+    expect(detail.getByText(/^: 1 evidence row$/)).toBeTruthy();
+    expect(detail.getByText("time is 630.0 s after created_at")).toBeTruthy();
+    expect(detail.getByText("Could also be: A client clock that runs fast looks the same.")).toBeTruthy();
+    expect(detail.getByText(/^: No evidence in this session$/)).toBeTruthy();
+    expect(detail.getByText("Flags are evidence for a human reviewer, not verdicts.")).toBeTruthy();
+    // The features: a value, a feature with none, and a ratio to four figures.
+    const row = (name: string) => detail.getByText(name).closest("tr") as HTMLElement;
+    expect(within(row("heartbeats")).getByText("4")).toBeTruthy();
+    expect(within(row("gap_cv")).getByText("undefined")).toBeTruthy();
+    expect(within(row("rate_per_min")).getByText("0.7143")).toBeTruthy();
+  });
+
+  it("outlines the chosen band, and only that one", async () => {
+    render(<Harness api={server().api} />);
+    const box = await chartBox();
+    clickChart(box, 154, 54);
+    await screen.findByRole("heading", { name: "Session 0" });
+    expect(outlined(box)).toBe(1);
+    const [band] = box.querySelectorAll(`svg path[stroke="${LIGHT.series1}"][stroke-width="2"]`);
+    expect(band?.getAttribute("d")).toMatch(/^M22\.\d+ 12\.\d+l264\.\d+ 0l0 83\.\d+l/); // session 0, not 1
+  });
+
+  it("does not choose a session for a click elsewhere on the chart", async () => {
+    const { api, requests } = server();
+    render(<Harness api={api} />);
+    const box = await chartBox();
+    clickChart(box, 400, 54); // the lane between the sessions
+    clickChart(box, 154, 150); // the heartbeat lane below session 0
+    expect(screen.queryByRole("heading", { name: /^Session \d/ })).toBeNull();
+    expect(detailRequests(requests)).toEqual([]);
+  });
+
+  it("can be chosen from the table, which is the keyboard's way in, and marks the row", async () => {
+    const { api, requests } = server();
+    render(<Harness api={api} />);
+    const box = await chartBox();
+    const button = (n: number) => screen.getByRole("button", { name: `Details of session ${n}` });
+    expect(button(1).getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(button(1));
+    expect(await screen.findByRole("heading", { name: "Session 1" })).toBeTruthy();
+    expect(button(1).getAttribute("aria-pressed")).toBe("true");
+    expect(button(0).getAttribute("aria-pressed")).toBe("false");
+    expect(outlined(box)).toBe(1);
+    expect(detailRequests(requests)).toContain("/api/flags?limit=20&session=1&subject=demo&threshold=900");
+    // Session 1 is one heartbeat: no ratio, "0s" credited, and the flag that has no evidence there.
+    expect(await screen.findAllByText(/^: No evidence in this session$/)).toHaveLength(2);
+  });
+
+  it("moves to another session and drops the answer for the one left", async () => {
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    const { api } = server({ flagGates: { "0": held } });
+    render(<Harness api={api} />);
+    await chartBox();
+    fireEvent.click(screen.getByRole("button", { name: "Details of session 0" }));
+    await screen.findByRole("heading", { name: "Session 0" });
+    fireEvent.click(screen.getByRole("button", { name: "Details of session 1" }));
+    expect(await screen.findAllByText(/^: No evidence in this session$/)).toHaveLength(2);
+    release();
+    await waitFor(() => expect(screen.queryByText("time is 630.0 s after created_at")).toBeNull());
+    expect(screen.queryByText("time is 630.0 s after created_at")).toBeNull();
+  });
+
+  it("closes, and the outline goes with it", async () => {
+    render(<Harness api={server().api} />);
+    const box = await chartBox();
+    clickChart(box, 154, 54);
+    await screen.findByRole("heading", { name: "Session 0" });
+    fireEvent.click(screen.getByRole("button", { name: "Close session 0" }));
+    expect(screen.queryByRole("heading", { name: "Session 0" })).toBeNull();
+    expect(outlined(box)).toBe(0);
+  });
+
+  it("is not asked for again when the engine or the zoom changes", async () => {
+    const { api, requests } = server();
+    render(<Harness api={api} />);
+    await chartBox();
+    fireEvent.click(screen.getByRole("button", { name: "Details of session 0" }));
+    await screen.findByText("rate_per_min");
+    const before = detailRequests(requests).length;
+    fireEvent.click(screen.getByRole("radio", { name: "wakatime" }));
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    await screen.findByText(/in view/);
+    expect(detailRequests(requests)).toHaveLength(before);
+    // The credit shown follows no engine toggle: every engine is a line of the metrics.
+    expect(screen.getAllByText("9m 20s (100% of the wall time)").length).toBeGreaterThan(0);
+  });
+
+  it("says why the features cannot be had and still shows the rest", async () => {
+    render(<Harness api={server({ featuresFail: true }).api} />);
+    await chartBox();
+    fireEvent.click(screen.getByRole("button", { name: "Details of session 0" }));
+    expect(await screen.findByText("subject 'demo' has no session 9 at a threshold of 900 s")).toBeTruthy();
+    expect(await screen.findByText("time is 630.0 s after created_at")).toBeTruthy();
+    expect(screen.getByText("2023-11-14 09:00 to 2023-11-14 09:09")).toBeTruthy();
   });
 });
 

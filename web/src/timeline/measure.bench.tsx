@@ -108,7 +108,7 @@ describe("a window of 100,000 heartbeats", () => {
     const parsed = timed("100,000 points: JSON.parse of the answer", () => JSON.parse(text) as typeof answer);
     const view = timed("100,000 points: viewOf", () => viewOf(parsed));
     const gaps = timed("100,000 points: longGaps", () => longGaps(points, 120));
-    const data: ChartData = { span, view, gaps, sessions: sessionsOf(), engine: "hackatime", timeoutS: 120, tz: "UTC" };
+    const data: ChartData = { span, view, gaps, sessions: sessionsOf(), engine: "hackatime", timeoutS: 120, tz: "UTC", selected: null };
     timed("100,000 points: timelineOption", () => timelineOption(data, THEME));
     timed("100,000 points: ECharts setOption, no DOM", () => inEcharts(data, false));
     timed("100,000 points: ECharts setOption and SVG string, no DOM", () => inEcharts(data, true));
@@ -129,7 +129,7 @@ describe("a window of 100,000 heartbeats", () => {
     const buckets = timed("buckets: build the buckets of 1,000 s (the server's work)", () => bucketsOf(points, 1000));
     const data: ChartData = {
       span, view: { kind: "buckets", width_s: 1000, buckets }, gaps: [], sessions: sessionsOf(),
-      engine: "hackatime", timeoutS: 120, tz: "UTC",
+      engine: "hackatime", timeoutS: 120, tz: "UTC", selected: null,
     };
     results.push(`buckets: ${buckets.length} of 1,000 s`);
     timed("buckets: timelineOption", () => timelineOption(data, THEME));
