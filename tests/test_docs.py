@@ -12,8 +12,15 @@ ROOT = Path(__file__).parents[1]
 DOCS = ROOT / "docs"
 BLOCK = re.compile(r"```text\n(\$ heartline [^\n]*)\n(.*?)```", re.DOTALL)
 
-# The width the example output in docs/durations.md was captured at.
+# The width the example output in the docs was captured at.
 runner = CliRunner(env={"COLUMNS": "130"})
+
+# Each page's commands run against one imported example file under docs/examples/.
+PAGES = {
+    "durations.md": "synthetic-day.json",
+    "sessions.md": "synthetic-day.json",
+    "breakdown.md": "synthetic-projects.json",
+}
 
 
 def examples(page: str) -> list[tuple[str, str]]:
@@ -22,26 +29,34 @@ def examples(page: str) -> list[tuple[str, str]]:
 
 
 @pytest.fixture(scope="module")
-def synthetic_day(tmp_path_factory):
-    db = tmp_path_factory.mktemp("docs") / "day.duckdb"
-    source = DOCS / "examples" / "synthetic-day.json"
-    result = runner.invoke(app, ["import", str(source), "--subject", "demo", "--db", str(db)])
-    assert result.exit_code == 0, result.output
-    return db
+def database(tmp_path_factory):
+    """`database(name)` is a database holding the example file `name` under the subject `demo`."""
+    folder = tmp_path_factory.mktemp("docs")
+    made = {}
+
+    def imported(name: str) -> Path:
+        if name not in made:
+            db = folder / f"{name}.duckdb"
+            source = DOCS / "examples" / name
+            args = ["import", str(source), "--subject", "demo", "--db", str(db)]
+            result = runner.invoke(app, args)
+            assert result.exit_code == 0, result.output
+            made[name] = db
+        return made[name]
+
+    return imported
 
 
-def test_the_durations_page_has_examples():
-    assert len(examples("durations.md")) == 6
-
-
-def test_the_sessions_page_has_examples():
-    assert len(examples("sessions.md")) == 2
+def test_the_pages_have_the_examples_they_show():
+    counts = {page: len(examples(page)) for page in PAGES}
+    assert counts == {"durations.md": 6, "sessions.md": 2, "breakdown.md": 3}
 
 
 @pytest.mark.parametrize(
-    ("command", "shown"), [*examples("durations.md"), *examples("sessions.md")]
+    ("page", "command", "shown"),
+    [(page, command, shown) for page in PAGES for command, shown in examples(page)],
 )
-def test_examples_match_the_command(synthetic_day, command, shown):
+def test_examples_match_the_command(database, page, command, shown):
     arguments = command.removeprefix("$ heartline ").split()
     if arguments[0] == "verify":
         # `verify` reads a file named relative to the repository and has no database. A mismatch
@@ -50,6 +65,6 @@ def test_examples_match_the_command(synthetic_day, command, shown):
         result = runner.invoke(app, arguments)
         assert result.exit_code in (0, 1), result.output
     else:
-        result = runner.invoke(app, [*arguments, "--db", str(synthetic_day)])
+        result = runner.invoke(app, [*arguments, "--db", str(database(PAGES[page]))])
         assert result.exit_code == 0, result.output
     assert result.output.rstrip() == shown.rstrip()

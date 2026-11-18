@@ -1,0 +1,9 @@
+[
+  {"time": 1699952400.0, "entity": "/src/api.py", "type": "file", "category": "coding", "project": "api", "language": "Python", "is_write": true},
+  {"time": 1699952430.0, "entity": "/src/api.py", "type": "file", "category": "coding", "project": "api", "language": "Python", "is_write": true},
+  {"time": 1699952460.0, "entity": "/web/app.js", "type": "file", "category": "coding", "project": "web", "language": "JavaScript", "is_write": true},
+  {"time": 1699952490.0, "entity": "/web/app.js", "type": "file", "category": "coding", "project": "web", "language": "JavaScript", "is_write": false},
+  {"time": 1699952800.0, "entity": "/src/api.py", "type": "file", "category": "coding", "project": "api", "language": "Python", "is_write": true},
+  {"time": 1699952830.0, "entity": "/web/app.js", "type": "file", "category": "coding", "project": "web", "language": "JavaScript", "is_write": true},
+  {"time": 1699952860.0, "entity": "/src/api.py", "type": "file", "category": "coding", "project": "api", "language": "Python", "is_write": false}
+]

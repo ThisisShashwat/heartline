@@ -26,6 +26,7 @@ SUBSTITUTIONS = {
     "#{quoted_table_name}": '"heartbeats"',
     "#{timeout}": "{timeout}",
     "#{group_expr}": "{group_expr}",
+    "#{field_expr}": "{field_expr}",
     "::integer": "",
 }
 
@@ -103,12 +104,31 @@ R3 = (
     R1[4],  # with_valid_timestamps
 )
 
+# `attributed_durations_by` (T025): the whole chain's gaps, each to the later heartbeat's field.
+R4 = (
+    Fragment(
+        "scope.unscope(:group, :select, :order).select(:id, :time, field)",
+        '"heartbeats"."id", "heartbeats"."time", "heartbeats".{field_expr}',
+    ),
+    Fragment(
+        "attribution_heartbeats.#{field_expr} AS bucket, "
+        "LAG(attribution_heartbeats.time) OVER ( "
+        "ORDER BY attribution_heartbeats.time, attribution_heartbeats.id ) AS duration_start, "
+        "attribution_heartbeats.time AS duration_end"
+    ),
+    R1[1],  # with_capped_duration
+    Fragment("SELECT bucket, COALESCE(SUM(duration), 0)::integer AS duration FROM ("),
+    Fragment(") attributed_durations WHERE bucket IS NOT NULL AND bucket <> '' GROUP BY bucket"),
+    R1[4],  # with_valid_timestamps
+)
+
 # Reference file -> the upstream file under vendor-src/<repo>/ and the fragments copied from it.
 HEARTBEATABLE = "hackatime/app/models/concerns/heartbeatable.rb"
 REFERENCES = {
     "hackatime_ungrouped.sql": (HEARTBEATABLE, R1),
     "hackatime_grouped.sql": (HEARTBEATABLE, R2),
     "hackatime_by_day.sql": (HEARTBEATABLE, R3),
+    "hackatime_attributed.sql": (HEARTBEATABLE, R4),
 }
 
 
