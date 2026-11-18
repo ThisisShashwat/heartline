@@ -15,7 +15,7 @@ from heartline.durations.base import EngineParams, server_integer, timeout_of
 from heartline.durations.compare import Comparison, compare
 from heartline.durations.registry import get_engine
 from heartline.durations.scoped import quote_identifier
-from heartline.store import queries
+from heartline.store.queries import resolve_subject
 
 VIEW = "heartline_subject"
 TOTALS = "count(*) AS heartbeats, coalesce(sum(credit_s), 0.0) AS credited_s"
@@ -82,19 +82,6 @@ def build_comparison(
     subject = resolve_subject(con, subject)
     with subject_relation(con, subject) as relation:
         return subject, compare(con, relation, name_a, name_b, params)
-
-
-def resolve_subject(con: duckdb.DuckDBPyConnection, subject: str | None) -> str:
-    """The subject asked for, or the only one stored. Engines need one subject's heartbeats."""
-    found = queries.subjects(con)
-    if subject is None:
-        if len(found) == 1:
-            return found[0]
-        detail = "no heartbeats are stored" if not found else f"found {', '.join(found)}"
-        raise ValueError(f"pass --subject: {detail}")
-    if subject not in found:
-        raise ValueError(f"no heartbeats for subject {subject!r} (found: {', '.join(found)})")
-    return subject
 
 
 @contextmanager

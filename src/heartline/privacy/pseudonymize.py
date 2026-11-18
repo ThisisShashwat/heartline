@@ -12,6 +12,8 @@ import re
 from collections.abc import Collection
 from urllib.parse import urlsplit
 
+from heartline.privacy.useragent import reduce_user_agent
+
 MIN_SALT_BYTES = 16
 LAST_PROJECT = "<<LAST_PROJECT>>"
 DEFAULT_BRANCHES = frozenset({"main", "master", "develop", "dev", "trunk"})
@@ -28,6 +30,7 @@ TAGS = {
     "extension": "ext",
     "domain": "dom",
     "entity": "ent",
+    "user_agent": "ua",
 }
 PATH_TYPES = frozenset({"file", "app"})
 HOST_TYPES = frozenset({"domain", "url"})
@@ -65,6 +68,13 @@ class Pseudonymizer:
 
     def dependencies(self, values: list[str] | None) -> list[str] | None:
         return None if values is None else [self._tagged("dependency", v) for v in values]
+
+    def user_agent(self, value: str | None) -> str | None:
+        """What an export keeps of a wakatime-cli user agent (`useragent.reduce_user_agent`), or one
+        pseudonym of the whole text for anything else."""
+        if value is None:
+            return None
+        return reduce_user_agent(value) or self._tagged("user_agent", value)
 
     def entity(self, value: str | None, kind: str | None) -> str | None:
         """A file or an app as a path with each name pseudonymised, a domain or a URL as its host

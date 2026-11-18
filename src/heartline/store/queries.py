@@ -76,6 +76,20 @@ def subjects(con: duckdb.DuckDBPyConnection) -> list[str]:
     return [subject for (subject,) in rows]
 
 
+def resolve_subject(con: duckdb.DuckDBPyConnection, subject: str | None) -> str:
+    """The subject asked for, or the only one stored. Engines need one subject's heartbeats, and so
+    does an export. Raises ValueError, saying what is stored, when it cannot say which."""
+    found = subjects(con)
+    if subject is None:
+        if len(found) == 1:
+            return found[0]
+        detail = "no heartbeats are stored" if not found else f"found {', '.join(found)}"
+        raise ValueError(f"pass --subject: {detail}")
+    if subject not in found:
+        raise ValueError(f"no heartbeats for subject {subject!r} (found: {', '.join(found)})")
+    return subject
+
+
 def subject_rows(con: duckdb.DuckDBPyConnection) -> list[SubjectRows]:
     """Every subject that has heartbeats, with its row count and time range, in name order."""
     rows = con.execute(

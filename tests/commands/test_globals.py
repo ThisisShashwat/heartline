@@ -28,6 +28,7 @@ WRITERS = {
     "features export",
     "serve",
     "privacy init",
+    "privacy export",
 }
 # The one command that reads a file the user names and never opens the database.
 NO_DATABASE = {"verify"}
