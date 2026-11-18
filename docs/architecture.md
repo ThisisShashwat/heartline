@@ -141,7 +141,7 @@ src/heartline/
   store/             {connect, imports, info, insert, migrate, queries}  migrations/ sql/
                      DuckDB: schema, dedupe insert, import bookkeeping, queries too long to inline
   ingest/            {container, detect, rows, runner, stream, useragent}  formats/
-  ingest/formats/    {hackatime_api, hackatime_export, synthetic, wakatime_cli, wakatime_dump}
+  ingest/formats/    {hackatime_api, hackatime_export, heartline_export, synthetic, wakatime_cli, wakatime_dump}
   synth/             {ai, autonomous, clock, generator, human, prompted, rows}
                      the synthetic generator and its three profiles
   durations/         {base, by_day, compare, hackatime, registry, render, report, scoped, scopes, verify, wakapi, wakatime}  reference/ sql/
