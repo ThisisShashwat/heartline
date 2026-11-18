@@ -7,7 +7,13 @@ import typer
 from heartline.commands.opening import open_readonly
 from heartline.commands.options import BOUND_HELP, DEFAULT_DB, DbOption, bound
 from heartline.commands.render import console, plain, print_json, table
-from heartline.sessions.days import STREAK_DAY_SECONDS, STREAK_MAX_DAYS, Streak, build_streak
+from heartline.sessions.days import (
+    STREAK_DAY_SECONDS,
+    STREAK_MAX_DAYS,
+    Streak,
+    as_dict,
+    build_streak,
+)
 
 
 def days(
@@ -32,7 +38,7 @@ def days(
         moment = None if as_of is None else bound(as_of, tz, "--as-of")
         streak = build_streak(con, subject, tz, exclude_browser_time, moment)
     if as_json:
-        print_json(_as_dict(streak))
+        print_json(as_dict(streak))
     else:
         _print(streak, limit)
 
@@ -62,21 +68,3 @@ def _rule() -> str:
         f"heartbeats with no category are not looked at. The streak is the days in a row ending "
         f"today if it counts and yesterday if not, and at most {STREAK_MAX_DAYS}."
     )
-
-
-def _as_dict(streak: Streak) -> dict:
-    return {
-        "subject": streak.subject,
-        "tz": streak.tz,
-        "as_of_day": str(streak.today),
-        "streak": streak.length,
-        "days": [
-            {
-                "day": str(day.day),
-                "heartbeats": day.heartbeats,
-                "credited_s": day.credited_s,
-                "counts": day.counts,
-            }
-            for day in streak.days
-        ],
-    }

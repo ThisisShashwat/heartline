@@ -94,3 +94,22 @@ def build_streak(
     today = local_date(time.time() if as_of is None else as_of, tz)
     counting = {day.day for day in days if day.counts}
     return Streak(subject, tz, today, days, streak_length(counting, today))
+
+
+def as_dict(streak: Streak) -> dict:
+    """The JSON of `heartline days --json`: every day, newest last, and the streak as of a day."""
+    return {
+        "subject": streak.subject,
+        "tz": streak.tz,
+        "as_of_day": str(streak.today),
+        "streak": streak.length,
+        "days": [
+            {
+                "day": str(day.day),
+                "heartbeats": day.heartbeats,
+                "credited_s": day.credited_s,
+                "counts": day.counts,
+            }
+            for day in streak.days
+        ],
+    }

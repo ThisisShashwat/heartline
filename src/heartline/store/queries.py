@@ -47,6 +47,19 @@ def stats(con: duckdb.DuckDBPyConnection, subject: str | None = None) -> Stats:
     return Stats(rows, first, last, counts)
 
 
+def stats_dict(result: Stats) -> dict:
+    """The JSON of `heartline inspect stats --json`."""
+    return {
+        "rows": result.rows,
+        "first": result.first,
+        "last": result.last,
+        "counts": {
+            column: [{"value": value, "rows": rows} for value, rows in counts]
+            for column, counts in result.counts.items()
+        },
+    }
+
+
 def head(
     con: duckdb.DuckDBPyConnection, subject: str | None = None, limit: int = 10
 ) -> list[tuple]:

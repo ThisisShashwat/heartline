@@ -27,7 +27,7 @@ def stats(
     with _open(db) as con:
         result = queries.stats(con, subject)
     if as_json:
-        print_json(_stats_dict(result))
+        print_json(queries.stats_dict(result))
         return
     overview = table(None, "rows", "time range (UTC)")
     overview.add_row(str(result.rows), span(result.first, result.last))
@@ -83,18 +83,6 @@ def rejects(
             plain(_shortened(reject.raw)),
         )
     console().print(listing)
-
-
-def _stats_dict(result: queries.Stats) -> dict:
-    return {
-        "rows": result.rows,
-        "first": result.first,
-        "last": result.last,
-        "counts": {
-            column: [{"value": value, "rows": rows} for value, rows in counts]
-            for column, counts in result.counts.items()
-        },
-    }
 
 
 def _shortened(text: str | None) -> str:

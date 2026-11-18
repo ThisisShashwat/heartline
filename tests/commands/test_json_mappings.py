@@ -13,17 +13,21 @@ import pytest
 from typer.testing import CliRunner
 
 from heartline.cli import app
+from heartline.commands.options import instant
 from heartline.durations.base import EngineParams
 from heartline.durations.compare import comparison_dict
 from heartline.durations.report import as_dict as durations_dict
 from heartline.durations.report import build_comparison, build_report
 from heartline.sessions.breakdown import as_dict as breakdown_dict
 from heartline.sessions.breakdown import build_breakdown
+from heartline.sessions.days import as_dict as days_dict
+from heartline.sessions.days import build_streak
 from heartline.sessions.gaps import as_dict as gaps_dict
 from heartline.sessions.gaps import build_gap_report
 from heartline.sessions.metrics import as_dict as sessions_dict
 from heartline.sessions.metrics import build_session_report
 from heartline.store.connect import connect
+from heartline.store.queries import stats, stats_dict
 
 DAY = Path(__file__).parents[2] / "docs" / "examples" / "synthetic-day.json"
 
@@ -87,6 +91,22 @@ def test_breakdown_as_dict_is_what_the_command_prints(db, by, attribution):
     command = printed(db, "breakdown", "--by", by, "--attribution", attribution)
     assert mapped(breakdown_dict(result)) == command
     assert command["attributions"] == ["group", "owner"]
+
+
+@pytest.mark.parametrize("as_of", ["2023-11-14", "2023-11-15T12:00:00"])
+def test_days_as_dict_is_what_the_command_prints(db, as_of):
+    moment = instant(as_of)
+    with connect(db, read_only=True) as con:
+        streak = build_streak(con, None, "UTC", as_of=moment)
+    assert mapped(days_dict(streak)) == printed(db, "days", "--as-of", as_of)
+
+
+def test_stats_dict_is_what_inspect_stats_prints(db):
+    with connect(db, read_only=True) as con:
+        result = stats(con)
+    command = printed(db, "inspect", "stats")
+    assert mapped(stats_dict(result)) == command
+    assert command["rows"] > 0
 
 
 @pytest.mark.parametrize("top", [1, 10])
