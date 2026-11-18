@@ -25,10 +25,14 @@ What the reader leaves out, on purpose, because a prediction states it assumes i
 
 Each rule has a golden in `tests/transcripts/test_predict.py` and `test_counting.py` with its arithmetic in a comment, and the synthetic session's seven heartbeats are the end-to-end case, worked out by hand from the rules. Writing them found nothing wrong in the rules except one sentence about negative output counts, which the rules page now corrects.
 
+## The user agent (T030a)
+
+`heartline.transcripts.useragent` builds what wakatime-cli puts in a Claude heartbeat's `user_agent`, from which Hackatime derives `editor`, `operating_system` and `ai_model`. `claude_user_agent(model, effort, claude_version, plugin)` is `Claude.userAgent`: the **model token** in front of the hook's `--plugin` string (`claude-code/<version> claude-code-wakatime/<plugin version>`, the version being the first one in the transcript's first 20 lines, and the plugin version 4.1.0 as vendored). The token is `aiModelUserAgentToken`: `claude-opus-4-5` is `opus/4-5`, the effort is added as a suffix (`opus/4-5-high`) unless the name ends with it, and a name with no digit has no token. `render_user_agent` adds the CLI's own header, `wakatime/<cli version> (<os>-<core>-<platform>) <go version>`, and fills an empty product version with `unknown`; the machine's pieces are not in a transcript, so the caller gives them. Parsed by `heartline.ingest.useragent`, the rendered string gives the editor `claude-code`, the OS from the header and an `ai_model` equal to the token. An IDE session is given the same string, which is an assumption (the IDE path reads human heartbeats' user agents, of which sync-only mode has none, and a function that was not read).
+
 ## The fixture
 
 `tests/fixtures/claude-transcripts/` holds a synthetic tree: a main session (every line type the rules name, a streamed message logged twice), a subagent file and a file of empty, malformed and oddly shaped lines. **Nothing in it is a real transcript**, and the shapes of the tool results are those the parser expects, not captured from Claude Code, which is unverified (rules section 12.2). Its README says what each line is.
 
 ## What is next
 
-T030a (the user agent and the model token), T031 (the relabel and merge, with the batching as an input, and the remaining edge cases), T032 (`heartline transcripts predict`), then T033 and T034 (run labels and the check against observed heartbeats).
+T031 (the relabel and merge, with the batching as an input, and the remaining edge cases), T032 (`heartline transcripts predict`), then T033 and T034 (run labels and the check against observed heartbeats).
