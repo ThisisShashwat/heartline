@@ -19,22 +19,29 @@ from heartline.durations.scoped import double, scoped_rows
 DEFAULT_THRESHOLD_S = 900.0
 
 
+def sessionize_sql(
+    relation: str, params: EngineParams, threshold_s: float = DEFAULT_THRESHOLD_S
+) -> str:
+    """The query behind `sessionize`, for a caller that builds a larger query around it.
+
+    Raises ValueError for a threshold that is not a positive number or a scope that does not exist.
+    """
+    check_threshold(threshold_s)
+    template = files("heartline.sessions").joinpath("sql/sessionize.sql").read_text("utf-8")
+    return template.format(scoped=scoped_rows(relation, params), threshold=double(threshold_s))
+
+
 def sessionize(
     con: duckdb.DuckDBPyConnection,
     relation: str,
     params: EngineParams,
     threshold_s: float = DEFAULT_THRESHOLD_S,
 ) -> duckdb.DuckDBPyRelation:
-    """One row per heartbeat: `seq`, `time`, `gap_s` to the one before it (NULL for the first) and
-    `session`, numbered from 0 in time order. A gap of exactly `threshold_s` stays in the session.
-
-    Raises ValueError for a threshold that is not a positive number or a scope that does not exist.
+    """One row per heartbeat, in time order: `seq`, `time`, `gap_s` to the one before it (NULL for
+    the first), `starts` (whether it begins a session) and `session`, numbered from 0. A gap of
+    exactly `threshold_s` stays in the session.
     """
-    check_threshold(threshold_s)
-    template = files("heartline.sessions").joinpath("sql/sessionize.sql").read_text("utf-8")
-    return con.sql(
-        template.format(scoped=scoped_rows(relation, params), threshold=double(threshold_s))
-    )
+    return con.sql(sessionize_sql(relation, params, threshold_s))
 
 
 def sessions(

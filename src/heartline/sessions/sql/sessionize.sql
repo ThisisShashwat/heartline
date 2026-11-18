@@ -20,12 +20,16 @@ WITH paired AS (
         time - lag(time) OVER ordered AS gap_s
     FROM ({scoped})
     WINDOW ordered AS (ORDER BY time, seq)
+),
+marked AS (
+    SELECT *, gap_s IS NULL OR gap_s > {threshold} AS starts
+    FROM paired
 )
 SELECT
     seq,
     time,
     gap_s,
-    count(*) FILTER (WHERE gap_s IS NULL OR gap_s > {threshold}) OVER (ORDER BY time, seq) - 1
-        AS session
-FROM paired
+    starts,
+    count(*) FILTER (WHERE starts) OVER (ORDER BY time, seq) - 1 AS session
+FROM marked
 ORDER BY time, seq

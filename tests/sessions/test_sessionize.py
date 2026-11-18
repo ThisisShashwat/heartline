@@ -55,7 +55,7 @@ def test_no_heartbeats_make_no_sessions(shared, load):
 def test_one_heartbeat_is_a_session_of_one(shared, load):
     # The only heartbeat has no gap, so it starts session 0 and ends it.
     (seq,) = load(beats(40))
-    assert sessionize(shared, "heartbeats", ALL).fetchall() == [(seq, EPOCH + 40, None, 0)]
+    assert sessionize(shared, "heartbeats", ALL).fetchall() == [(seq, EPOCH + 40, None, True, 0)]
     assert spans(shared, "heartbeats", 900.0) == [(0, 40, 40, 1)]
 
 
@@ -92,9 +92,9 @@ def test_sessions_are_numbered_in_time_order_and_not_in_seq_order(shared, load):
     # the later seq 1 is session 1. The gaps are 100 and 4,900.
     s = load(beats(5000, 0, 100))
     assert sessionize(shared, "heartbeats", ALL, 900.0).fetchall() == [
-        (s[1], EPOCH, None, 0),
-        (s[2], EPOCH + 100, 100.0, 0),
-        (s[0], EPOCH + 5000, 4900.0, 1),
+        (s[1], EPOCH, None, True, 0),
+        (s[2], EPOCH + 100, 100.0, False, 0),
+        (s[0], EPOCH + 5000, 4900.0, True, 1),
     ]
 
 
@@ -170,9 +170,9 @@ def credited_inside(con, threshold):
     """Per session, the wall seconds and what Hackatime credits for the gaps inside it."""
     credit = dict(Hackatime().credits(con, "heartbeats", ALL).project("seq, credit_s").fetchall())
     inside = {}
-    for seq, _, gap, session in sessionize(con, "heartbeats", ALL, threshold).fetchall():
+    for seq, _, gap, starts, session in sessionize(con, "heartbeats", ALL, threshold).fetchall():
         wall, total = inside.get(session, (0.0, 0.0))
-        if gap is not None and gap <= threshold:
+        if not starts:
             wall, total = wall + gap, total + credit[seq]
         inside[session] = (wall, total)
     return [inside[n] for n in sorted(inside)]
@@ -224,7 +224,7 @@ def test_the_query_equals_the_spec(shared, load_bare, rows, threshold):
         [(seq, row.time) for seq, row in zip(seqs, rows, strict=True)], threshold
     )
     got = {}
-    for seq, _, _, session in members:
+    for seq, _, _, _, session in members:
         got.setdefault(session, []).append(seq)
     assert [got[n] for n in sorted(got)] == expected
     assert [count for _, _, _, count in spans_] == [len(group) for group in expected]
@@ -244,7 +244,8 @@ def test_sessions_partition_are_ordered_and_split_exactly_on_long_gaps(
         assert end < start
     # Inside a session every gap is at most the threshold, between sessions it is above it.
     previous = None
-    for _, _, gap, session in members:
+    for _, _, gap, starts, session in members:
+        assert starts == (previous is None or session != previous)
         if previous is None:
             assert gap is None
         elif session == previous:
@@ -262,7 +263,7 @@ def test_a_larger_threshold_only_merges_sessions(shared, load_bare, rows, low, h
 
     def starts(threshold):
         found = sessionize(shared, BARE, ALL, threshold).fetchall()
-        return {seq for seq, _, gap, _ in found if gap is None or gap > threshold}
+        return {seq for seq, _, _, starts, _ in found if starts}
 
     assert starts(high) <= starts(low)
 
@@ -270,13 +271,9 @@ def test_a_larger_threshold_only_merges_sessions(shared, load_bare, rows, low, h
 @given(rows=heartbeat_lists(), threshold=THRESHOLDS, shift=st.integers(0, 365 * 86_400 * TICK))
 def test_shifting_every_time_changes_no_session(shared, load_bare, rows, threshold, shift):
     load_bare(rows)
-    before = [
-        (seq, session) for seq, _, _, session in sessionize(shared, BARE, ALL, threshold).fetchall()
-    ]
+    before = sessionize(shared, BARE, ALL, threshold).project("seq, session").fetchall()
     load_bare([row.model_copy(update={"time": row.time + shift / TICK}) for row in rows])
-    after = [
-        (seq, session) for seq, _, _, session in sessionize(shared, BARE, ALL, threshold).fetchall()
-    ]
+    after = sessionize(shared, BARE, ALL, threshold).project("seq, session").fetchall()
     assert after == before
 
 
@@ -294,10 +291,10 @@ def test_at_the_wakatime_timeout_a_session_is_the_time_wakatime_credits(
         for seq, earned, outcome in table.project("seq, credit_s, outcome").fetchall()
     }
     inside, first, wall = {}, {}, {}
-    for seq, time, gap, session in sessionize(shared, BARE, ALL, timeout).fetchall():
+    for seq, time, _, starts, session in sessionize(shared, BARE, ALL, timeout).fetchall():
         start, _ = wall.get(session, (time, time))
         wall[session] = (start, time)
-        if gap is None or gap > timeout:
+        if starts:
             first[session] = seq
         else:
             inside[session] = inside.get(session, 0.0) + credit[seq][0]
