@@ -1,0 +1,2294 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "heartline",
+    "description": "Read-only views of a heartline database. Times are epoch seconds.",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/health": {
+      "get": {
+        "summary": "Health",
+        "description": "The versions of heartline, DuckDB and the database's schema. Answers while it works.",
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/subjects": {
+      "get": {
+        "summary": "Subjects",
+        "description": "Every subject that has heartbeats, with its count and time range, in name order.",
+        "operationId": "subjects",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Subject"
+                  },
+                  "type": "array",
+                  "title": "Response Subjects"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/summary": {
+      "get": {
+        "summary": "Summary",
+        "description": "Counts and time range of one subject's heartbeats, or of every subject's when none is named,\nwith what the imports rejected. The same as `heartline inspect stats`.",
+        "operationId": "summary",
+        "parameters": [
+          {
+            "name": "subject",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Subject"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Summary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/heartbeats": {
+      "get": {
+        "summary": "Heartbeats",
+        "description": "The heartbeats of one subject in `[since, until)` in time order, narrowed by `scope`.\n\nWith at most `limit` of them they are all returned as `points`. With more, `points` is empty\nand `buckets` has at most `limit` time buckets of `bucket_s` seconds, aligned to multiples of\nit, each with its heartbeat count, how many are `ai coding` and how many are writes.",
+        "operationId": "heartbeats",
+        "parameters": [
+          {
+            "name": "subject",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The only stored subject when left out.",
+              "title": "Subject"
+            },
+            "description": "The only stored subject when left out."
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Start of the window, epoch seconds, included.",
+              "title": "Since"
+            },
+            "description": "Start of the window, epoch seconds, included."
+          },
+          {
+            "name": "until",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "End of the window, epoch seconds, not included.",
+              "title": "Until"
+            },
+            "description": "End of the window, epoch seconds, not included."
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "IANA zone a `day` group is read in.",
+              "default": "UTC",
+              "title": "Tz"
+            },
+            "description": "IANA zone a `day` group is read in."
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Which heartbeats count: all, coding_only, ...",
+              "default": "all",
+              "title": "Scope"
+            },
+            "description": "Which heartbeats count: all, coding_only, ..."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100000,
+              "minimum": 4,
+              "description": "Most points returned. A window with more heartbeats comes back as at most this many time buckets.",
+              "default": 5000,
+              "title": "Limit"
+            },
+            "description": "Most points returned. A window with more heartbeats comes back as at most this many time buckets."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HeartbeatWindow"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sessions": {
+      "get": {
+        "summary": "Sessions",
+        "description": "What `heartline sessions` shows: each session's span, heartbeats, the credit of the gaps\ninside it under each engine, its write ratio and its project and language mix.",
+        "operationId": "sessions",
+        "parameters": [
+          {
+            "name": "subject",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The only stored subject when left out.",
+              "title": "Subject"
+            },
+            "description": "The only stored subject when left out."
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Start of the window, epoch seconds, included.",
+              "title": "Since"
+            },
+            "description": "Start of the window, epoch seconds, included."
+          },
+          {
+            "name": "until",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "End of the window, epoch seconds, not included.",
+              "title": "Until"
+            },
+            "description": "End of the window, epoch seconds, not included."
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "IANA zone a `day` group is read in.",
+              "default": "UTC",
+              "title": "Tz"
+            },
+            "description": "IANA zone a `day` group is read in."
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Which heartbeats count: all, coding_only, ...",
+              "default": "all",
+              "title": "Scope"
+            },
+            "description": "Which heartbeats count: all, coding_only, ..."
+          },
+          {
+            "name": "engine",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Repeatable. Every engine when left out.",
+              "title": "Engine"
+            },
+            "description": "Repeatable. Every engine when left out."
+          },
+          {
+            "name": "timeout",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Seconds, for every engine.",
+              "title": "Timeout"
+            },
+            "description": "Seconds, for every engine."
+          },
+          {
+            "name": "threshold",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Seconds without a heartbeat that end a session.",
+              "default": 900.0,
+              "title": "Threshold"
+            },
+            "description": "Seconds without a heartbeat that end a session."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sessions"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/durations": {
+      "get": {
+        "summary": "Durations",
+        "description": "What `heartline durations` shows, for each engine asked for (all of them when none is): the\ncredited time in total and per `group_by` group, with the engine's trust label.",
+        "operationId": "durations",
+        "parameters": [
+          {
+            "name": "subject",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The only stored subject when left out.",
+              "title": "Subject"
+            },
+            "description": "The only stored subject when left out."
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Start of the window, epoch seconds, included.",
+              "title": "Since"
+            },
+            "description": "Start of the window, epoch seconds, included."
+          },
+          {
+            "name": "until",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "End of the window, epoch seconds, not included.",
+              "title": "Until"
+            },
+            "description": "End of the window, epoch seconds, not included."
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "IANA zone a `day` group is read in.",
+              "default": "UTC",
+              "title": "Tz"
+            },
+            "description": "IANA zone a `day` group is read in."
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Which heartbeats count: all, coding_only, ...",
+              "default": "all",
+              "title": "Scope"
+            },
+            "description": "Which heartbeats count: all, coding_only, ..."
+          },
+          {
+            "name": "engine",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Repeatable. Every engine when left out.",
+              "title": "Engine"
+            },
+            "description": "Repeatable. Every engine when left out."
+          },
+          {
+            "name": "timeout",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Seconds, for every engine.",
+              "title": "Timeout"
+            },
+            "description": "Seconds, for every engine."
+          },
+          {
+            "name": "group_by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Repeatable heartbeat columns, or `day`.",
+              "title": "Group By"
+            },
+            "description": "Repeatable heartbeat columns, or `day`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Durations"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/flags": {
+      "get": {
+        "summary": "Flags",
+        "description": "What `heartline flags --json` prints, with the flags' own default thresholds (the API has no\n`heartline.toml`): every flag asked for, with the settings it used, how much evidence it found\nand the first `limit` rows of it.",
+        "operationId": "flags",
+        "parameters": [
+          {
+            "name": "subject",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The only stored subject when left out.",
+              "title": "Subject"
+            },
+            "description": "The only stored subject when left out."
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Start of the window, epoch seconds, included.",
+              "title": "Since"
+            },
+            "description": "Start of the window, epoch seconds, included."
+          },
+          {
+            "name": "until",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "End of the window, epoch seconds, not included.",
+              "title": "Until"
+            },
+            "description": "End of the window, epoch seconds, not included."
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "IANA zone a `day` group is read in.",
+              "default": "UTC",
+              "title": "Tz"
+            },
+            "description": "IANA zone a `day` group is read in."
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Which heartbeats count: all, coding_only, ...",
+              "default": "all",
+              "title": "Scope"
+            },
+            "description": "Which heartbeats count: all, coding_only, ..."
+          },
+          {
+            "name": "flag",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Repeatable flag id. Every flag when left out.",
+              "title": "Flag"
+            },
+            "description": "Repeatable flag id. Every flag when left out."
+          },
+          {
+            "name": "threshold",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Seconds without a heartbeat that end a session.",
+              "default": 900.0,
+              "title": "Threshold"
+            },
+            "description": "Seconds without a heartbeat that end a session."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Most evidence rows shown per flag.",
+              "default": 5,
+              "title": "Limit"
+            },
+            "description": "Most evidence rows shown per flag."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Flags"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runs": {
+      "get": {
+        "summary": "Runs",
+        "description": "What `heartline runs --json` prints: each saved run with its label and the window it owns,\nand for each subject named the heartbeats in the window and the time each engine credits there.\nNo runs saved is an empty list (`heartline runs load` saves them).",
+        "operationId": "runs",
+        "parameters": [
+          {
+            "name": "observed",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Subject of the heartbeats Hackatime recorded.",
+              "title": "Observed"
+            },
+            "description": "Subject of the heartbeats Hackatime recorded."
+          },
+          {
+            "name": "predicted",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Subject of `transcripts predict`'s output.",
+              "title": "Predicted"
+            },
+            "description": "Subject of `transcripts predict`'s output."
+          },
+          {
+            "name": "engine",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Repeatable. Hackatime when left out.",
+              "title": "Engine"
+            },
+            "description": "Repeatable. Hackatime when left out."
+          },
+          {
+            "name": "timeout",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Seconds, for every engine.",
+              "title": "Timeout"
+            },
+            "description": "Seconds, for every engine."
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "IANA zone.",
+              "default": "UTC",
+              "title": "Tz"
+            },
+            "description": "IANA zone."
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Which heartbeats count: all, coding_only, ...",
+              "default": "all",
+              "title": "Scope"
+            },
+            "description": "Which heartbeats count: all, coding_only, ..."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Runs"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runs/validation": {
+      "get": {
+        "summary": "Runs Validation",
+        "description": "What `heartline runs validate --json` prints, as the same mapping: for each saved run, the\npredicted heartbeats against the observed ones of its window (pairs, precision, recall), what\n`ai_session` says about the window's heartbeats, and the credit of each side with the seconds\nlost by cause. Both subjects are required. No runs saved is an empty list.",
+        "operationId": "runs_validation",
+        "parameters": [
+          {
+            "name": "observed",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Subject of the heartbeats Hackatime recorded.",
+              "title": "Observed"
+            },
+            "description": "Subject of the heartbeats Hackatime recorded."
+          },
+          {
+            "name": "predicted",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Subject of `transcripts predict`'s output.",
+              "title": "Predicted"
+            },
+            "description": "Subject of `transcripts predict`'s output."
+          },
+          {
+            "name": "tolerance",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Most seconds apart for a predicted and an observed heartbeat to pair.",
+              "default": 60.0,
+              "title": "Tolerance"
+            },
+            "description": "Most seconds apart for a predicted and an observed heartbeat to pair."
+          },
+          {
+            "name": "engine",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Repeatable. Hackatime when left out.",
+              "title": "Engine"
+            },
+            "description": "Repeatable. Hackatime when left out."
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "IANA zone.",
+              "default": "UTC",
+              "title": "Tz"
+            },
+            "description": "IANA zone."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunsValidation"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Count": {
+        "properties": {
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "heartbeats": {
+            "type": "integer",
+            "title": "Heartbeats"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value",
+          "heartbeats"
+        ],
+        "title": "Count"
+      },
+      "Durations": {
+        "properties": {
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "tz": {
+            "type": "string",
+            "title": "Tz"
+          },
+          "engines": {
+            "items": {
+              "$ref": "#/components/schemas/EngineDurations"
+            },
+            "type": "array",
+            "title": "Engines"
+          }
+        },
+        "type": "object",
+        "required": [
+          "subject",
+          "tz",
+          "engines"
+        ],
+        "title": "Durations"
+      },
+      "EngineDurations": {
+        "properties": {
+          "engine": {
+            "type": "string",
+            "title": "Engine"
+          },
+          "fidelity": {
+            "type": "string",
+            "title": "Fidelity"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "grouping": {
+            "type": "string",
+            "title": "Grouping"
+          },
+          "timeout_s": {
+            "type": "number",
+            "title": "Timeout S"
+          },
+          "total": {
+            "$ref": "#/components/schemas/Total"
+          },
+          "group_by": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Group By"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/Group"
+            },
+            "type": "array",
+            "title": "Groups"
+          }
+        },
+        "type": "object",
+        "required": [
+          "engine",
+          "fidelity",
+          "description",
+          "grouping",
+          "timeout_s",
+          "total",
+          "group_by",
+          "groups"
+        ],
+        "title": "EngineDurations"
+      },
+      "EngineUsed": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "fidelity": {
+            "type": "string",
+            "title": "Fidelity"
+          },
+          "timeout_s": {
+            "type": "number",
+            "title": "Timeout S"
+          },
+          "inside_s": {
+            "type": "number",
+            "title": "Inside S"
+          },
+          "between_s": {
+            "type": "number",
+            "title": "Between S"
+          },
+          "total_s": {
+            "type": "number",
+            "title": "Total S"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "fidelity",
+          "timeout_s",
+          "inside_s",
+          "between_s",
+          "total_s"
+        ],
+        "title": "EngineUsed"
+      },
+      "FlagEvidence": {
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "title": "Seq"
+          },
+          "start_time": {
+            "type": "number",
+            "title": "Start Time"
+          },
+          "end_time": {
+            "type": "number",
+            "title": "End Time"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "seq",
+          "start_time",
+          "end_time",
+          "value",
+          "detail"
+        ],
+        "title": "FlagEvidence"
+      },
+      "FlagResult": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "caveat": {
+            "type": "string",
+            "title": "Caveat"
+          },
+          "settings": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Settings"
+          },
+          "evidence_count": {
+            "type": "integer",
+            "title": "Evidence Count"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/FlagEvidence"
+            },
+            "type": "array",
+            "title": "Evidence"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "description",
+          "caveat",
+          "settings",
+          "evidence_count",
+          "evidence"
+        ],
+        "title": "FlagResult"
+      },
+      "Flags": {
+        "properties": {
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          },
+          "scope": {
+            "type": "string",
+            "title": "Scope"
+          },
+          "window": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window"
+          },
+          "session_threshold_s": {
+            "type": "number",
+            "title": "Session Threshold S"
+          },
+          "flags": {
+            "items": {
+              "$ref": "#/components/schemas/FlagResult"
+            },
+            "type": "array",
+            "title": "Flags"
+          }
+        },
+        "type": "object",
+        "required": [
+          "subject",
+          "note",
+          "scope",
+          "window",
+          "session_threshold_s",
+          "flags"
+        ],
+        "title": "Flags",
+        "description": "What `heartline flags --json` prints. A flag is evidence for a reviewer, never a verdict."
+      },
+      "Group": {
+        "properties": {
+          "heartbeats": {
+            "type": "integer",
+            "title": "Heartbeats"
+          },
+          "credited_s": {
+            "type": "number",
+            "title": "Credited S"
+          },
+          "server_s": {
+            "type": "integer",
+            "title": "Server S"
+          },
+          "lost_s": {
+            "type": "number",
+            "title": "Lost S"
+          },
+          "group": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Group"
+          }
+        },
+        "type": "object",
+        "required": [
+          "heartbeats",
+          "credited_s",
+          "server_s",
+          "lost_s",
+          "group"
+        ],
+        "title": "Group"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "Health": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok",
+            "title": "Status"
+          },
+          "heartline_version": {
+            "type": "string",
+            "title": "Heartline Version"
+          },
+          "duckdb_version": {
+            "type": "string",
+            "title": "Duckdb Version"
+          },
+          "schema_version": {
+            "type": "integer",
+            "title": "Schema Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "heartline_version",
+          "duckdb_version",
+          "schema_version"
+        ],
+        "title": "Health"
+      },
+      "HeartbeatBucket": {
+        "properties": {
+          "start": {
+            "type": "number",
+            "title": "Start"
+          },
+          "end": {
+            "type": "number",
+            "title": "End"
+          },
+          "heartbeats": {
+            "type": "integer",
+            "title": "Heartbeats"
+          },
+          "ai_coding": {
+            "type": "integer",
+            "title": "Ai Coding"
+          },
+          "writes": {
+            "type": "integer",
+            "title": "Writes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "heartbeats",
+          "ai_coding",
+          "writes"
+        ],
+        "title": "HeartbeatBucket"
+      },
+      "HeartbeatPoint": {
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "title": "Seq"
+          },
+          "time": {
+            "type": "number",
+            "title": "Time"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          },
+          "entity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity"
+          },
+          "project": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "editor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Editor"
+          },
+          "is_write": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Write"
+          }
+        },
+        "type": "object",
+        "required": [
+          "seq",
+          "time",
+          "category",
+          "type",
+          "entity",
+          "project",
+          "language",
+          "editor",
+          "is_write"
+        ],
+        "title": "HeartbeatPoint"
+      },
+      "HeartbeatWindow": {
+        "properties": {
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "first": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "bucket_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bucket S"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/HeartbeatPoint"
+            },
+            "type": "array",
+            "title": "Points"
+          },
+          "buckets": {
+            "items": {
+              "$ref": "#/components/schemas/HeartbeatBucket"
+            },
+            "type": "array",
+            "title": "Buckets"
+          }
+        },
+        "type": "object",
+        "required": [
+          "subject",
+          "total",
+          "first",
+          "last",
+          "limit",
+          "bucket_s",
+          "points",
+          "buckets"
+        ],
+        "title": "HeartbeatWindow",
+        "description": "Either `points` (every heartbeat, `bucket_s` null) or `buckets`, never both."
+      },
+      "Matching": {
+        "properties": {
+          "predicted": {
+            "type": "integer",
+            "title": "Predicted"
+          },
+          "observed": {
+            "type": "integer",
+            "title": "Observed"
+          },
+          "matched": {
+            "type": "integer",
+            "title": "Matched"
+          },
+          "precision": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precision"
+          },
+          "recall": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recall"
+          }
+        },
+        "type": "object",
+        "required": [
+          "predicted",
+          "observed",
+          "matched",
+          "precision",
+          "recall"
+        ],
+        "title": "Matching",
+        "description": "Predicted heartbeats against the observed `ai coding` ones of the window, paired one to one\nby type and entity and by time within the tolerance."
+      },
+      "Run": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "title": "Run Id"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "claude": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Claude"
+          },
+          "wakatime_cli": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wakatime Cli"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "exit_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit Code"
+          },
+          "is_error": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Error"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "start": {
+            "type": "number",
+            "title": "Start"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "window_end": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window End"
+          },
+          "observed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunCredit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "predicted": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunCredit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "run_id",
+          "task",
+          "label",
+          "model",
+          "claude",
+          "wakatime_cli",
+          "session_id",
+          "exit_code",
+          "is_error",
+          "status",
+          "start",
+          "end",
+          "window_end",
+          "observed",
+          "predicted"
+        ],
+        "title": "Run"
+      },
+      "RunCredit": {
+        "properties": {
+          "heartbeats": {
+            "type": "integer",
+            "title": "Heartbeats"
+          },
+          "credited_s": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Credited S"
+          }
+        },
+        "type": "object",
+        "required": [
+          "heartbeats",
+          "credited_s"
+        ],
+        "title": "RunCredit"
+      },
+      "RunValidation": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "title": "Run Id"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "start": {
+            "type": "number",
+            "title": "Start"
+          },
+          "window_end": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window End"
+          },
+          "tolerance_s": {
+            "type": "number",
+            "title": "Tolerance S"
+          },
+          "matching": {
+            "$ref": "#/components/schemas/Matching"
+          },
+          "session": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionKey"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "observed": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SideCredit"
+            },
+            "type": "object",
+            "title": "Observed"
+          },
+          "predicted": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SideCredit"
+            },
+            "type": "object",
+            "title": "Predicted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "run_id",
+          "task",
+          "label",
+          "status",
+          "start",
+          "window_end",
+          "tolerance_s",
+          "matching",
+          "session",
+          "observed",
+          "predicted"
+        ],
+        "title": "RunValidation"
+      },
+      "Runs": {
+        "properties": {
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/Run"
+            },
+            "type": "array",
+            "title": "Runs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "runs"
+        ],
+        "title": "Runs"
+      },
+      "RunsValidation": {
+        "properties": {
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/RunValidation"
+            },
+            "type": "array",
+            "title": "Runs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "runs"
+        ],
+        "title": "RunsValidation",
+        "description": "What `heartline runs validate --json` prints, run by run."
+      },
+      "SessionKey": {
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "title": "Session Id"
+          },
+          "window": {
+            "type": "integer",
+            "title": "Window"
+          },
+          "same": {
+            "type": "integer",
+            "title": "Same"
+          },
+          "other": {
+            "type": "integer",
+            "title": "Other"
+          },
+          "none": {
+            "type": "integer",
+            "title": "None"
+          },
+          "unattributed_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unattributed Share"
+          },
+          "holds": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "session_id",
+          "window",
+          "same",
+          "other",
+          "none",
+          "unattributed_share",
+          "holds"
+        ],
+        "title": "SessionKey",
+        "description": "The window's heartbeats by their `ai_session`, against the run's own session id."
+      },
+      "SessionMetrics": {
+        "properties": {
+          "session": {
+            "type": "integer",
+            "title": "Session"
+          },
+          "start": {
+            "type": "number",
+            "title": "Start"
+          },
+          "end": {
+            "type": "number",
+            "title": "End"
+          },
+          "wall_s": {
+            "type": "number",
+            "title": "Wall S"
+          },
+          "heartbeats": {
+            "type": "integer",
+            "title": "Heartbeats"
+          },
+          "writes": {
+            "type": "integer",
+            "title": "Writes"
+          },
+          "known_writes": {
+            "type": "integer",
+            "title": "Known Writes"
+          },
+          "write_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Write Ratio"
+          },
+          "credited_s": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Credited S"
+          },
+          "credit_ratio": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Credit Ratio"
+          },
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/Share"
+            },
+            "type": "array",
+            "title": "Projects"
+          },
+          "languages": {
+            "items": {
+              "$ref": "#/components/schemas/Share"
+            },
+            "type": "array",
+            "title": "Languages"
+          }
+        },
+        "type": "object",
+        "required": [
+          "session",
+          "start",
+          "end",
+          "wall_s",
+          "heartbeats",
+          "writes",
+          "known_writes",
+          "write_ratio",
+          "credited_s",
+          "credit_ratio",
+          "projects",
+          "languages"
+        ],
+        "title": "SessionMetrics"
+      },
+      "Sessions": {
+        "properties": {
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "threshold_s": {
+            "type": "number",
+            "title": "Threshold S"
+          },
+          "tz": {
+            "type": "string",
+            "title": "Tz"
+          },
+          "engines": {
+            "items": {
+              "$ref": "#/components/schemas/EngineUsed"
+            },
+            "type": "array",
+            "title": "Engines"
+          },
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/SessionMetrics"
+            },
+            "type": "array",
+            "title": "Sessions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "subject",
+          "threshold_s",
+          "tz",
+          "engines",
+          "sessions"
+        ],
+        "title": "Sessions"
+      },
+      "Share": {
+        "properties": {
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "heartbeats": {
+            "type": "integer",
+            "title": "Heartbeats"
+          },
+          "share": {
+            "type": "number",
+            "title": "Share"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value",
+          "heartbeats",
+          "share"
+        ],
+        "title": "Share"
+      },
+      "SideCredit": {
+        "properties": {
+          "heartbeats": {
+            "type": "integer",
+            "title": "Heartbeats"
+          },
+          "credited_s": {
+            "type": "number",
+            "title": "Credited S"
+          },
+          "lost_s": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Lost S"
+          }
+        },
+        "type": "object",
+        "required": [
+          "heartbeats",
+          "credited_s",
+          "lost_s"
+        ],
+        "title": "SideCredit"
+      },
+      "Subject": {
+        "properties": {
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "heartbeats": {
+            "type": "integer",
+            "title": "Heartbeats"
+          },
+          "first": {
+            "type": "number",
+            "title": "First"
+          },
+          "last": {
+            "type": "number",
+            "title": "Last"
+          }
+        },
+        "type": "object",
+        "required": [
+          "subject",
+          "heartbeats",
+          "first",
+          "last"
+        ],
+        "title": "Subject"
+      },
+      "Summary": {
+        "properties": {
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "heartbeats": {
+            "type": "integer",
+            "title": "Heartbeats"
+          },
+          "first": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last"
+          },
+          "imports": {
+            "type": "integer",
+            "title": "Imports"
+          },
+          "rejects": {
+            "type": "integer",
+            "title": "Rejects"
+          },
+          "counts": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/Count"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Counts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "subject",
+          "heartbeats",
+          "first",
+          "last",
+          "imports",
+          "rejects",
+          "counts"
+        ],
+        "title": "Summary"
+      },
+      "Total": {
+        "properties": {
+          "heartbeats": {
+            "type": "integer",
+            "title": "Heartbeats"
+          },
+          "credited_s": {
+            "type": "number",
+            "title": "Credited S"
+          },
+          "server_s": {
+            "type": "integer",
+            "title": "Server S"
+          },
+          "lost_s": {
+            "type": "number",
+            "title": "Lost S"
+          }
+        },
+        "type": "object",
+        "required": [
+          "heartbeats",
+          "credited_s",
+          "server_s",
+          "lost_s"
+        ],
+        "title": "Total"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

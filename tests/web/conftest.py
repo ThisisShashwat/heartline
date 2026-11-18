@@ -1,7 +1,10 @@
+import threading
+import time
 from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+import uvicorn
 from fastapi.testclient import TestClient
 
 from factories import heartbeat
@@ -59,6 +62,25 @@ def client(db_file):
     """A client for the app over `db_file`, with the app's start and stop around the test."""
     with TestClient(create_app(db_file)) as client:
         yield client
+
+
+@pytest.fixture
+def server(db_file):
+    """The base URL of the app running under uvicorn itself, on a loopback port the system picks,
+    as `serve` runs it, over `db_file`. Stopped after the test."""
+    config = uvicorn.Config(create_app(db_file), host="127.0.0.1", port=0, log_level="warning")
+    running = uvicorn.Server(config)
+    thread = threading.Thread(target=running.run, daemon=True)
+    thread.start()
+    deadline = time.monotonic() + 10
+    while not running.started and thread.is_alive() and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert running.started, "the server did not start"
+    port = running.servers[0].sockets[0].getsockname()[1]
+    yield f"http://127.0.0.1:{port}"
+    running.should_exit = True
+    thread.join(10)
+    assert not thread.is_alive(), "the server did not stop"
 
 
 @pytest.fixture
