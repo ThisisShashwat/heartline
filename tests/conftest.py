@@ -33,6 +33,17 @@ def con():
     connection.close()
 
 
+@pytest.fixture
+def store(con):
+    """`store(rows)` puts heartbeats under the subject `me`."""
+    import_id = create_import(con, "me", "hackatime-export")
+
+    def put(rows):
+        insert_batch(con, import_id, "me", rows)
+
+    return put
+
+
 @pytest.fixture(scope="module")
 def shared():
     """One migrated in-memory database for a module, because Hypothesis tests cannot take a

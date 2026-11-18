@@ -50,7 +50,7 @@ type = "layers"
 layers = [
     "heartline.cli",
     "heartline.commands",
-    "heartline.transcripts",
+    "heartline.transcripts | heartline.features",
     "heartline.sessions",
     "heartline.durations",
     "heartline.ingest",
