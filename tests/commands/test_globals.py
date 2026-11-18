@@ -19,8 +19,9 @@ from heartline.store.connect import connect
 DAY = Path(__file__).parents[2] / "docs" / "examples" / "synthetic-day.json"
 ZONE = "Asia/Kolkata"
 
-# Commands that write: they print a summary, so `--json` means nothing to them.
-WRITERS = {"db init", "runs load", "transcripts predict", "features export"}
+# Commands with no report to print as JSON: the ones that write print a summary, and `serve` runs
+# until it is interrupted.
+WRITERS = {"db init", "runs load", "transcripts predict", "features export", "serve"}
 # The one command that reads a file the user names and never opens the database.
 NO_DATABASE = {"verify"}
 FLAGS = {"db": "--db", "subject": "--subject", "tz": "--tz", "as_json": "--json"}

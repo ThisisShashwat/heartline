@@ -15,6 +15,7 @@ from heartline.commands import (
     importing,
     inspect,
     runs,
+    serve,
     sessions,
     transcripts,
     verify,
@@ -36,6 +37,7 @@ app.add_typer(runs.app, name="runs")
 app.command(name="verify")(verify.verify)
 app.add_typer(inspect.app, name="inspect")
 app.command(name="import")(importing.import_files)
+app.command(name="serve")(serve.serve)
 
 
 def _print_version(value: bool) -> None:

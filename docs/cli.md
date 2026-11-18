@@ -43,7 +43,7 @@ From the strongest:
 3. `HEARTLINE_DB` (for `--db` only).
 4. The default.
 
-The root reads `HEARTLINE_DB`, not the commands, so that `heartline --db a.duckdb inspect stats` is not overridden by a variable left in the shell. A root option a command has no use for is ignored, and `--json` is ignored by the commands that write (`db init`, `runs load`, `transcripts predict`, `features export`), which have only a one-line summary to print. The table says which command takes what; a test builds it from the command tree and fails when it is out of date.
+The root reads `HEARTLINE_DB`, not the commands, so that `heartline --db a.duckdb inspect stats` is not overridden by a variable left in the shell. A root option a command has no use for is ignored, and `--json` is ignored by the commands that write (`db init`, `runs load`, `transcripts predict`, `features export`), which have only a one-line summary to print, and by `serve`, which runs until it is interrupted. The table says which command takes what; a test builds it from the command tree and fails when it is out of date.
 
 <!-- cli:start -->
 | command | `--db` | `--subject` | `--tz` | `--json` |
@@ -64,6 +64,7 @@ The root reads `HEARTLINE_DB`, not the commands, so that `heartline --db a.duckd
 | `runs` | yes |  | yes | yes |
 | `runs load` | yes |  |  |  |
 | `runs validate` | yes |  | yes | yes |
+| `serve` | yes |  |  |  |
 | `sessions` | yes | yes | yes | yes |
 | `transcripts predict` | yes | yes | yes |  |
 | `verify` |  |  |  | yes |

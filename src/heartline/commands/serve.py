@@ -1,0 +1,53 @@
+"""`heartline serve`: the dashboard's API, read-only, on this machine unless told otherwise."""
+
+import ipaddress
+from typing import Annotated
+
+import typer
+import uvicorn
+
+from heartline.commands.opening import open_readonly
+from heartline.commands.options import DEFAULT_DB, DbOption
+from heartline.web.app import create_app
+
+LOCAL_HOST = "127.0.0.1"
+
+
+def serve(
+    host: Annotated[
+        str,
+        typer.Option(
+            help="Address to listen on. Anything but a loopback address can be reached from other "
+            "machines, and the server has no authentication."
+        ),
+    ] = LOCAL_HOST,
+    port: Annotated[int, typer.Option(min=1, max=65535, help="Port to listen on.")] = 8000,
+    db: DbOption = DEFAULT_DB,
+) -> None:
+    """Serve the API of the dashboard over the database, read-only, until interrupted.
+
+    The database is opened read-only, so another process can read it at the same time but none can
+    import into it. The API is at `/api`, its schema at `/openapi.json` and its documentation at
+    `/docs`.
+    """
+    with open_readonly(db):
+        pass  # a missing or foreign file is an error line here, not a traceback from the app
+    if not is_loopback(host):
+        typer.echo(
+            f"warning: {host} is not a loopback address. Other machines can reach this server, "
+            "it has no authentication and it shows the raw heartbeats: file paths, project "
+            "names and times.",
+            err=True,
+        )
+    typer.echo(f"serving {db} at http://{host}:{port}")
+    uvicorn.run(create_app(db), host=host, port=port, log_level="warning")
+
+
+def is_loopback(host: str) -> bool:
+    """True for `localhost` and for an IP address that only this machine can reach."""
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
