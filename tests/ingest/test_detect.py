@@ -7,7 +7,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from heartline.ingest.container import open_dump
-from heartline.ingest.detect import API, CLI, DUMP, EXPORT, SYNTHETIC, detect_format
+from heartline.ingest.detect import API, CLI, DUMP, EXPORT, HEARTLINE, SYNTHETIC, detect_format
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 
@@ -33,6 +33,34 @@ def test_each_fixture_is_recognised(fixture, expected):
 def test_a_top_level_array_is_wakatime_cli_json():
     assert detect([]) == CLI
     assert detect([{"time": 1}]) == CLI
+
+
+def test_an_array_whose_first_row_names_its_source_format_is_a_heartline_export():
+    # What `heartline privacy export` writes: a wakatime-cli row has no `source_format` key.
+    assert detect([{"seq": 1, "source_format": "synthetic", "time": 1.0}]) == HEARTLINE
+    assert detect([{"time": 1.0, "source_format": "hackatime-export"}]) == HEARTLINE
+    assert detect([{"time": 1, "nested": {"a": [1, {"b": 2}]}, "source_format": "x"}]) == HEARTLINE
+
+
+@pytest.mark.parametrize(
+    "document",
+    [
+        [{"time": 1, "nested": {"source_format": "x"}}],  # a key deeper down is not the row's
+        [{"time": 1}, {"source_format": "x"}],  # only the first row is looked at
+        [1, {"source_format": "x"}],  # the first element is not an object
+        [[{"source_format": "x"}]],
+        [],
+    ],
+)
+def test_only_a_key_of_the_first_row_counts(document):
+    assert detect(document) == CLI
+
+
+def test_an_array_cut_off_inside_its_first_row_is_still_taken_for_wakatime_cli_json():
+    text = json.dumps([{"time": 1, "entity": "a", "source_format": "x"}]).encode()
+    assert detect_format(io.BytesIO(text[:20])) == CLI  # cut inside another key
+    assert detect_format(io.BytesIO(text[:40])) == CLI  # cut inside the key itself
+    assert detect_format(io.BytesIO(text[:48])) == HEARTLINE  # after the key and its value
 
 
 def test_export_info_gives_the_export_away_even_before_the_rows():

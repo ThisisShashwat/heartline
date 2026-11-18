@@ -3,6 +3,7 @@
 | Format              | What gives it away                                              |
 |---------------------|-----------------------------------------------------------------|
 | `wakatime-cli-json` | the file is a top-level array                                   |
+| `heartline-export`  | a top-level array whose first row has a `source_format` key (a Parquet file, which is not JSON, is told by its first bytes in `runner._detect`) |
 | `hackatime-export`  | the top-level key `export_info`                                 |
 | `synthetic`         | `export_info` with a `synthetic` key, which `heartline synth` writes |
 | `wakatime-dump`     | the top-level key `days`                                        |
@@ -19,6 +20,7 @@ import ijson
 from heartline.ingest.stream import READ_SIZE
 
 CLI = "wakatime-cli-json"
+HEARTLINE = "heartline-export"
 EXPORT = "hackatime-export"
 SYNTHETIC = "synthetic"
 DUMP = "wakatime-dump"
@@ -35,9 +37,10 @@ def detect_format(stream: BinaryIO, read_size: int = READ_SIZE) -> str | None:
     keys: set[str] = set()
     last_key = None
     try:
-        for prefix, event, value in ijson.parse(stream, buf_size=read_size):
+        events = ijson.parse(stream, buf_size=read_size)
+        for prefix, event, value in events:
             if prefix == "" and event == "start_array":
-                return CLI
+                return HEARTLINE if _first_row_names_its_source(events) else CLI
             if prefix == "" and event == "map_key":
                 last_key = value
                 keys.add(last_key)
@@ -52,6 +55,23 @@ def detect_format(stream: BinaryIO, read_size: int = READ_SIZE) -> str | None:
     except ijson.JSONError:
         return EXPORT if INFO in keys else None  # a file cut off inside `export_info`
     return EXPORT if INFO in keys else None
+
+
+def _first_row_names_its_source(events) -> bool:
+    """Whether the first element of the array that has just begun is an object with a
+    `source_format` key of its own, which heartline's export writes and wakatime-cli's heartbeat
+    does not. Nothing past the first row is read. A file cut off inside that row is not one."""
+    try:
+        if next(events, (None, None, None))[1] != "start_map":
+            return False
+        for prefix, event, value in events:
+            if prefix == "item" and event == "map_key" and value == "source_format":
+                return True
+            if prefix == "item" and event == "end_map":
+                return False
+    except ijson.JSONError:
+        pass
+    return False
 
 
 def _format_of(keys: set[str]) -> str | None:
