@@ -29,9 +29,11 @@ WRITERS = {
     "serve",
     "privacy init",
     "privacy export",
+    "synth",
 }
-# The one command that reads a file the user names and never opens the database.
-NO_DATABASE = {"verify"}
+# The commands that never open the database: `verify` reads a file the user names and `synth`
+# writes one.
+NO_DATABASE = {"verify", "synth"}
 FLAGS = {"db": "--db", "subject": "--subject", "tz": "--tz", "as_json": "--json"}
 
 runner = CliRunner(env={"COLUMNS": "200"})

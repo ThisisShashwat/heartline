@@ -7,7 +7,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from heartline.ingest.container import open_dump
-from heartline.ingest.detect import API, CLI, DUMP, EXPORT, detect_format
+from heartline.ingest.detect import API, CLI, DUMP, EXPORT, SYNTHETIC, detect_format
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 
@@ -37,6 +37,27 @@ def test_a_top_level_array_is_wakatime_cli_json():
 
 def test_export_info_gives_the_export_away_even_before_the_rows():
     assert detect({"export_info": {}, "heartbeats": []}) == EXPORT
+
+
+def test_a_synthetic_entry_in_export_info_makes_the_file_synthetic():
+    note = {"synthetic": {"profile": "human"}}
+    assert detect({"export_info": note, "heartbeats": []}) == SYNTHETIC
+    assert detect({"export_info": {"total_heartbeats": 5, **note}, "heartbeats": []}) == SYNTHETIC
+    assert detect({"export_info": {**note, "total_heartbeats": 5}, "heartbeats": []}) == SYNTHETIC
+    assert detect({"export_info": {"synthetic": True}, "heartbeats": []}) == SYNTHETIC
+
+
+def test_only_a_key_of_export_info_itself_counts():
+    deeper = {"date_range": {"synthetic": True}, "total_heartbeats": 5}
+    assert detect({"export_info": deeper, "heartbeats": []}) == EXPORT
+    assert detect({"synthetic": True, "heartbeats": []}) is None
+    assert detect({"heartbeats": [], "export_info": {"synthetic": 1}}) is None  # rows came first
+
+
+def test_a_file_cut_off_inside_export_info_is_still_an_export():
+    text = json.dumps({"export_info": {"total_heartbeats": 5, "synthetic": {}}}).encode()
+    assert detect_format(io.BytesIO(text[:30])) == EXPORT  # before the marker was seen
+    assert detect_format(io.BytesIO(text[:60])) == SYNTHETIC  # after it
 
 
 def test_days_gives_the_dump_away_after_a_range_object():

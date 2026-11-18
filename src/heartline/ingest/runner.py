@@ -16,7 +16,13 @@ import ijson
 
 from heartline.ingest.container import ContainerError, open_dump
 from heartline.ingest.detect import detect_format
-from heartline.ingest.formats import hackatime_api, hackatime_export, wakatime_cli, wakatime_dump
+from heartline.ingest.formats import (
+    hackatime_api,
+    hackatime_export,
+    synthetic,
+    wakatime_cli,
+    wakatime_dump,
+)
 from heartline.ingest.rows import Rejected
 from heartline.ingest.stream import iter_items
 from heartline.model.heartbeat import Heartbeat
@@ -28,7 +34,7 @@ BATCH_SIZE = 50_000
 
 READERS = {
     module.SOURCE_FORMAT: module
-    for module in (hackatime_export, hackatime_api, wakatime_dump, wakatime_cli)
+    for module in (hackatime_export, synthetic, hackatime_api, wakatime_dump, wakatime_cli)
 }
 
 
@@ -169,7 +175,7 @@ def _file_meta(path: Path, source_format: str) -> dict:
     with open_dump(path) as stream:
         if source_format == hackatime_api.SOURCE_FORMAT:
             return hackatime_api.read_header(stream)
-        if source_format == hackatime_export.SOURCE_FORMAT:
+        if source_format in (hackatime_export.SOURCE_FORMAT, synthetic.SOURCE_FORMAT):
             info = next(iter_items(stream, "export_info"), None)
             return {} if info is None else {"export_info": info}
     return {}

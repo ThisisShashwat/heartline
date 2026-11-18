@@ -38,7 +38,7 @@ def count(con, table, where="true"):
 
 
 def test_the_reader_names_are_the_detected_format_names():
-    assert set(READERS) == {detect.EXPORT, detect.API, detect.DUMP, detect.CLI}
+    assert set(READERS) == {detect.EXPORT, detect.SYNTHETIC, detect.API, detect.DUMP, detect.CLI}
 
 
 @pytest.mark.parametrize(("path", "source_format", "inserted", "rejected"), CASES)

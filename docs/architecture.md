@@ -151,7 +151,8 @@ src/heartline/
   flags/             registry.py, rules/*.py (SQL templates), evaluate.py, thresholds.py
                      (heartline.toml), report.py (Markdown and JSON)
   privacy/           pseudonymize.py, export.py, scan.py
-  synth/             generator.py, profiles.py (writes files in the real source formats)
+  synth/             generator.py (the registry of profiles, `write_export`), rows.py (an export
+                     row from a profile's dict), human.py (the `human` profile; T060 adds more)
   web/               app.py (FastAPI), routes/*.py, static/ (built frontend, not committed)
 web/                 frontend source (Vite, React, TypeScript), repo root, outside the Python package
 tests/               mirrors src/heartline; tests/fixtures/<format>/; tests/golden/
@@ -161,10 +162,10 @@ docs/
 **Layering.** Dependencies point down this list and never up or sideways, so every file reads top to bottom and there are no cycles:
 
 ```
-cli > commands > web > { transcripts | features | flags | privacy | synth } > sessions > durations > ingest > store > model
+cli > commands > web > { transcripts | features | flags | privacy } > sessions > durations > { ingest | synth } > store > model
 ```
 
-The five packages in braces are siblings and do not import each other. `privacy` and `synth` may import only `model` and `store` (privacy is the security-critical path, so its import surface stays small and auditable). The contract is enforced, not hoped for: `import-linter` runs a `layers` contract plus a `forbidden` contract for `privacy` and `synth`, configured in `pyproject.toml`, and runs as a pytest test. T002 sets it up on the packages that exist, and every item that adds a package adds it to the contract in the same commit, so each later item is checked from the start.
+The four packages in the first braces are siblings and do not import each other. `privacy` may import only `model` and `store` (it is the security-critical path, so its import surface stays small and auditable). `synth` (T059) sits beside `ingest` and may import only `model`: it makes files and reads nothing stored, and the reader that gives its files their own format, `ingest/formats/synthetic.py`, lives in `ingest`, so the generator and the reader share only a field list that a test compares. The contract is enforced, not hoped for: `import-linter` runs a `layers` contract plus a `forbidden` contract each for `privacy` and `synth`, configured in `pyproject.toml`, and runs as a pytest test. T002 sets it up on the packages that exist, and every item that adds a package adds it to the contract in the same commit, so each later item is checked from the start.
 
 **Conventions.**
 - A command module parses options, calls one function in a lower layer, and renders the result (Rich table, or JSON with `--json`). No SQL and no business logic in `commands/`.

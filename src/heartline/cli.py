@@ -18,6 +18,7 @@ from heartline.commands import (
     runs,
     serve,
     sessions,
+    synth,
     transcripts,
     verify,
 )
@@ -40,6 +41,7 @@ app.add_typer(inspect.app, name="inspect")
 app.add_typer(privacy.app, name="privacy")
 app.command(name="import")(importing.import_files)
 app.command(name="serve")(serve.serve)
+app.command(name="synth")(synth.synth)
 
 
 def _print_version(value: bool) -> None:

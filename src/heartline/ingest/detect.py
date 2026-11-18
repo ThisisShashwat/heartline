@@ -4,6 +4,7 @@
 |---------------------|-----------------------------------------------------------------|
 | `wakatime-cli-json` | the file is a top-level array                                   |
 | `hackatime-export`  | the top-level key `export_info`                                 |
+| `synthetic`         | `export_info` with a `synthetic` key, which `heartline synth` writes |
 | `wakatime-dump`     | the top-level key `days`                                        |
 | `hackatime-api`     | the top-level keys `total_seconds` and `heartbeats`             |
 
@@ -19,12 +20,18 @@ from heartline.ingest.stream import READ_SIZE
 
 CLI = "wakatime-cli-json"
 EXPORT = "hackatime-export"
+SYNTHETIC = "synthetic"
 DUMP = "wakatime-dump"
 API = "hackatime-api"
+INFO = "export_info"
 
 
 def detect_format(stream: BinaryIO, read_size: int = READ_SIZE) -> str | None:
-    """The format name, or None when the file matches none of them (or is not JSON)."""
+    """The format name, or None when the file matches none of them (or is not JSON).
+
+    An `export_info` is read to its end, which is a handful of keys, because `synthetic` among
+    them (the file `heartline synth` writes) makes the file `synthetic` and not `hackatime-export`.
+    """
     keys: set[str] = set()
     last_key = None
     try:
@@ -34,18 +41,20 @@ def detect_format(stream: BinaryIO, read_size: int = READ_SIZE) -> str | None:
             if prefix == "" and event == "map_key":
                 last_key = value
                 keys.add(last_key)
-                if found := _format_of(keys):
+                if value != INFO and (found := _format_of(keys)):
                     return found
+            elif prefix == INFO and event == "map_key" and value == SYNTHETIC:
+                return SYNTHETIC
+            elif prefix == INFO and event == "end_map":
+                return EXPORT
             elif event == "start_array" and prefix == last_key:
                 return None  # the first big array of an object that matched nothing
     except ijson.JSONError:
-        return None
-    return None
+        return EXPORT if INFO in keys else None  # a file cut off inside `export_info`
+    return EXPORT if INFO in keys else None
 
 
 def _format_of(keys: set[str]) -> str | None:
-    if "export_info" in keys:
-        return EXPORT
     if "days" in keys:
         return DUMP
     if {"total_seconds", "heartbeats"} <= keys:

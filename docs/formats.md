@@ -91,6 +91,32 @@ commit `64955ee0` (2026-11-17), none of it from a real export:
 
 The first real export settles these (see Parked in the backlog).
 
+## synthetic
+
+The file `heartline synth` writes (docs/synthetic.md). Reader: `heartline.ingest.formats.synthetic`.
+Tests: `tests/ingest/formats/test_synthetic_format.py`, `tests/synth/`.
+
+**Container and layout.** Exactly a `hackatime-export`: plain JSON (the generator writes plain
+text, and a zip or gzip of one opens like any other), `export_info` first, rows streamed from
+`heartbeats.item` and parsed by the export's own parser, so a row fails here exactly as it does
+there. What makes it this format is one key more in `export_info`, `synthetic`, an object with
+a `note` saying the data is generated and may not be presented as real, the `generator`, the
+`profile`, its `label`, the `seed`, the number of `days` and the `start_date`.
+
+**Detection.** `ingest/detect.py` reads `export_info` to its end (a handful of keys) and answers
+`synthetic` when the key is among them and `hackatime-export` otherwise. Only a key of
+`export_info` itself counts, not a deeper one, and a file cut off inside `export_info` before the
+key is `hackatime-export`. `--format hackatime-export` stores the same file under that name; its
+`imports.meta` still holds the `export_info` with the note.
+
+**Stored as** `source_format = 'synthetic'`, `origin = 'direct_entry'` and `source_row_id` the
+row's `id`, with `imports.meta = {"export_info": {..., "synthetic": {...}}}`. The count in
+`export_info.total_heartbeats` is checked against the rows read as for an export.
+
+**Not verified, because there is no server:** `heartline verify` refuses the file. The header's
+`total_duration_seconds` is Hackatime's rule applied by the generator, and
+`tests/synth/test_generator.py` holds it to the engine's total on the stored rows.
+
 ## wakatime-cli-json
 
 Heartbeats as wakatime-cli writes them. Reader: `heartline.ingest.formats.wakatime_cli`.
