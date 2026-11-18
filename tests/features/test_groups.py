@@ -4,12 +4,12 @@ definitions and the columns the features read."""
 import pytest
 
 from heartline.durations.registry import ENGINES
-from heartline.features.groups import all_columns, all_features, entity, prompt, timing
+from heartline.features.groups import all_columns, all_features, entity, prompt, timeofday, timing
 from heartline.features.registry import InputColumn, check_unique, credit_column
 from heartline.model.heartbeat import Heartbeat
 
-GROUPS = [timing, prompt, entity]
-SESSION_COLUMNS = {"session", "gap_s", "starts", "seq", "subject"}
+GROUPS = [timing, prompt, entity, timeofday]
+SESSION_COLUMNS = {"session", "gap_s", "starts", "seq", "subject", "local_time"}
 
 
 def test_each_group_is_one_block_in_the_order_the_table_lists_them():

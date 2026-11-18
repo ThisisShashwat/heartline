@@ -9,20 +9,22 @@ computed in one pass over `feature_rows`, which has one row per heartbeat and th
 - `credit_<engine>` for every registered engine (`registry.credit_column`): the credit of the gap
   into the heartbeat, 0 where the engine has no row for it. A session's credit is the sum over the
   rows that do not start it, the same rule `sessions.metrics` uses;
+- `local_time`: the wall clock of the heartbeat in the zone `params.tz` (a TIMESTAMP with no zone);
 - the `InputColumn`s of the groups (`groups.all_columns`), computed last so that they can look at
   any of the columns above.
 
-The params give the scope, the window and the zone. A timeout in them is ignored and every engine
-is credited at its own default, so that a feature means one thing wherever it was computed.
+The params give the scope, the window and the zone, which decides what local time means. A timeout
+in them is ignored and every engine is credited at its own default, so that a feature means one
+thing wherever it was computed.
 """
 
 from dataclasses import replace
 
 import duckdb
 
-from heartline.durations.base import EngineParams
+from heartline.durations.base import EngineParams, check_zone
 from heartline.durations.registry import ENGINES
-from heartline.durations.scoped import quote_identifier
+from heartline.durations.scoped import quote_identifier, text
 from heartline.features.groups import all_columns
 from heartline.features.registry import Feature, check_unique, credit_column
 from heartline.sessions.sessionize import DEFAULT_THRESHOLD_S, sessionize
@@ -35,7 +37,9 @@ def feature_rows(
     threshold_s: float = DEFAULT_THRESHOLD_S,
 ) -> duckdb.DuckDBPyRelation:
     """The input of every feature: a row per heartbeat in `relation`, a table or view of one
-    subject's heartbeats, with the columns listed in the module docstring."""
+    subject's heartbeats, with the columns listed in the module docstring. Raises ValueError for
+    a zone that does not exist."""
+    check_zone(params.tz)
     plain = replace(params, group_by=(), timeout_s=None)
     members = sessionize(con, relation, plain, threshold_s).set_alias("m")
     stored = con.sql(f"SELECT * FROM {quote_identifier(relation)}").set_alias("h")
@@ -49,8 +53,9 @@ def feature_rows(
         rows = joined.project(
             f"* EXCLUDE (credit_seq, {column}), coalesce({column}, 0.0) AS {column}"
         )
+    local = f"to_timestamp(time) AT TIME ZONE {text(params.tz)} AS local_time"
     columns = ", ".join(f"{column.sql} AS {column.name}" for column in all_columns())
-    return rows.project(f"*, {columns}")
+    return rows.project(f"*, {local}").project(f"*, {columns}")
 
 
 def session_features(
