@@ -6,7 +6,21 @@ the checklist and says what is still undecided).
 
 ## [Unreleased]
 
-Nothing yet.
+Phase 2 (docs/phase2.md): a reviewer report, hardening, cohort analysis, a detector baseline and
+interop. Each item lands here as it is built.
+
+### Import
+
+- `heartline import` reads heartline's own export: the `.json` or `.parquet` file of `heartline privacy
+  export`, raw or redacted, as the format `heartline-export`. A Parquet file is found by its first bytes
+  and a JSON array by a `source_format` key in its first row. The rows keep the format they were read
+  from, and the credit, sessions and features of a redacted export equal those of the data it was made
+  from. The overlap check now compares the kind of import and not the format of the rows.
+
+### Changed
+
+- `heartline days --as-of` reads a date or a time with no offset in `--tz`, as `--since` and `--until`
+  do. Before, it read it as UTC.
 
 ## [0.1.0] (not released)
 
