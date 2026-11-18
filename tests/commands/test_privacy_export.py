@@ -183,6 +183,56 @@ class TestRefusals:
         fails(export(str(tmp_path / "no" / "out.parquet"), "--db", str(workspace)), "no directory")
 
 
+class TestTheTimeOptions:
+    WEEK = 7 * 24 * 3600
+
+    def test_shift_weeks_moves_every_time_and_the_output_does_not_say_by_how_much(
+        self, workspace, tmp_path
+    ):
+        plain, later = tmp_path / "plain.parquet", tmp_path / "later.parquet"
+        assert export(str(plain), "--db", str(workspace)).exit_code == 0
+        result = export(str(later), "--db", str(workspace), "--shift-weeks", "3")
+        assert result.exit_code == 0, result.output
+        assert "times shifted" in result.output
+        assert "3 weeks" not in result.output
+        moved = [t for (t,) in read(later, "time")]
+        assert moved == [t + 3 * self.WEEK for (t,) in read(plain, "time")]
+        report = json.loads((tmp_path / "later.parquet.report.json").read_text(encoding="utf-8"))
+        assert report["options"]["times"] == {"shifted": True, "whole_seconds": False}
+
+    def test_whole_seconds_cuts_every_time(self, workspace, tmp_path):
+        plain, cut = tmp_path / "plain.parquet", tmp_path / "cut.parquet"
+        assert export(str(plain), "--db", str(workspace)).exit_code == 0
+        result = export(str(cut), "--db", str(workspace), "--whole-seconds")
+        assert result.exit_code == 0, result.output
+        assert "times truncated" in result.output
+        assert [t for (t,) in read(cut, "time")] == [float(int(t)) for (t,) in read(plain, "time")]
+
+    def test_both_options_say_both(self, workspace, tmp_path):
+        out = tmp_path / "out.parquet"
+        result = export(str(out), "--db", str(workspace), "--shift-weeks", "-1", "--whole-seconds")
+        assert result.exit_code == 0, result.output
+        assert "times shifted and truncated" in result.output
+
+    def test_without_options_the_output_says_nothing_of_the_times(self, workspace, tmp_path):
+        result = export(str(tmp_path / "out.parquet"), "--db", str(workspace))
+        assert "times" not in result.output.split("report:")[0]
+
+    def test_a_shift_out_of_the_band_is_an_error_and_writes_nothing(self, workspace, tmp_path):
+        out = tmp_path / "out.parquet"
+        result = export(str(out), "--db", str(workspace), "--shift-weeks", "5000")
+        fails(result, "outside the times heartline reads")
+        assert not out.exists()
+        assert not (tmp_path / "out.parquet.report.json").exists()
+
+    @pytest.mark.parametrize("option", [["--shift-weeks", "1"], ["--whole-seconds"]])
+    def test_raw_takes_neither(self, imported, tmp_path, option):
+        fails(
+            export(str(tmp_path / "out.parquet"), "--db", str(imported), "--raw", *option),
+            "apply to a redacted export, not to --raw",
+        )
+
+
 def test_the_help_says_the_default_is_redacted():
     result = CliRunner(env={"COLUMNS": "200"}).invoke(app, ["privacy", "export", "--help"])
     assert result.exit_code == 0

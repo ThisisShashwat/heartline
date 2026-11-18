@@ -333,6 +333,7 @@ class TestTheReport:
         assert report["options"] == {
             "subject_label": None,
             "branch_allow_list": ["dev", "develop", "main", "master", "trunk"],
+            "times": {"shifted": False, "whole_seconds": False},
         }
         columns = report["columns"]
         assert "dedupe_key" not in columns

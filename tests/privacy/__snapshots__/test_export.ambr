@@ -221,6 +221,10 @@
         'trunk',
       ]),
       'subject_label': None,
+      'times': dict({
+        'shifted': False,
+        'whole_seconds': False,
+      }),
     }),
     'redacted': True,
     'rows': 4,

@@ -23,6 +23,7 @@ from pathlib import Path
 import duckdb
 
 from heartline import __version__
+from heartline.model.time import EPOCH_MAX, EPOCH_MIN
 from heartline.privacy.fields import CLASSES
 from heartline.privacy.pseudonymize import DEFAULT_BRANCHES, LAST_PROJECT, Pseudonymizer
 from heartline.privacy.salt import salt_id
@@ -40,6 +41,8 @@ from heartline.store.queries import resolve_subject
 REDACTED = "hl_redacted"
 FORMATS = {".parquet": "FORMAT parquet, COMPRESSION zstd", ".json": "FORMAT json, ARRAY true"}
 REPORT_SUFFIX = ".report.json"
+WEEK_S = 7 * 24 * 3600
+TIME_COLUMNS = ("time", "created_at")
 
 DROPPED = ("dedupe_key", "source_row_id")
 PSEUDONYMISED = (
@@ -67,12 +70,39 @@ WHOLE_VALUE_FIELDS = {
 
 @dataclass(frozen=True)
 class Redaction:
-    """How to redact: the salt, the branch names to keep and, optionally, a label that replaces
-    the subject's pseudonym."""
+    """How to redact: the salt, the branch names to keep, optionally a label that replaces the
+    subject's pseudonym, and the two opt-in changes to the times: a shift by whole weeks (which
+    keeps the weekday and the gaps) and a cut to whole seconds."""
 
     salt: bytes
     branches: Collection[str] = DEFAULT_BRANCHES
     subject_label: str | None = None
+    shift_weeks: int = 0
+    whole_seconds: bool = False
+
+    def __post_init__(self):
+        if isinstance(self.shift_weeks, bool) or not isinstance(self.shift_weeks, int):
+            raise ValueError(f"shift_weeks is a whole number of weeks, not {self.shift_weeks!r}")
+
+    def time_sql(self, expression: str) -> str:
+        """`expression`, a time in epoch seconds, shifted and cut as asked. NULL stays NULL."""
+        if self.shift_weeks:
+            expression = f"({expression} + {self.shift_weeks * WEEK_S})"
+        return f"floor({expression})" if self.whole_seconds else expression
+
+    @property
+    def time_treatment(self) -> str:
+        changes = [
+            *(["shifted"] if self.shift_weeks else []),
+            *(["truncated"] * self.whole_seconds),
+        ]
+        return " and ".join(changes) or "kept"
+
+    @property
+    def time_report(self) -> dict[str, bool]:
+        """What the report says of the times. Whether they were shifted, never by how many weeks:
+        the amount would let a reader undo it."""
+        return {"shifted": bool(self.shift_weeks), "whole_seconds": self.whole_seconds}
 
 
 @dataclass(frozen=True)
@@ -104,9 +134,9 @@ def export_heartbeats(
     pseudonymizer = Pseudonymizer(redaction.salt, redaction.branches)
     written = redaction.subject_label or pseudonymizer.whole("subject", subject)
     with closing(con.cursor()) as cursor:
-        _redact(cursor, subject, pseudonymizer, written)
-        columns = _column_report(cursor)
-        scan = _scan(cursor, subject, redaction)  # raises before the first byte is written
+        _redact(cursor, subject, pseudonymizer, written, redaction)
+        columns = _column_report(cursor, _treatments(redaction))
+        scan = _scan(cursor, REDACTED, subject, redaction)  # raises before the first byte
         rows = _write(cursor, f"SELECT * FROM {REDACTED} ORDER BY time, seq", path)
     report = {
         "heartline_version": __version__,
@@ -118,6 +148,7 @@ def export_heartbeats(
         "options": {
             "subject_label": redaction.subject_label,
             "branch_allow_list": sorted(redaction.branches),
+            "times": redaction.time_report,
         },
         "dropped": list(DROPPED),
         "columns": columns,
@@ -162,6 +193,7 @@ def _redact(
     subject: str,
     pseudonymizer: Pseudonymizer,
     written_subject: str,
+    redaction: Redaction,
 ) -> None:
     """`REDACTED`, a temporary table of the subject's rows with each column treated."""
     where = f"subject = {_literal(subject)}"
@@ -195,6 +227,7 @@ def _redact(
         "dependencies": "list_transform(h.dependencies, lambda d: hl_dependencies.mapping[d])",
         "user_agent": "hl_map_user_agent.v",
     } | {column: f"hl_map_{column}.v" for column in WHOLE_VALUE_FIELDS}
+    expressions |= {column: redaction.time_sql(f"h.{column}") for column in TIME_COLUMNS}
     select = ", ".join(
         f"{expressions.get(column, f'h.{column}')} AS {column}"
         for column, treatment in TREATMENTS.items()
@@ -211,17 +244,35 @@ def _redact(
         f"CREATE TEMP TABLE {REDACTED} AS SELECT {select} FROM heartbeats h {entity_join} {joins} "
         f"CROSS JOIN ({dependencies}) hl_dependencies WHERE h.{where}"
     )
+    if redaction.shift_weeks:
+        _check_times_in_band(cursor, redaction)
 
 
-def _scan(cursor: duckdb.DuckDBPyConnection, subject: str, redaction: Redaction) -> Scan:
-    """The leak scan of the redacted table (privacy/scan.py). Raises LeakFound, which names the
-    columns and kinds and no value, so that nothing is written. What the redaction keeps on
-    purpose (the branch allow-list, the last-project placeholder, a caller's label) is no leak."""
+def _check_times_in_band(cursor: duckdb.DuckDBPyConnection, redaction: Redaction) -> None:
+    """Refuse a shift that takes a time out of the band heartline reads (`model.time`), so that
+    the file still reads back as heartbeats. Says how many times, never which."""
+    outside = " OR ".join(
+        f"{column} < {EPOCH_MIN} OR {column} >= {EPOCH_MAX}" for column in TIME_COLUMNS
+    )
+    ((count,),) = cursor.execute(f"SELECT count(*) FROM {REDACTED} WHERE {outside}").fetchall()
+    if count:
+        raise ValueError(
+            f"--shift-weeks {redaction.shift_weeks} moves {count} heartbeats outside the times "
+            f"heartline reads (epoch seconds from {EPOCH_MIN} up to {EPOCH_MAX})"
+        )
+
+
+def _scan(
+    cursor: duckdb.DuckDBPyConnection, relation: str, subject: str, redaction: Redaction
+) -> Scan:
+    """The leak scan of the redacted table `relation` (privacy/scan.py). Raises LeakFound, which
+    names the columns and kinds and no value, so that nothing is written. What the redaction keeps
+    on purpose (the branch allow-list, the placeholder, a caller's label) is no leak."""
     kept = {*redaction.branches, LAST_PROJECT}
     if redaction.subject_label is not None:
         kept.add(redaction.subject_label)
-    names = stored_names(cursor, subject, kept, kept_words(cursor, REDACTED))
-    result = scan_relation(cursor, REDACTED, {**names, **computer_names()})
+    names = stored_names(cursor, subject, kept, kept_words(cursor, relation))
+    result = scan_relation(cursor, relation, {**names, **computer_names()})
     if not result.clean:
         raise LeakFound(result.hits)
     return result
@@ -246,15 +297,22 @@ def _map(
     create_table(cursor, f"hl_map_{name}", names, pairs)
 
 
-def _column_report(cursor: duckdb.DuckDBPyConnection) -> dict[str, dict]:
+def _treatments(redaction: Redaction) -> dict[str, str]:
+    """`TREATMENTS`, with the two time columns as the options leave them."""
+    return TREATMENTS | dict.fromkeys(TIME_COLUMNS, redaction.time_treatment)
+
+
+def _column_report(
+    cursor: duckdb.DuckDBPyConnection, treatments: dict[str, str]
+) -> dict[str, dict]:
     """For each exported column: its treatment, how many rows have a value, how many distinct
     values, and how many differ from what is stored (what the treatment changed)."""
-    columns = [column for column, treatment in TREATMENTS.items() if treatment != "dropped"]
+    columns = [column for column, treatment in treatments.items() if treatment != "dropped"]
     aggregates = []
     for column in columns:
         aggregates += [f"count(r.{column})", f"count(DISTINCT r.{column})"]
         changed = f"count(*) FILTER (WHERE r.{column} IS DISTINCT FROM h.{column})"
-        aggregates.append("0" if TREATMENTS[column] == "kept" else changed)
+        aggregates.append("0" if treatments[column] == "kept" else changed)
     (row,) = cursor.execute(
         f"SELECT {', '.join(aggregates)} FROM {REDACTED} r JOIN heartbeats h USING (seq)"
     ).fetchall()
@@ -262,7 +320,7 @@ def _column_report(cursor: duckdb.DuckDBPyConnection) -> dict[str, dict]:
         column: dict(
             zip(
                 ("treatment", "values", "distinct", "changed"),
-                (TREATMENTS[column], *row[3 * n : 3 * n + 3]),
+                (treatments[column], *row[3 * n : 3 * n + 3]),
                 strict=True,
             )
         )

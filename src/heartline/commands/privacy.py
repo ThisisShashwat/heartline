@@ -43,6 +43,23 @@ SaltFileOption = Annotated[
 ]
 
 
+ShiftWeeksOption = Annotated[
+    int,
+    typer.Option(
+        "--shift-weeks",
+        help="Move every time by this many whole weeks (negative moves it back). The weekday and "
+        "the gaps stay. The report says the times were shifted and not by how much.",
+    ),
+]
+WholeSecondsOption = Annotated[
+    bool,
+    typer.Option(
+        "--whole-seconds",
+        help="Cut every time to a whole second, as a Hackatime export has them.",
+    ),
+]
+
+
 @app.command()
 def init(db: DbOption = DEFAULT_DB, salt_file: SaltFileOption = None) -> None:
     """Create the secret salt that keys the pseudonyms, once.
@@ -102,6 +119,8 @@ def export(
             "Repeatable.",
         ),
     ] = None,
+    shift_weeks: ShiftWeeksOption = 0,
+    whole_seconds: WholeSecondsOption = False,
     overwrite: Annotated[
         bool, typer.Option("--overwrite", help="Replace OUT and its report when they exist.")
     ] = False,
@@ -114,14 +133,17 @@ def export(
     made (docs/architecture.md section 9), and `OUT.report.json` beside the file counts what
     changed. `--raw` is the explicit opt-out: it writes the rows as stored and says so.
     """
-    if raw and (subject_label is not None or keep_branch):
-        fail("--subject-label and --keep-branch apply to a redacted export, not to --raw")
+    if raw and (subject_label is not None or keep_branch or shift_weeks or whole_seconds):
+        fail(
+            "--subject-label, --keep-branch, --shift-weeks and --whole-seconds apply to a "
+            "redacted export, not to --raw"
+        )
     with open_readonly(db) as con:
         redaction = None
         if not raw:
             salt = read_salt(salt_file or default_salt_file(db))
             branches = DEFAULT_BRANCHES | set(keep_branch or ())
-            redaction = Redaction(salt, branches, subject_label)
+            redaction = Redaction(salt, branches, subject_label, shift_weeks, whole_seconds)
         done = export_heartbeats(con, subject, out, redaction, overwrite)
     if redaction is None:
         typer.echo(
@@ -129,9 +151,18 @@ def export(
             f"to {out}. Do not share it.",
             err=True,
         )
-    how = "raw" if redaction is None else f"redacted, salt id {salt_id(redaction.salt)}"
-    typer.echo(f"wrote {done.rows} heartbeats of {done.subject} to {done.path} ({how})")
+    typer.echo(f"wrote {done.rows} heartbeats of {done.subject} to {done.path} ({how(redaction)})")
     typer.echo(f"report: {done.report_path}")
+
+
+def how(redaction: Redaction | None) -> str:
+    """The parenthesis of a write's summary line: raw, or the salt and what happened to the times.
+    The shift is never named, since the number would let a reader undo it."""
+    if redaction is None:
+        return "raw"
+    changes = redaction.time_treatment
+    times = "" if changes == "kept" else f", times {changes}"
+    return f"redacted, salt id {salt_id(redaction.salt)}{times}"
 
 
 @app.command()
