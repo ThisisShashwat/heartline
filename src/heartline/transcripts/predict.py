@@ -26,6 +26,7 @@ from heartline.transcripts.counting import (
     prompt_text_length,
 )
 from heartline.transcripts.lines import Hunk, LogLine, ToolResultObject, ToolUseResult
+from heartline.transcripts.useragent import claude_user_agent, first_claude_version, plugin_string
 
 CATEGORY = "ai coding"
 FILE = "file"
@@ -76,6 +77,7 @@ class Predicted:
     model: str
     effort: str
     ide_session: bool
+    user_agent: str  # as the parser sets it, before wakatime-cli adds its own header (useragent.py)
 
 
 @dataclass
@@ -114,6 +116,7 @@ class State:
 
     entity: str  # the session entity, for app heartbeats
     session_id: str
+    plugin: str  # the `--plugin` string of the sync, which the user agent is built on
     version: str = ""
     model: str = ""
     effort: str = ""
@@ -125,9 +128,18 @@ class State:
     last_message: tuple[int, int, int] = (0, 0, 0)
 
 
-def predict_transcript(path: Path, lines: Iterable[LogLine]) -> list[Predicted]:
-    """The heartbeats of one transcript, in line order. `lines` are the file's decoded lines."""
-    state = State(app_entity(path), path.stem)
+def predict_transcript(
+    path: Path, lines: Iterable[LogLine], plugin: str | None = None
+) -> list[Predicted]:
+    """The heartbeats of one transcript, in line order. `lines` are the file's decoded lines.
+
+    `plugin` is the `--plugin` string the hook passed: by default the plugin's own, with the first
+    Claude version found in the transcript's first 20 lines (useragent.py).
+    """
+    lines = list(lines)
+    if plugin is None:
+        plugin = plugin_string(first_claude_version(lines))
+    state = State(app_entity(path), path.stem, plugin)
     predicted: list[Predicted] = []
     for line in lines:
         _carry(state, line)
@@ -318,6 +330,7 @@ def _predicted(
         model=state.model,
         effort=state.effort,
         ide_session=state.ide_session,
+        user_agent=claude_user_agent(state.model, state.effort, state.version, state.plugin),
     )
 
 

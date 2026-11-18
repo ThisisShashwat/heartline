@@ -118,6 +118,15 @@ def test_the_synthetic_session_makes_these_seven_heartbeats():
     ]
 
 
+def test_a_subagent_transcript_makes_no_heartbeat():
+    # Its prompt is a sidechain line, which has no prompt length, and its tool result line has no
+    # `toolUseResult`, so nothing in it is a heartbeat, however many tokens it spent.
+    subagent = SESSION.parent / SESSION.stem / "subagents" / "agent-a1b2c3.jsonl"
+    transcript = read_transcript(subagent)
+    assert len(transcript.lines) == 4
+    assert predict_transcript(subagent, transcript.lines) == []
+
+
 def test_every_heartbeat_has_the_session_and_the_context_of_its_transcript():
     heartbeats = predict_transcript(SESSION, read_transcript(SESSION).lines)
     assert {h.ai_session for h in heartbeats} == {"0a1b2c3d-0000-4000-8000-000000000001"}
