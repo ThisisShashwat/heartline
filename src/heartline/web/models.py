@@ -187,3 +187,54 @@ class Run(BaseModel):
 
 class Runs(BaseModel):
     runs: list[Run]
+
+
+class Matching(BaseModel):
+    """Predicted heartbeats against the observed `ai coding` ones of the window, paired one to one
+    by type and entity and by time within the tolerance."""
+
+    predicted: int
+    observed: int
+    matched: int
+    precision: float | None  # matched over predicted, null when nothing was predicted
+    recall: float | None  # matched over observed, null when nothing was observed
+
+
+class SessionKey(BaseModel):
+    """The window's heartbeats by their `ai_session`, against the run's own session id."""
+
+    session_id: str
+    window: int  # all the observed heartbeats of the window
+    same: int  # `ai_session` is the run's session id
+    other: int  # another `ai_session`
+    none: int  # no `ai_session`
+    unattributed_share: float | None  # (other + none) over window, null for an empty window
+    holds: bool | None  # no heartbeat has another session; null when none has any session
+
+
+class SideCredit(BaseModel):
+    heartbeats: int  # in the window
+    credited_s: float
+    lost_s: dict[
+        str, float
+    ]  # per outcome of a gap (capped, dropped, split...): seconds not credited
+
+
+class RunValidation(BaseModel):
+    run_id: str
+    task: str | None
+    label: str | None  # the run's mode
+    status: str
+    start: float  # the window `[start, window_end)` the run owns
+    window_end: float | None  # null for the last run when it has no end event
+    tolerance_s: float
+    matching: Matching
+    session: SessionKey | None  # null when the run has no session id (no end event)
+    observed: dict[str, SideCredit]  # per engine
+    predicted: dict[str, SideCredit]
+
+
+class RunsValidation(BaseModel):
+    """What `heartline runs validate --json` prints, run by run."""
+
+    runs: list[RunValidation]

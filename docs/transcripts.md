@@ -61,7 +61,7 @@ It walks `ROOT` (a `projects` directory), predicts and rewrites as above (`tree.
 
 ## Validation against observed heartbeats (T034)
 
-`heartline.transcripts.verify.validate_runs(con, observed, predicted, engines, params, tolerance_s)` checks each saved run's window. `heartline runs validate` (below) calls it, and so will the dashboard view (T052).
+`heartline.transcripts.verify.validate_runs(con, observed, predicted, engines, params, tolerance_s)` checks each saved run's window. `heartline runs validate` (below) and `GET /api/runs/validation` ([web.md](web.md)) call it, and both print `verify.as_dict`, so the command's `--json` and the API's answer are one mapping (a test compares them); the dashboard view (T052) reads the API.
 
 - **Precision and recall.** The predicted and the observed heartbeats of the window (the observed ones only of category `ai coding`, since a transcript cannot predict a human heartbeat) are paired one to one by `(type, entity)` and by time within the tolerance (60 s by default, the relabel's own window; a pair exactly the tolerance apart counts). Walking the two sorted time lists together and pairing the earliest that fit gives the largest possible number of pairs, which a Hypothesis test checks against a brute-force search. Precision is the pairs over the predicted heartbeats, recall over the observed ones, and either is None when its side is empty.
 - **The session key.** `SessionKey` counts the heartbeats of the window (every category) that have the run's `session_id` as `ai_session`, another one, or none, and gives the share that cannot be attributed to the run by session and whether the key holds. **That `ai_session` equals the run's `session_id` is unverified on data**: the repository has no observed export, and architecture.md section 10 records what the code says and that the first real export decides.
@@ -76,7 +76,7 @@ It walks `ROOT` (a `projects` directory), predicts and rewrites as above (`tree.
 - `session same/other/none` and `unattributed`: the heartbeats of the window by `ai_session` (the run's session id, another one, none) and the share that is not the run's, then `key holds`: `yes` when every heartbeat that has an `ai_session` has the run's, `no` when one has another, `no evidence` when none has one. A run with no end event has no session id and shows `-`.
 - `observed <engine> s` and `predicted <engine> s`: the time each `--engine` credits (Hackatime by default) for the window's heartbeats, the first heartbeat of a window earning nothing.
 - Two lines below the table say what a pair is and how many runs fall in each case for the key. `--tolerance` is 60 s by default and must be positive.
-- `--json` has the same numbers per run with the counts behind each ratio, the window's end apart from the run's, and for each engine and side the seconds lost to each outcome (`capped`, `dropped`, `split`), which the table leaves out.
+- `--json` has the same numbers per run with the counts behind each ratio, the window's end apart from the run's, and for each engine and side the seconds lost to each outcome (`capped`, `dropped`, `split`, and `first` and `joined` with nothing lost), which the table leaves out.
 
 **Checked** on the synthetic runs of `tests/fixtures/runs/` with two subjects, every figure worked out by hand in the test file's docstring (for the first run at 10 s: 2 of 4 pair, three of five heartbeats have its session, 390 s observed against 265 s predicted). Mutating the precision and recall columns and the key's verdict each fails a test.
 

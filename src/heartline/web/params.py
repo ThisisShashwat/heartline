@@ -11,6 +11,7 @@ from heartline.durations.base import EngineParams, check_zone
 from heartline.flags.evaluate import DEFAULT_LIMIT
 from heartline.sessions.sessionize import DEFAULT_THRESHOLD_S
 from heartline.sessions.timeline import MIN_LIMIT
+from heartline.transcripts.verify import DEFAULT_TOLERANCE_S
 
 
 class Selection(BaseModel):
@@ -93,8 +94,30 @@ class RunsQuery(BaseModel):
         return EngineParams(self.timeout, tz=self.tz, scope=self.scope)
 
 
+class ValidationQuery(BaseModel):
+    """The two subjects to compare, how close in time a pair must be, and how to credit them."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    observed: str = Field(description="Subject of the heartbeats Hackatime recorded.")
+    predicted: str = Field(description="Subject of `transcripts predict`'s output.")
+    tolerance: float = Field(
+        DEFAULT_TOLERANCE_S,
+        gt=0,
+        description="Most seconds apart for a predicted and an observed heartbeat to pair.",
+    )
+    engine: list[str] | None = Field(None, description="Repeatable. Hackatime when left out.")
+    tz: str = Field("UTC", description="IANA zone.")
+
+    def engine_params(self) -> EngineParams:
+        """Raises ValueError for a zone that does not exist."""
+        check_zone(self.tz)
+        return EngineParams(tz=self.tz)
+
+
 HeartbeatsParams = Annotated[HeartbeatsQuery, Query()]
 SessionsParams = Annotated[SessionsQuery, Query()]
 DurationsParams = Annotated[DurationsQuery, Query()]
 FlagsParams = Annotated[FlagsQuery, Query()]
 RunsParams = Annotated[RunsQuery, Query()]
+ValidationParams = Annotated[ValidationQuery, Query()]

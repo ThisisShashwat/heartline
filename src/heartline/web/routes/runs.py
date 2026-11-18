@@ -2,10 +2,10 @@
 
 from fastapi import APIRouter
 
-from heartline.transcripts import runreport
+from heartline.transcripts import runreport, verify
 from heartline.web import models
 from heartline.web.deps import Cursor
-from heartline.web.params import RunsParams
+from heartline.web.params import RunsParams, ValidationParams
 
 router = APIRouter(prefix="/api")
 
@@ -19,6 +19,23 @@ def runs(cur: Cursor, query: RunsParams) -> models.Runs:
         cur, query.observed, query.predicted, query.engine, query.engine_params()
     )
     return models.Runs(runs=[_run(row) for row in rows])
+
+
+@router.get("/runs/validation")
+def runs_validation(cur: Cursor, query: ValidationParams) -> models.RunsValidation:
+    """What `heartline runs validate --json` prints, as the same mapping: for each saved run, the
+    predicted heartbeats against the observed ones of its window (pairs, precision, recall), what
+    `ai_session` says about the window's heartbeats, and the credit of each side with the seconds
+    lost by cause. Both subjects are required. No runs saved is an empty list."""
+    found = verify.validate_runs(
+        cur,
+        query.observed,
+        query.predicted,
+        query.engine,
+        query.engine_params(),
+        query.tolerance,
+    )
+    return models.RunsValidation(runs=[verify.as_dict(v) for v in found])
 
 
 def _run(row: runreport.RunRow) -> models.Run:

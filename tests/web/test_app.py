@@ -60,6 +60,7 @@ def test_each_operation_is_named_by_its_function(client):
         "/api/durations": {"durations"},
         "/api/flags": {"flags"},
         "/api/runs": {"runs"},
+        "/api/runs/validation": {"runs_validation"},
     }
 
 
