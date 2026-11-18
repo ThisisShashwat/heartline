@@ -17,6 +17,8 @@ from heartline.durations.base import EngineParams
 from heartline.durations.compare import comparison_dict
 from heartline.durations.report import as_dict as durations_dict
 from heartline.durations.report import build_comparison, build_report
+from heartline.sessions.metrics import as_dict as sessions_dict
+from heartline.sessions.metrics import build_session_report
 from heartline.store.connect import connect
 
 DAY = Path(__file__).parents[2] / "docs" / "examples" / "synthetic-day.json"
@@ -59,3 +61,15 @@ def test_the_comparison_dict_is_what_compare_prints(db):
     assert mapped(comparison_dict(subject, comparison)) == printed(
         db, "durations", "compare", "hackatime", "wakatime"
     )
+
+
+@pytest.mark.parametrize(("threshold", "min_seconds"), [(900, 0), (120, 0), (120, 60)])
+def test_sessions_as_dict_is_what_the_command_prints(db, threshold, min_seconds):
+    with connect(db, read_only=True) as con:
+        report = build_session_report(con, None, None, EngineParams(), threshold)
+    kept = [s for s in report.sessions if s.wall_s >= min_seconds]
+    command = printed(
+        db, "sessions", "--threshold", str(threshold), "--min-seconds", str(min_seconds)
+    )
+    assert mapped(sessions_dict(report, kept, "UTC")) == command
+    assert len(kept) == len(command["sessions"])

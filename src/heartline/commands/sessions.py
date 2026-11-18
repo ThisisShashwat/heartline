@@ -22,6 +22,7 @@ from heartline.sessions.metrics import (
     SessionMetrics,
     SessionReport,
     Share,
+    as_dict,
     build_session_report,
 )
 from heartline.sessions.sessionize import DEFAULT_THRESHOLD_S
@@ -68,7 +69,7 @@ def sessions(
         report = build_session_report(con, subject, engine, params, threshold)
     kept = [s for s in report.sessions if s.wall_s >= min_seconds]
     if as_json:
-        print_json(_as_dict(report, kept, tz))
+        print_json(as_dict(report, kept, tz))
     else:
         _print(report, kept, tz, limit, min_seconds)
 
@@ -151,44 +152,3 @@ def _notes(
             f"{short} sessions with less than {min_seconds:g} s of wall time are not listed."
         )
     return notes
-
-
-def _as_dict(report: SessionReport, kept: list[SessionMetrics], tz: str) -> dict:
-    return {
-        "subject": report.subject,
-        "threshold_s": report.threshold_s,
-        "tz": tz,
-        "engines": [
-            {
-                "engine": used.name,
-                "fidelity": used.fidelity,
-                "timeout_s": used.timeout_s,
-                "inside_s": used.inside_s,
-                "between_s": used.between_s,
-                "total_s": used.total_s,
-            }
-            for used in report.engines
-        ],
-        "sessions": [_session_dict(session) for session in kept],
-    }
-
-
-def _session_dict(session: SessionMetrics) -> dict:
-    return {
-        "session": session.session,
-        "start": session.start,
-        "end": session.end,
-        "wall_s": session.wall_s,
-        "heartbeats": session.heartbeats,
-        "write_ratio": session.write_ratio,
-        "credit": {
-            name: {"credited_s": credited, "ratio": session.credit_ratio(name)}
-            for name, credited in session.credited_s.items()
-        },
-        "projects": [_share_dict(share) for share in session.projects],
-        "languages": [_share_dict(share) for share in session.languages],
-    }
-
-
-def _share_dict(share: Share) -> dict:
-    return {"value": share.value, "heartbeats": share.heartbeats, "share": share.share}

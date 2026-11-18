@@ -168,3 +168,46 @@ def _credit(
         "m.session",
     ).fetchall()
     return {session: (inside, lead_in) for session, inside, lead_in in rows}
+
+
+def as_dict(report: SessionReport, kept: list[SessionMetrics], tz: str) -> dict:
+    """The JSON of `heartline sessions --json`: the engines' totals and the sessions in `kept`
+    (a command may list fewer than the report holds)."""
+    return {
+        "subject": report.subject,
+        "threshold_s": report.threshold_s,
+        "tz": tz,
+        "engines": [
+            {
+                "engine": used.name,
+                "fidelity": used.fidelity,
+                "timeout_s": used.timeout_s,
+                "inside_s": used.inside_s,
+                "between_s": used.between_s,
+                "total_s": used.total_s,
+            }
+            for used in report.engines
+        ],
+        "sessions": [session_dict(session) for session in kept],
+    }
+
+
+def session_dict(session: SessionMetrics) -> dict:
+    return {
+        "session": session.session,
+        "start": session.start,
+        "end": session.end,
+        "wall_s": session.wall_s,
+        "heartbeats": session.heartbeats,
+        "write_ratio": session.write_ratio,
+        "credit": {
+            name: {"credited_s": credited, "ratio": session.credit_ratio(name)}
+            for name, credited in session.credited_s.items()
+        },
+        "projects": [share_dict(share) for share in session.projects],
+        "languages": [share_dict(share) for share in session.languages],
+    }
+
+
+def share_dict(share: Share) -> dict:
+    return {"value": share.value, "heartbeats": share.heartbeats, "share": share.share}
