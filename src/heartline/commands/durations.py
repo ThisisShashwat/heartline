@@ -17,9 +17,9 @@ from heartline.commands.options import (
 )
 from heartline.commands.render import console, plain, print_json, table
 from heartline.durations.base import DAY, EngineParams, check_zone, server_integer
-from heartline.durations.compare import Comparison, Side, explain
+from heartline.durations.compare import Comparison, Side, comparison_dict, explain
 from heartline.durations.registry import ENGINES
-from heartline.durations.report import Report, Total, build_comparison, build_report
+from heartline.durations.report import Report, Total, as_dict, build_comparison, build_report
 
 app = make_app(
     help="The time a duration engine credits, in total and per group.",
@@ -70,7 +70,7 @@ def durations(
     with open_readonly(db) as con:
         report = build_report(con, subject, engine, params)
     if as_json:
-        print_json(_as_dict(report))
+        print_json(as_dict(report))
     else:
         _print(report, limit)
 
@@ -98,7 +98,7 @@ def compare(
     with open_readonly(db) as con:
         used, comparison = build_comparison(con, subject, a, b, params)
     if as_json:
-        print_json(_comparison_dict(used, comparison))
+        print_json(comparison_dict(used, comparison))
     else:
         _print_comparison(used, comparison)
 
@@ -131,35 +131,6 @@ def _print_comparison(subject: str, comparison: Comparison) -> None:
 
 def _side_label(side: Side) -> str:
     return f"{side.engine} ({side.fidelity}, timeout {side.timeout_s:g} s)"
-
-
-def _comparison_dict(subject: str, comparison: Comparison) -> dict:
-    def side(entry: Side) -> dict:
-        return {
-            "engine": entry.engine,
-            "fidelity": entry.fidelity,
-            "timeout_s": entry.timeout_s,
-            "credited_s": entry.credited_s,
-            "server_s": server_integer(entry.credited_s),
-        }
-
-    return {
-        "subject": subject,
-        "a": side(comparison.a),
-        "b": side(comparison.b),
-        "pairs": [
-            {
-                "outcome_a": pair.outcome_a,
-                "outcome_b": pair.outcome_b,
-                "heartbeats": pair.heartbeats,
-                "credit_a_s": pair.credit_a_s,
-                "credit_b_s": pair.credit_b_s,
-                "difference_s": pair.difference_s,
-                "explanation": explain(comparison, pair),
-            }
-            for pair in comparison.pairs
-        ],
-    }
 
 
 def _print(report: Report, limit: int) -> None:
@@ -196,29 +167,3 @@ def _group_note(report: Report, limit: int) -> str:
         note += f" Days are in {report.tz}, and a gap across midnight is credited to no day."
     hidden = len(report.groups) - limit
     return note if hidden <= 0 else f"{note} {hidden} more groups, see --limit or --json."
-
-
-def _as_dict(report: Report) -> dict:
-    return {
-        "subject": report.subject,
-        "engine": report.engine,
-        "fidelity": report.fidelity,
-        "description": report.description,
-        "timeout_s": report.timeout_s,
-        "total": _total_dict(report.total),
-        "group_by": list(report.group_by),
-        "tz": report.tz,
-        "groups": [
-            {"group": dict(zip(report.group_by, values, strict=True)), **_total_dict(total)}
-            for values, total in report.groups
-        ],
-    }
-
-
-def _total_dict(total: Total) -> dict:
-    return {
-        "heartbeats": total.heartbeats,
-        "credited_s": total.credited_s,
-        "server_s": total.server_s,
-        "lost_s": total.lost_s,
-    }

@@ -9,7 +9,7 @@ from typing import NamedTuple
 
 import duckdb
 
-from heartline.durations.base import EngineParams, timeout_of
+from heartline.durations.base import EngineParams, server_integer, timeout_of
 from heartline.durations.registry import get_engine
 
 ABSENT = None  # an outcome of None means the engine has no row for that heartbeat
@@ -90,3 +90,35 @@ def explain(comparison: Comparison, pair: Pair) -> str:
     if pair.outcome_a == pair.outcome_b:
         return f"both {WHAT_HAPPENED[pair.outcome_a]}"
     return f"{a} {WHAT_HAPPENED[pair.outcome_a]}, {b} {WHAT_HAPPENED[pair.outcome_b]}"
+
+
+def comparison_dict(subject: str, comparison: Comparison) -> dict:
+    """The JSON of `heartline durations compare --json`: each engine's total and, for every pair of
+    outcomes, the heartbeats, the credit of each side and the sentence that says why."""
+
+    def side(entry: Side) -> dict:
+        return {
+            "engine": entry.engine,
+            "fidelity": entry.fidelity,
+            "timeout_s": entry.timeout_s,
+            "credited_s": entry.credited_s,
+            "server_s": server_integer(entry.credited_s),
+        }
+
+    return {
+        "subject": subject,
+        "a": side(comparison.a),
+        "b": side(comparison.b),
+        "pairs": [
+            {
+                "outcome_a": pair.outcome_a,
+                "outcome_b": pair.outcome_b,
+                "heartbeats": pair.heartbeats,
+                "credit_a_s": pair.credit_a_s,
+                "credit_b_s": pair.credit_b_s,
+                "difference_s": pair.difference_s,
+                "explanation": explain(comparison, pair),
+            }
+            for pair in comparison.pairs
+        ],
+    }

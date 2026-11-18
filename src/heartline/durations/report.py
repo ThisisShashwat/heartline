@@ -107,3 +107,30 @@ def _groups(
     keys = ", ".join(quote_identifier(column) for column in columns)
     rows = credits.aggregate(f"{keys}, {TOTALS}, {LOST}", keys).order(f"credited_s DESC, {keys}")
     return [(tuple(row[: len(columns)]), Total(*row[len(columns) :])) for row in rows.fetchall()]
+
+
+def as_dict(report: Report) -> dict:
+    """The JSON of `heartline durations --json`, and the `hours` of a reviewer's report."""
+    return {
+        "subject": report.subject,
+        "engine": report.engine,
+        "fidelity": report.fidelity,
+        "description": report.description,
+        "timeout_s": report.timeout_s,
+        "total": total_dict(report.total),
+        "group_by": list(report.group_by),
+        "tz": report.tz,
+        "groups": [
+            {"group": dict(zip(report.group_by, values, strict=True)), **total_dict(total)}
+            for values, total in report.groups
+        ],
+    }
+
+
+def total_dict(total: Total) -> dict:
+    return {
+        "heartbeats": total.heartbeats,
+        "credited_s": total.credited_s,
+        "server_s": total.server_s,
+        "lost_s": total.lost_s,
+    }
