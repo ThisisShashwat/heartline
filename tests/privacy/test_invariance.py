@@ -26,6 +26,7 @@ from heartline.durations.registry import ENGINES
 from heartline.durations.report import subject_relation
 from heartline.features.assemble import feature_table
 from heartline.features.groups import all_features
+from heartline.ingest.runner import import_file
 from heartline.privacy.export import WEEK_S, Redaction, export_heartbeats
 from heartline.privacy.pseudonymize import Pseudonymizer
 from heartline.sessions.sessionize import sessionize
@@ -302,3 +303,91 @@ class TestWhatRedactionCosts:
         finally:
             back.close()
             con.close()
+
+
+def imported_copy(con, directory: Path, suffix: str, **options) -> duckdb.DuckDBPyConnection:
+    """The redacted export of the stored subject in a file of its own, read back by `heartline
+    import` (T068) and not by SQL, into a database of its own under the same subject name."""
+    path = directory / f"out{suffix}"
+    export_heartbeats(con, SUBJECT, path, Redaction(SALT, subject_label=SUBJECT, **options))
+    back = duckdb.connect()
+    migrate(back)
+    summary = import_file(back, path, SUBJECT)
+    assert (summary.source_format, summary.duplicate, summary.rejected) == (
+        "heartline-export",
+        0,
+        0,
+    )
+    return back
+
+
+def credits_in_order(con, engine) -> list[float]:
+    return [credit for _, credit in per_heartbeat_credit(con, engine)]
+
+
+def sessions_without_seq(con) -> list[tuple]:
+    return [row[1:] for row in session_rows(con)]
+
+
+class TestThroughImport:
+    """What a recipient of a shared export gets from `heartline import`: the properties above, on
+    the `.parquet` and the `.json` file alike. The `seq` values of the two databases differ (the
+    import numbers the rows again), so credits and sessions are compared in order."""
+
+    @EXAMPLES
+    @given(
+        rows=stored_heartbeats(),
+        tz=st.sampled_from(ZONES),
+        suffix=st.sampled_from([".parquet", ".json"]),
+    )
+    def test_credits_sessions_and_features_are_what_they_were(self, rows, tz, suffix):
+        with tempfile.TemporaryDirectory() as folder:
+            con = stored(rows)
+            back = imported_copy(con, Path(folder), suffix)
+            try:
+                count = "SELECT count(*) FROM heartbeats"
+                assert back.execute(count).fetchone() == con.execute(count).fetchone()
+                for engine in ENGINES.values():
+                    assert credits_in_order(back, engine) == credits_in_order(con, engine)
+                assert sessions_without_seq(back) == sessions_without_seq(con)
+                assert_features_match(feature_rows(back, tz), feature_rows(con, tz))
+            finally:
+                back.close()
+                con.close()
+
+    @EXAMPLES
+    @given(
+        rows=stored_heartbeats(),
+        weeks=st.integers(-100, 100).filter(bool),
+        suffix=st.sampled_from([".parquet", ".json"]),
+    )
+    def test_a_shifted_export_changes_nothing_but_the_absolute_times(self, rows, weeks, suffix):
+        with tempfile.TemporaryDirectory() as folder:
+            con = stored(rows)
+            back = imported_copy(con, Path(folder), suffix, shift_weeks=weeks)
+            try:
+                for engine in ENGINES.values():
+                    assert credits_in_order(back, engine) == credits_in_order(con, engine)
+                assert sessions_without_seq(back) == sessions_without_seq(con)
+                moved, original = feature_rows(back), feature_rows(con)
+                assert_features_match(moved, original, skip=("start_time", "end_time"))
+                for after, before in zip(moved, original, strict=True):
+                    assert after["start_time"] == before["start_time"] + weeks * WEEK_S
+            finally:
+                back.close()
+                con.close()
+
+    def test_a_time_that_is_not_a_dyadic_fraction_comes_back_to_the_last_bit(self, tmp_path):
+        # 1,704,116,694.123456 has no short binary form, which is what a real export's times look
+        # like. A JSON writer that printed fewer than 17 digits would move it.
+        times = (1_704_116_694.123456, 1_704_116_694.123457, 1_704_116_755.9999999)
+        con = stored([heartbeat(time=t, entity=f"/f{n}.py") for n, t in enumerate(times)])
+        for suffix in (".parquet", ".json"):
+            (tmp_path / suffix[1:]).mkdir()
+            back = imported_copy(con, tmp_path / suffix[1:], suffix)
+            try:
+                rows = back.execute("SELECT time FROM heartbeats ORDER BY time").fetchall()
+                assert [t for (t,) in rows] == list(times), suffix
+            finally:
+                back.close()
+        con.close()
