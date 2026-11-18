@@ -59,6 +59,14 @@ def test_one_heartbeat_is_a_session_of_one(shared, load):
     assert spans(shared, "heartbeats", 900.0) == [(0, 40, 40, 1)]
 
 
+def test_the_columns_have_the_types_the_callers_join_and_export(shared, load):
+    # The running count is a sum of integers, which DuckDB makes a HUGEINT unless the query casts it
+    # back (it is a BIGINT, as a `count` was, so the Parquet export and the joins do not change).
+    load(beats(0, 2000))
+    members = sessionize(shared, "heartbeats", ALL)
+    assert [str(t) for t in members.types] == ["BIGINT", "DOUBLE", "DOUBLE", "BOOLEAN", "BIGINT"]
+
+
 def test_a_gap_of_exactly_the_threshold_joins_and_a_tick_more_splits(shared, load):
     # Heartbeats at 0, 900 and 1,800 + 1/1024 s. The first gap is 900, which is at most the
     # threshold, so 0 and 900 are one session. The second gap is 900 + 1/1024, above it, so the

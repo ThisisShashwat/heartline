@@ -9,6 +9,12 @@
 -- The gap is measured between the heartbeats that are left after the scope and the window, as the
 -- engines measure it.
 --
+-- The running count is a sum over an explicit ROWS frame and not `count(*) FILTER (WHERE starts)
+-- OVER (ORDER BY time, seq)`, which means the same here (every row has its own (time, seq), so no
+-- row has a peer) but took 3.7 s against 0.45 s on 100,000 heartbeats (run 013; `heartline
+-- sessions` and `/api/sessions` evaluate this query six times). The CAST keeps the column BIGINT,
+-- which a sum of integers would not.
+--
 -- Filled in by str.format (so the braces in this comment are doubled):
 -- {{scoped}} is a SELECT over the subject's heartbeats, narrowed by scope and window.
 -- {{threshold}} is the threshold as a DOUBLE literal.
@@ -30,6 +36,10 @@ SELECT
     time,
     gap_s,
     starts,
-    count(*) FILTER (WHERE starts) OVER (ORDER BY time, seq) - 1 AS session
+    CAST(
+        sum(CASE WHEN starts THEN 1 ELSE 0 END)
+            OVER (ORDER BY time, seq ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
+        AS BIGINT
+    ) - 1 AS session
 FROM marked
 ORDER BY time, seq
