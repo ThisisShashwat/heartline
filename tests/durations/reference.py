@@ -9,6 +9,9 @@ from heartline.durations.scoped import double
 HEARTBEATABLE = (
     Path(__file__).parents[2] / "vendor-src/hackatime/app/models/concerns/heartbeatable.rb"
 )
+STATS_CONTROLLER = (
+    Path(__file__).parents[2] / "vendor-src/hackatime/app/controllers/api/v1/stats_controller.rb"
+)
 
 
 def upstream_day_expression(zone: str) -> str:

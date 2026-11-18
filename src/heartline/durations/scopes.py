@@ -1,9 +1,9 @@
 """Named predicates that narrow the heartbeats an engine looks at (architecture.md section 7.2).
 
 Each mirrors a Hackatime scope from `app/models/concerns/heartbeatable.rb` at commit
-64955ee0023d0b95538f6d305b00cd0cd9188874 (Copyright (c) 2026 Hack Club, MIT License). The SQL is a
-fixed string chosen by name, never built from input. `no_ai_coding` is not here: the code that
-defines it, `stats_controller.rb`, is not in vendor-src (backlog T016b).
+64955ee0023d0b95538f6d305b00cd0cd9188874 (Copyright (c) 2026 Hack Club, MIT License), except
+`no_ai_coding`, which is from `app/controllers/api/v1/stats_controller.rb` at the same commit. The
+SQL is a fixed string chosen by name, never built from input.
 """
 
 # Hackatime's `with_valid_timestamps`. Its `duration_seconds` applies it first, under every scope.
@@ -44,9 +44,16 @@ LEADERBOARD_ELIGIBLE = (
 STREAK_DAYS = f"category <> 'browsing' AND ({VALID_TIMESTAMPS})"
 STREAK_DAYS_WITHOUT_BROWSERS = f"{STREAK_DAYS} AND ({EXCLUDING_BROWSER_TIME})"
 
+# `no_ai_coding`, as `user_stats` applies it to a `total_seconds` request: `where.not(category:
+# "ai coding")` before `duration_seconds`. That is `category != 'ai coding'`, which is NULL for a
+# NULL category, so a heartbeat with no category is out too. The `boundary_aware` request and the
+# `WakatimeService` summary take the option through other code (architecture.md 7.2).
+NO_AI_CODING = "category <> 'ai coding'"
+
 SCOPES = {
     "all": "TRUE",
     "coding_only": "category = 'coding'",
+    "no_ai_coding": NO_AI_CODING,
     "with_valid_timestamps": VALID_TIMESTAMPS,
     "excluding_browser_time": EXCLUDING_BROWSER_TIME,
     "leaderboard_eligible": LEADERBOARD_ELIGIBLE,

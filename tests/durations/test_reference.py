@@ -250,3 +250,29 @@ def test_every_generated_day_grouping_totals_the_same(
 ):
     load_bare([row.model_copy(update={"time": row.time + shift}) for row in rows])
     assert engine_days(shared, timeout, zone) == upstream_days(shared, timeout, zone)
+
+
+# --- The `no_ai_coding` filter -------------------------------------------------------------------
+
+WITHOUT_AI = "reference_without_ai_coding"
+CATEGORY_OF_PROJECT = {"a": "coding", "ai": "ai coding", "b": None}
+
+
+@pytest.fixture(scope="module")
+def without_ai(shared, with_id):
+    """The relation `stats_controller.rb` builds, `where.not(category: "ai coding")`, which Rails
+    writes as `!=` (so a NULL category goes too) and `duration_seconds` then reads."""
+    shared.execute(
+        f"CREATE VIEW {WITHOUT_AI} AS SELECT * FROM {WITH_ID} WHERE category != 'ai coding'"
+    )
+
+
+@given(rows=heartbeat_lists(projects=tuple(CATEGORY_OF_PROJECT)), timeout=TIMEOUTS)
+def test_every_generated_no_ai_coding_total_is_the_same(
+    load_bare, shared, with_id, without_ai, rows, timeout
+):
+    rows = [row.model_copy(update={"category": CATEGORY_OF_PROJECT[row.project]}) for row in rows]
+    load_bare(rows)
+    credits = ENGINE.credits(shared, BARE, EngineParams(timeout_s=timeout, scope="no_ai_coding"))
+    engine = credits.aggregate("coalesce(sum(credit_s), 0)").fetchall()[0][0]
+    assert engine == reference_total(shared, UNGROUPED, WITHOUT_AI, timeout)
