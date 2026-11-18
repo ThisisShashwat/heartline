@@ -35,6 +35,39 @@ UntilOption = Annotated[
     typer.Option(metavar="WHEN", help="End of the window, not included." + BOUND_HELP),
 ]
 
+# The options of the two exports that redact (`privacy export`, `features export`).
+RawOption = Annotated[
+    bool,
+    typer.Option(
+        "--raw",
+        help="Write the data as stored, identifiers included. Needs no salt. Never share the file.",
+    ),
+]
+SubjectLabelOption = Annotated[
+    str | None, typer.Option(help="Write this as the subject instead of its pseudonym.")
+]
+ShiftWeeksOption = Annotated[
+    int,
+    typer.Option(
+        "--shift-weeks",
+        help="Move every time by this many whole weeks (negative moves it back). The weekday and "
+        "the gaps stay. The report says the times were shifted and not by how much.",
+    ),
+]
+WholeSecondsOption = Annotated[
+    bool,
+    typer.Option("--whole-seconds", help="Cut every time to a whole second."),
+]
+SaltFileOption = Annotated[
+    Path | None,
+    typer.Option(
+        "--salt-file",
+        envvar="HEARTLINE_SALT_FILE",
+        help="The salt file. heartline.salt beside the database when left out.",
+        show_default=False,
+    ),
+]
+
 
 def instant(text: str, tz: str = "UTC") -> float:
     """Epoch seconds from a number, a date or an ISO 8601 date and time.

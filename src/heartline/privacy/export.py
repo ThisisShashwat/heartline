@@ -35,7 +35,7 @@ from heartline.privacy.scan import (
     scan_relation,
     stored_names,
 )
-from heartline.privacy.tables import create_table
+from heartline.privacy.tables import map_values
 from heartline.store.queries import resolve_subject
 
 REDACTED = "hl_redacted"
@@ -136,11 +136,12 @@ def export_heartbeats(
     with closing(con.cursor()) as cursor:
         _redact(cursor, subject, pseudonymizer, written, redaction)
         columns = _column_report(cursor, _treatments(redaction))
-        scan = _scan(cursor, REDACTED, subject, redaction)  # raises before the first byte
+        scan = scan_redacted(cursor, REDACTED, subject, redaction)  # raises before the first byte
         rows = _write(cursor, f"SELECT * FROM {REDACTED} ORDER BY time, seq", path)
     report = {
         "heartline_version": __version__,
         "redacted": True,
+        "kind": "heartbeats",
         "format": path.suffix[1:],
         "rows": rows,
         "subject": written,
@@ -154,8 +155,24 @@ def export_heartbeats(
         "columns": columns,
         "scan": scan.summary(),
     }
-    report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    write_report(report_path, report)
     return Exported(written, path, report_path, rows, True)
+
+
+def report_path_of(path: Path) -> Path:
+    """Where the report of an export to `path` goes: `out.parquet.report.json`."""
+    return path.with_name(path.name + REPORT_SUFFIX)
+
+
+def write_report(path: Path, report: dict) -> None:
+    path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+
+
+def check_report_free(path: Path, overwrite: bool) -> None:
+    """Raises ValueError when the report of an export to `path` exists and may not be replaced."""
+    report_path = report_path_of(path)
+    if report_path.exists() and not overwrite:
+        raise ValueError(f"{report_path} exists; pass --overwrite to replace it")
 
 
 def _check_destination(path: Path, overwrite: bool) -> Path:
@@ -164,11 +181,10 @@ def _check_destination(path: Path, overwrite: bool) -> Path:
         raise ValueError(f"{path.name} must end in .parquet or .json")
     if not path.parent.is_dir():
         raise ValueError(f"no directory {path.parent} to write {path.name} in")
-    report_path = path.with_name(path.name + REPORT_SUFFIX)
-    for existing in (path, report_path):
-        if existing.exists() and not overwrite:
-            raise ValueError(f"{existing} exists; pass --overwrite to replace it")
-    return report_path
+    if path.exists() and not overwrite:
+        raise ValueError(f"{path} exists; pass --overwrite to replace it")
+    check_report_free(path, overwrite)
+    return report_path_of(path)
 
 
 def _export_raw(
@@ -180,11 +196,12 @@ def _export_raw(
     report = {
         "heartline_version": __version__,
         "redacted": False,
+        "kind": "heartbeats",
         "format": path.suffix[1:],
         "rows": rows,
         "subject": subject,
     }
-    report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    write_report(report_path, report)
     return Exported(subject, path, report_path, rows, False)
 
 
@@ -197,7 +214,7 @@ def _redact(
 ) -> None:
     """`REDACTED`, a temporary table of the subject's rows with each column treated."""
     where = f"subject = {_literal(subject)}"
-    _map(
+    map_values(
         cursor,
         "entity",
         f"SELECT DISTINCT entity, type FROM heartbeats WHERE {where} AND entity IS NOT NULL",
@@ -208,14 +225,14 @@ def _redact(
         keys_sql = (
             f"SELECT DISTINCT {column} FROM heartbeats WHERE {where} AND {column} IS NOT NULL"
         )
-        _map(cursor, column, keys_sql, _whole(pseudonymizer, field))
-    _map(
+        map_values(cursor, column, keys_sql, _whole(pseudonymizer, field))
+    map_values(
         cursor,
         "user_agent",
         f"SELECT DISTINCT user_agent FROM heartbeats WHERE {where} AND user_agent IS NOT NULL",
         pseudonymizer.user_agent,
     )
-    _map(
+    map_values(
         cursor,
         "dependency",
         f"SELECT DISTINCT unnest(dependencies) FROM heartbeats WHERE {where}",
@@ -245,16 +262,20 @@ def _redact(
         f"CROSS JOIN ({dependencies}) hl_dependencies WHERE h.{where}"
     )
     if redaction.shift_weeks:
-        _check_times_in_band(cursor, redaction)
+        check_times_in_band(cursor, REDACTED, TIME_COLUMNS, redaction)
 
 
-def _check_times_in_band(cursor: duckdb.DuckDBPyConnection, redaction: Redaction) -> None:
-    """Refuse a shift that takes a time out of the band heartline reads (`model.time`), so that
-    the file still reads back as heartbeats. Says how many times, never which."""
-    outside = " OR ".join(
-        f"{column} < {EPOCH_MIN} OR {column} >= {EPOCH_MAX}" for column in TIME_COLUMNS
-    )
-    ((count,),) = cursor.execute(f"SELECT count(*) FROM {REDACTED} WHERE {outside}").fetchall()
+def check_times_in_band(
+    cursor: duckdb.DuckDBPyConnection,
+    relation: str,
+    columns: tuple[str, ...],
+    redaction: Redaction,
+) -> None:
+    """Refuse a shift that takes a time in `columns` of `relation` out of the band heartline reads
+    (`model.time`), so that the file still reads back as heartbeats. Says how many rows, never
+    which."""
+    outside = " OR ".join(f"{c} < {EPOCH_MIN} OR {c} >= {EPOCH_MAX}" for c in columns)
+    ((count,),) = cursor.execute(f"SELECT count(*) FROM {relation} WHERE {outside}").fetchall()
     if count:
         raise ValueError(
             f"--shift-weeks {redaction.shift_weeks} moves {count} heartbeats outside the times "
@@ -262,7 +283,7 @@ def _check_times_in_band(cursor: duckdb.DuckDBPyConnection, redaction: Redaction
         )
 
 
-def _scan(
+def scan_redacted(
     cursor: duckdb.DuckDBPyConnection, relation: str, subject: str, redaction: Redaction
 ) -> Scan:
     """The leak scan of the redacted table `relation` (privacy/scan.py). Raises LeakFound, which
@@ -280,21 +301,6 @@ def _scan(
 
 def _whole(pseudonymizer: Pseudonymizer, field: str) -> Callable[[str], str | None]:
     return lambda value: pseudonymizer.whole(field, value)
-
-
-def _map(
-    cursor: duckdb.DuckDBPyConnection,
-    name: str,
-    keys_sql: str,
-    convert: Callable[..., str | None],
-    keys: int = 1,
-) -> None:
-    """A temporary table `hl_map_<name>(k1, .., v)` of the distinct keys `keys_sql` selects and what
-    `convert` makes of each. It goes in through one JSON text, which needs no numpy and takes under
-    a second for 200,000 keys."""
-    pairs = [[*row, convert(*row)] for row in cursor.execute(keys_sql).fetchall()]
-    names = [*(f"k{n}" for n in range(1, keys + 1)), "v"]
-    create_table(cursor, f"hl_map_{name}", names, pairs)
 
 
 def _treatments(redaction: Redaction) -> dict[str, str]:

@@ -3,13 +3,16 @@
 heartline turns a subject's heartbeats into one row of numbers per session, for a model that tells human-driven AI time from autonomous AI time. This page lists every feature, what it means exactly and what to be careful of. The features are computed in SQL over the sessions of [sessions.md](sessions.md), credited by the engines of [durations.md](durations.md), and the table is registered in `heartline.features.groups`.
 
 ```bash
+heartline privacy init                                    # once: the salt that keys the pseudonyms
 heartline features export features.parquet                # one row per session of the only subject
 heartline features export features.parquet --tz Asia/Kolkata --subject me
 heartline runs load runs.jsonl
 heartline features export labelled.parquet --runs         # inside each saved run, with its label
+heartline features export shifted.parquet --shift-weeks 52 --whole-seconds
+heartline features export mine.parquet --raw              # as stored: do not share
 ```
 
-The file is raw: it holds the subject and absolute times. Do not share it. A redacting export arrives with the privacy milestone.
+The export is redacted unless `--raw`. The subject becomes a pseudonym (or the `--subject-label`), a run id becomes a pseudonym, and `start_time` and `end_time` follow `--shift-weeks` and `--whole-seconds`; the features, the label and the versions are what they were, and `features.parquet.report.json` beside the file says what was done. **The features are computed from the stored heartbeats**, so the two time options change only those two columns: a shift of whole weeks changes no feature in UTC or a zone with no daylight saving, and a feature that reads the local hour or weekday can move across a daylight saving change. A `--raw` file holds the subject and absolute times and must not be shared. See [architecture.md](architecture.md) section 9.
 
 ## The table
 

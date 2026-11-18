@@ -9,7 +9,18 @@ import typer
 
 from heartline.commands.group import make_app
 from heartline.commands.opening import open_readonly
-from heartline.commands.options import DEFAULT_DB, DbOption, JsonOption, SubjectOption
+from heartline.commands.options import (
+    DEFAULT_DB,
+    DbOption,
+    JsonOption,
+    RawOption,
+    SaltFileOption,
+    ShiftWeeksOption,
+    SubjectLabelOption,
+    SubjectOption,
+    WholeSecondsOption,
+)
+from heartline.commands.redaction import how, refuse_options_with_raw
 from heartline.commands.render import fail, print_json
 from heartline.privacy.export import Redaction, export_heartbeats
 from heartline.privacy.pseudonymize import DEFAULT_BRANCHES
@@ -31,33 +42,6 @@ from heartline.privacy.scan import (
 from heartline.store.queries import resolve_subject
 
 app = make_app(help="Redact what leaves this machine.", no_args_is_help=True)
-
-SaltFileOption = Annotated[
-    Path | None,
-    typer.Option(
-        "--salt-file",
-        envvar="HEARTLINE_SALT_FILE",
-        help="The salt file. heartline.salt beside the database when left out.",
-        show_default=False,
-    ),
-]
-
-
-ShiftWeeksOption = Annotated[
-    int,
-    typer.Option(
-        "--shift-weeks",
-        help="Move every time by this many whole weeks (negative moves it back). The weekday and "
-        "the gaps stay. The report says the times were shifted and not by how much.",
-    ),
-]
-WholeSecondsOption = Annotated[
-    bool,
-    typer.Option(
-        "--whole-seconds",
-        help="Cut every time to a whole second, as a Hackatime export has them.",
-    ),
-]
 
 
 @app.command()
@@ -100,17 +84,8 @@ def export(
         ),
     ],
     subject: SubjectOption = None,
-    raw: Annotated[
-        bool,
-        typer.Option(
-            "--raw",
-            help="Write the heartbeats as stored, identifiers included. Needs no salt. Never "
-            "share the file.",
-        ),
-    ] = False,
-    subject_label: Annotated[
-        str | None, typer.Option(help="Write this as the subject instead of its pseudonym.")
-    ] = None,
+    raw: RawOption = False,
+    subject_label: SubjectLabelOption = None,
     keep_branch: Annotated[
         list[str] | None,
         typer.Option(
@@ -133,11 +108,15 @@ def export(
     made (docs/architecture.md section 9), and `OUT.report.json` beside the file counts what
     changed. `--raw` is the explicit opt-out: it writes the rows as stored and says so.
     """
-    if raw and (subject_label is not None or keep_branch or shift_weeks or whole_seconds):
-        fail(
-            "--subject-label, --keep-branch, --shift-weeks and --whole-seconds apply to a "
-            "redacted export, not to --raw"
-        )
+    refuse_options_with_raw(
+        raw,
+        **{
+            "--subject-label": subject_label is not None,
+            "--keep-branch": keep_branch,
+            "--shift-weeks": shift_weeks,
+            "--whole-seconds": whole_seconds,
+        },
+    )
     with open_readonly(db) as con:
         redaction = None
         if not raw:
@@ -153,16 +132,6 @@ def export(
         )
     typer.echo(f"wrote {done.rows} heartbeats of {done.subject} to {done.path} ({how(redaction)})")
     typer.echo(f"report: {done.report_path}")
-
-
-def how(redaction: Redaction | None) -> str:
-    """The parenthesis of a write's summary line: raw, or the salt and what happened to the times.
-    The shift is never named, since the number would let a reader undo it."""
-    if redaction is None:
-        return "raw"
-    changes = redaction.time_treatment
-    times = "" if changes == "kept" else f", times {changes}"
-    return f"redacted, salt id {salt_id(redaction.salt)}{times}"
 
 
 @app.command()

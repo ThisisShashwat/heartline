@@ -212,6 +212,7 @@
       'source_row_id',
     ]),
     'format': 'parquet',
+    'kind': 'heartbeats',
     'options': dict({
       'branch_allow_list': list([
         'dev',

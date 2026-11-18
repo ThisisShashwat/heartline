@@ -41,7 +41,9 @@ def db(tmp_path_factory):
 
 
 def export(db, out, *args):
-    return runner.invoke(app, ["features", "export", str(out), *args, "--db", str(db)])
+    """The raw export: these tests are about the table, the redacted one has its own file
+    (test_features_redacted.py)."""
+    return runner.invoke(app, ["features", "export", str(out), "--raw", *args, "--db", str(db)])
 
 
 def first_row(out):

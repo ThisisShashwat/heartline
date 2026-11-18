@@ -24,6 +24,7 @@ TAGS = {
     "machine": "mach",
     "ai_session": "sess",
     "source_row_id": "row",
+    "run_id": "run",
     "dependency": "dep",
     "subject": "subject",
     "segment": "seg",

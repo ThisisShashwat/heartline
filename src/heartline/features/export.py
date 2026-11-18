@@ -7,11 +7,13 @@ it in its own key-value metadata, so a model built from it can tell which defini
 zone and the scope, and `features`, a JSON list of each feature's name, version, type and
 definition.
 
-This export is raw: `subject` and the absolute times are what the database holds. Redaction is a
-later item (T057), and until then the file must not be shared.
+This export is raw: `subject` and the absolute times are what the database holds, and the file
+must not be shared. `rewrite` is how the redacting export gets between the table and the file:
+`features` may not import `privacy`, so the command layer passes it in (`commands/features.py`).
 """
 
 import json
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -37,6 +39,12 @@ class Exported:
     feature_version: str
 
 
+Rewrite = Callable[[duckdb.DuckDBPyConnection, str, str], str]
+"""`rewrite(con, subject, query)`: gets the connection, the subject and the SQL of the feature
+table, and returns the SQL of the table to write. It may create temporary tables on `con`, and it
+may raise to stop the export before the file is opened."""
+
+
 def export_features(
     con: duckdb.DuckDBPyConnection,
     subject: str | None,
@@ -46,11 +54,13 @@ def export_features(
     features: list[Feature] | None = None,
     overwrite: bool = False,
     windows: list[RunWindow] | None = None,
+    rewrite: Rewrite | None = None,
 ) -> Exported:
     """Write the features of `subject` (the only stored one when None) to the Parquet file `path`.
 
     With `windows` the features are computed inside each run's window and the sessions carry the
-    run's label (`labels.labelled_table`); without, over the whole subject.
+    run's label (`labels.labelled_table`); without, over the whole subject. With `rewrite` the file
+    holds what it returns in place of the table.
 
     Raises ValueError for a file that exists (unless `overwrite`), a missing directory, a subject
     that does not exist or any choice `session_features` refuses. Nothing is written then.
@@ -68,8 +78,9 @@ def export_features(
             table = feature_table(con, relation, subject, params, features, threshold_s)
         else:
             table = labelled_table(con, relation, subject, params, features, windows, threshold_s)
+        query = table.sql_query() if rewrite is None else rewrite(con, subject, table.sql_query())
         options = _options(version, features, params, threshold_s)
-        copy = f"COPY ({table.sql_query()}) TO {text(path.as_posix())} {options}"
+        copy = f"COPY ({query}) TO {text(path.as_posix())} {options}"
         ((rows,),) = con.execute(copy).fetchall()
     return Exported(subject, path, rows, len(features), version)
 
