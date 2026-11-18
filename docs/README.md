@@ -15,7 +15,8 @@ Read these in order to get caught up:
 11. [decisions.md](decisions.md): decisions and rejected options.
 12. [hackatime-tracking.md](hackatime-tracking.md): how Claude Code time reaches Hackatime. This shapes how the whole run is organized.
 13. [claude-parser-rules.md](claude-parser-rules.md): the rules by which a Claude Code transcript becomes heartbeats, traced to wakatime-cli and plugin code with line numbers, and what is unverified. The spec for the transcript predictor (T029 to T032). Written by T028.
-14. [scheduling.md](scheduling.md): how workers are launched, logged and recovered.
+14. [transcripts.md](transcripts.md): where the transcript bridge stands: the reader (what it walks, decodes and leaves out) and the synthetic fixture. Written by T029, extended by T030 to T032.
+15. [scheduling.md](scheduling.md): how workers are launched, logged and recovered.
 
 Ground truth for the dataset:
 - `runs.jsonl` has one start line and one end line per agent run (UTC times, claude and wakatime-cli versions, session id).
