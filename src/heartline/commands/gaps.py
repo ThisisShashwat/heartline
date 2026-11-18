@@ -22,7 +22,7 @@ from heartline.sessions.gaps import (
     Bin,
     EngineGaps,
     GapReport,
-    LongGap,
+    as_dict,
     build_gap_report,
 )
 
@@ -61,7 +61,7 @@ def gaps(
     with open_readonly(db) as con:
         report = build_gap_report(con, subject, engine, params, top)
     if as_json:
-        print_json(_as_dict(report))
+        print_json(as_dict(report))
     else:
         _print(report, tz)
 
@@ -126,46 +126,3 @@ def _engines_table(engines: list[EngineGaps]):
             f"{used.lost_s:.3f}",
         )
     return result
-
-
-def _as_dict(report: GapReport) -> dict:
-    return {
-        "subject": report.subject,
-        "gaps": report.gaps,
-        "bins": [_bin_dict(bin_) for bin_ in report.bins],
-        "longest": [_long_dict(gap) for gap in report.longest],
-        "engines": [_engine_dict(used) for used in report.engines],
-    }
-
-
-def _bin_dict(bin_: Bin) -> dict:
-    return {
-        "low_s": bin_.low,
-        "high_s": bin_.high,
-        "gaps": bin_.gaps,
-        "seconds": bin_.seconds,
-        "share": bin_.share,
-    }
-
-
-def _long_dict(gap: LongGap) -> dict:
-    return {
-        "start": gap.start,
-        "end": gap.end,
-        "gap_s": gap.gap_s,
-        "project_before": gap.project_before,
-        "project_after": gap.project_after,
-    }
-
-
-def _engine_dict(used: EngineGaps) -> dict:
-    return {
-        "engine": used.name,
-        "fidelity": used.fidelity,
-        "timeout_s": used.timeout_s,
-        "gaps": used.gaps,
-        "at_or_above": used.at_or_above,
-        "at_or_above_share": used.at_or_above_share,
-        "short_of_full": used.short_of_full,
-        "lost_s": used.lost_s,
-    }

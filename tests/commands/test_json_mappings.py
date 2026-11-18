@@ -17,6 +17,8 @@ from heartline.durations.base import EngineParams
 from heartline.durations.compare import comparison_dict
 from heartline.durations.report import as_dict as durations_dict
 from heartline.durations.report import build_comparison, build_report
+from heartline.sessions.gaps import as_dict as gaps_dict
+from heartline.sessions.gaps import build_gap_report
 from heartline.sessions.metrics import as_dict as sessions_dict
 from heartline.sessions.metrics import build_session_report
 from heartline.store.connect import connect
@@ -73,3 +75,10 @@ def test_sessions_as_dict_is_what_the_command_prints(db, threshold, min_seconds)
     )
     assert mapped(sessions_dict(report, kept, "UTC")) == command
     assert len(kept) == len(command["sessions"])
+
+
+@pytest.mark.parametrize("top", [1, 10])
+def test_gaps_as_dict_is_what_the_command_prints(db, top):
+    with connect(db, read_only=True) as con:
+        report = build_gap_report(con, None, None, EngineParams(), top)
+    assert mapped(gaps_dict(report)) == printed(db, "gaps", "--top", str(top))
