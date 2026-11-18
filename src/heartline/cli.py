@@ -6,6 +6,7 @@ from heartline.commands import (
     days,
     db,
     durations,
+    gaps,
     importing,
     inspect,
     sessions,
@@ -18,6 +19,7 @@ app.add_typer(durations.app, name="durations")
 app.command(name="days")(days.days)
 app.command(name="sessions")(sessions.sessions)
 app.command(name="breakdown")(breakdown.breakdown)
+app.command(name="gaps")(gaps.gaps)
 app.command(name="verify")(verify.verify)
 app.add_typer(inspect.app, name="inspect")
 app.command(name="import")(importing.import_files)

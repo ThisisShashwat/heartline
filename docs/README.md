@@ -9,12 +9,13 @@ Read these in order to get caught up:
 5. [durations.md](durations.md): the duration engines in plain words, with a worked example on a synthetic day (its command output is checked by a test). Written by T021.
 6. [sessions.md](sessions.md): what a session is, what `heartline sessions` shows for each (credit per engine, ratio, writes, project and language mix), and why the threshold is 15 minutes, with output checked by a test. Written by T024.
 7. [breakdown.md](breakdown.md): credited time split by project, language and so on, the two attributions (`group` and `owner`) and why they differ, with output checked by a test. Written by T025.
-8. [backlog.md](backlog.md): what's done, what's next.
-9. [worklog.md](worklog.md): the chronological log of every run, with failures and reasons.
-10. [decisions.md](decisions.md): decisions and rejected options.
-11. [hackatime-tracking.md](hackatime-tracking.md): how Claude Code time reaches Hackatime. This shapes how the whole run is organized.
-12. [claude-parser-rules.md](claude-parser-rules.md): the rules by which a Claude Code transcript becomes heartbeats, traced to wakatime-cli and plugin code with line numbers, and what is unverified. The spec for the transcript predictor (T029 to T032). Written by T028.
-13. [scheduling.md](scheduling.md): how workers are launched, logged and recovered.
+8. [gaps.md](gaps.md): the histogram of gaps between heartbeats, the longest ones, and how many each engine credits less than in full, with output checked by a test. Written by T027.
+9. [backlog.md](backlog.md): what's done, what's next.
+10. [worklog.md](worklog.md): the chronological log of every run, with failures and reasons.
+11. [decisions.md](decisions.md): decisions and rejected options.
+12. [hackatime-tracking.md](hackatime-tracking.md): how Claude Code time reaches Hackatime. This shapes how the whole run is organized.
+13. [claude-parser-rules.md](claude-parser-rules.md): the rules by which a Claude Code transcript becomes heartbeats, traced to wakatime-cli and plugin code with line numbers, and what is unverified. The spec for the transcript predictor (T029 to T032). Written by T028.
+14. [scheduling.md](scheduling.md): how workers are launched, logged and recovered.
 
 Ground truth for the dataset:
 - `runs.jsonl` has one start line and one end line per agent run (UTC times, claude and wakatime-cli versions, session id).
