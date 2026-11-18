@@ -1,13 +1,12 @@
 """`heartline days`: credited time per local day, and the streak as Hackatime counts it."""
 
-import json
 from typing import Annotated
 
 import typer
 
 from heartline.commands.opening import open_readonly
 from heartline.commands.options import DEFAULT_DB, DbOption, instant
-from heartline.commands.render import console, fail, plain, table
+from heartline.commands.render import console, plain, print_json, table
 from heartline.sessions.days import STREAK_DAY_SECONDS, STREAK_MAX_DAYS, Streak, build_streak
 
 
@@ -29,13 +28,10 @@ def days(
     db: DbOption = DEFAULT_DB,
 ) -> None:
     """Credited time per local day and the current streak, as Hackatime counts them."""
-    try:
-        with open_readonly(db) as con:
-            streak = build_streak(con, subject, tz, exclude_browser_time, as_of)
-    except ValueError as error:
-        fail(str(error))
+    with open_readonly(db) as con:
+        streak = build_streak(con, subject, tz, exclude_browser_time, as_of)
     if as_json:
-        typer.echo(json.dumps(_as_dict(streak), indent=2))
+        print_json(_as_dict(streak))
     else:
         _print(streak, limit)
 

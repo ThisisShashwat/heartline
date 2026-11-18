@@ -1,10 +1,10 @@
 """`heartline durations`: the time an engine credits, in total and per group."""
 
-import json
 from typing import Annotated
 
 import typer
 
+from heartline.commands.group import make_app
 from heartline.commands.opening import open_readonly
 from heartline.commands.options import (
     DEFAULT_DB,
@@ -15,13 +15,13 @@ from heartline.commands.options import (
     UntilOption,
     window,
 )
-from heartline.commands.render import console, fail, plain, table
-from heartline.durations.base import DAY, EngineParams, server_integer
+from heartline.commands.render import console, plain, print_json, table
+from heartline.durations.base import DAY, EngineParams, check_zone, server_integer
 from heartline.durations.compare import Comparison, Side, explain
 from heartline.durations.registry import ENGINES
 from heartline.durations.report import Report, Total, build_comparison, build_report
 
-app = typer.Typer(
+app = make_app(
     help="The time a duration engine credits, in total and per group.",
     invoke_without_command=True,
 )
@@ -63,16 +63,14 @@ def durations(
     """Credited time for one subject under one engine, with the engine's trust label."""
     if ctx.invoked_subcommand is not None:
         return
-    try:
-        params = EngineParams(
-            timeout, tuple(group_by or ()), tz, window=window(since, until, tz), scope=scope
-        )
-        with open_readonly(db) as con:
-            report = build_report(con, subject, engine, params)
-    except ValueError as error:
-        fail(str(error))
+    check_zone(tz)
+    params = EngineParams(
+        timeout, tuple(group_by or ()), tz, window=window(since, until, tz), scope=scope
+    )
+    with open_readonly(db) as con:
+        report = build_report(con, subject, engine, params)
     if as_json:
-        typer.echo(json.dumps(_as_dict(report), indent=2, default=str))
+        print_json(_as_dict(report))
     else:
         _print(report, limit)
 
@@ -96,14 +94,11 @@ def compare(
     db: DbOption = DEFAULT_DB,
 ) -> None:
     """Why two engines credit different time: their credit per heartbeat, by pair of outcomes."""
-    try:
-        params = EngineParams(timeout, tz=tz, window=window(since, until, tz), scope=scope)
-        with open_readonly(db) as con:
-            used, comparison = build_comparison(con, subject, a, b, params)
-    except ValueError as error:
-        fail(str(error))
+    params = EngineParams(timeout, tz=tz, window=window(since, until, tz), scope=scope)
+    with open_readonly(db) as con:
+        used, comparison = build_comparison(con, subject, a, b, params)
     if as_json:
-        typer.echo(json.dumps(_comparison_dict(used, comparison), indent=2))
+        print_json(_comparison_dict(used, comparison))
     else:
         _print_comparison(used, comparison)
 

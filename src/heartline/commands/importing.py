@@ -6,8 +6,8 @@ from typing import Annotated, NamedTuple
 import typer
 
 from heartline.commands.opening import open_writable
-from heartline.commands.options import DEFAULT_DB, DbOption
-from heartline.commands.render import console, fail, plain, span, table
+from heartline.commands.options import DEFAULT_DB, DbOption, JsonOption
+from heartline.commands.render import console, fail, plain, print_json, span, table
 from heartline.ingest.formats.wakatime_dump import UserAgentFileError, load_user_agents
 from heartline.ingest.runner import IMPORT_ERRORS, READERS, ImportSummary, import_file
 
@@ -40,20 +40,26 @@ def import_files(
             exists=True, dir_okay=False, help="Saved user_agents response, for wakatime-dump."
         ),
     ] = None,
+    as_json: JsonOption = False,
     db: DbOption = DEFAULT_DB,
 ) -> None:
     """Read each FILE into the database and show what happened to every row.
 
     The file may be zipped or gzipped. Rows that cannot be read are kept as rejects, see
     `heartline inspect rejects`. Exits with an error if a file failed or every row of it was
-    rejected.
+    rejected. With --json the outcome of each file is on stdout and warnings and errors stay on
+    stderr.
     """
     agents = _load_user_agents(user_agents)
     with open_writable(db) as con:
         outcomes = [
             _import_one(con, path, subject, format, allow_overlap, agents) for path in files
         ]
-    _show(outcomes)
+    if as_json:
+        print_json([_outcome_dict(outcome) for outcome in outcomes])
+    else:
+        _show_summaries(outcomes)
+    _show_problems(outcomes)
     if any(outcome.error for outcome in outcomes):
         raise typer.Exit(1)
 
@@ -81,7 +87,23 @@ def _import_one(con, path: Path, subject: str, format, allow_overlap: bool, agen
     return Outcome(path, summary, None)
 
 
-def _show(outcomes: list[Outcome]) -> None:
+def _outcome_dict(outcome: Outcome) -> dict:
+    summary = outcome.summary
+    return {
+        "file": str(outcome.path),
+        "error": outcome.error,
+        "import_id": summary and summary.import_id,
+        "format": summary and summary.source_format,
+        "read": summary and summary.rows_read,
+        "inserted": summary and summary.inserted,
+        "duplicate": summary and summary.duplicate,
+        "rejected": summary and summary.rejected,
+        "time_range": summary and summary.time_range,
+        "warnings": summary.warnings if summary else [],
+    }
+
+
+def _show_summaries(outcomes: list[Outcome]) -> None:
     done = [outcome for outcome in outcomes if outcome.summary]
     if done:
         listing = table(
@@ -105,6 +127,9 @@ def _show(outcomes: list[Outcome]) -> None:
                 span(*summary.time_range) if summary.time_range else "",
             )
         console().print(listing)
+
+
+def _show_problems(outcomes: list[Outcome]) -> None:
     errors = console(stderr=True)
     for path, summary, error in outcomes:
         for warning in summary.warnings if summary else []:

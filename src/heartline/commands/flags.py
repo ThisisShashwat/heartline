@@ -16,7 +16,7 @@ from heartline.commands.options import (
     UntilOption,
     window,
 )
-from heartline.commands.render import console, fail, local, plain, table
+from heartline.commands.render import console, local, plain, table
 from heartline.durations.base import EngineParams, check_zone
 from heartline.flags.evaluate import DEFAULT_LIMIT, FlagReport, FlagResult, build_flag_report
 from heartline.flags.registry import NOT_A_VERDICT
@@ -69,21 +69,18 @@ def flags(
     db: DbOption = DEFAULT_DB,
 ) -> None:
     """The flags: what in the data a reviewer may want to look at, each with its evidence."""
-    try:
-        if as_json and as_markdown:
-            raise ValueError("choose one of --json and --markdown")
-        check_zone(tz)
-        settings = _thresholds(config)
-        if threshold is None:
-            configured = settings.session_threshold_s
-            threshold = DEFAULT_THRESHOLD_S if configured is None else configured
-        params = EngineParams(tz=tz, window=window(since, until, tz), scope=scope)
-        with open_readonly(db) as con:
-            report = build_flag_report(
-                con, subject, flag, params, limit, settings.flags, threshold_s=threshold
-            )
-    except ValueError as error:
-        fail(str(error))
+    if as_json and as_markdown:
+        raise ValueError("choose one of --json and --markdown")
+    check_zone(tz)
+    settings = _thresholds(config)
+    if threshold is None:
+        configured = settings.session_threshold_s
+        threshold = DEFAULT_THRESHOLD_S if configured is None else configured
+    params = EngineParams(tz=tz, window=window(since, until, tz), scope=scope)
+    with open_readonly(db) as con:
+        report = build_flag_report(
+            con, subject, flag, params, limit, settings.flags, threshold_s=threshold
+        )
     if as_json:
         typer.echo(render_json(report))
     elif as_markdown:

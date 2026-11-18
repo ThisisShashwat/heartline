@@ -1,12 +1,11 @@
 """`heartline verify`: check the Hackatime engine against the server's total in a file it wrote."""
 
-import json
 from pathlib import Path
 from typing import Annotated
 
 import typer
 
-from heartline.commands.render import console, fail, plain, span, table
+from heartline.commands.render import console, fail, plain, print_json, span, table
 from heartline.durations.verify import EXPORT, Verification, verify_file
 from heartline.ingest.runner import IMPORT_ERRORS
 
@@ -38,10 +37,10 @@ def verify(
     """
     try:
         result = verify_file(source, timeout)
-    except (ValueError, *IMPORT_ERRORS) as error:
+    except IMPORT_ERRORS as error:
         fail(str(error))
     if as_json:
-        typer.echo(json.dumps(_as_dict(result), indent=2))
+        print_json(_as_dict(result))
     else:
         _print(result)
     if not result.matches:

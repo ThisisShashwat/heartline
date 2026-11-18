@@ -1,3 +1,6 @@
+from pathlib import Path
+from typing import Annotated
+
 import typer
 
 from heartline import __version__
@@ -16,8 +19,10 @@ from heartline.commands import (
     transcripts,
     verify,
 )
+from heartline.commands.globals import subcommand_defaults
+from heartline.commands.group import UserErrorGroup, make_app
 
-app = typer.Typer(no_args_is_help=True, add_completion=False)
+app = make_app(no_args_is_help=True, add_completion=False, cls=UserErrorGroup)
 app.add_typer(db.app, name="db")
 app.add_typer(durations.app, name="durations")
 app.add_typer(features.app, name="features")
@@ -41,12 +46,39 @@ def _print_version(value: bool) -> None:
 
 @app.callback()
 def main(
-    version: bool = typer.Option(
-        False,
-        "--version",
-        callback=_print_version,
-        is_eager=True,
-        help="Show the version and exit.",
-    ),
+    ctx: typer.Context,
+    version: Annotated[
+        bool,
+        typer.Option(
+            "--version", callback=_print_version, is_eager=True, help="Show the version and exit."
+        ),
+    ] = False,
+    db: Annotated[
+        Path | None,
+        typer.Option(
+            envvar="HEARTLINE_DB",
+            help="DuckDB file for every command. ./heartline.duckdb when left out.",
+        ),
+    ] = None,
+    subject: Annotated[
+        str | None,
+        typer.Option(help="Whose heartbeats, for every command that takes --subject."),
+    ] = None,
+    tz: Annotated[
+        str | None, typer.Option(help="Time zone for every command that takes --tz.")
+    ] = None,
+    as_json: Annotated[
+        bool, typer.Option("--json", help="Print JSON, for every command that can.")
+    ] = False,
 ) -> None:
-    """Forensics toolkit for WakaTime-compatible heartbeat data."""
+    """Forensics toolkit for WakaTime-compatible heartbeat data.
+
+    The four options before the command name are defaults for every command that has the same
+    option, and the option after the command name wins over them. A command that has no use for
+    one ignores it: --json applies to the commands that print a report, not to those that write.
+
+    Exit status: 0 when it worked, 1 for an error (an `error:` line on stderr, or `verify` finding
+    a difference) and 2 for a command line that cannot be read.
+    """
+    values = {"db": db, "subject": subject, "tz": tz, "as_json": as_json or None}
+    ctx.default_map = subcommand_defaults(ctx.command, values)

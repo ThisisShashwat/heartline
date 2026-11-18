@@ -1,3 +1,4 @@
+import json
 import re
 
 import duckdb
@@ -63,6 +64,20 @@ def test_info_on_a_fresh_database(db):
     assert f"schema version:  {LATEST}" in result.output
     for table in ("heartbeats", "imports", "rejects"):
         assert f"{table}:{' ' * (16 - len(table))}0" in result.output
+
+
+def test_info_as_json(db):
+    run("init", "--db", str(db))
+    with connect(db) as con:
+        con.execute("INSERT INTO imports (subject, source_format) VALUES ('s', 'f')")
+    result = run("info", "--json", "--db", str(db))
+    assert result.exit_code == 0, result.output
+    report = json.loads(result.output)
+    assert report["database"] == str(db)
+    assert report["duckdb_version"] == duckdb.__version__
+    assert report["schema_version"] == LATEST
+    assert re.fullmatch(r"v\d+\.\d+\.\d+\+", report["storage_version"])
+    assert report["row_counts"] == {"heartbeats": 0, "imports": 1, "rejects": 0}
 
 
 def test_info_counts_rows(db):

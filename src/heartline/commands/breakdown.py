@@ -1,6 +1,5 @@
 """`heartline breakdown`: credited time split by project, language, category and so on."""
 
-import json
 from typing import Annotated
 
 import typer
@@ -15,8 +14,8 @@ from heartline.commands.options import (
     UntilOption,
     window,
 )
-from heartline.commands.render import console, fail, plain, table
-from heartline.durations.base import EngineParams
+from heartline.commands.render import console, plain, print_json, table
+from heartline.durations.base import EngineParams, check_zone
 from heartline.durations.registry import ENGINES
 from heartline.sessions.breakdown import (
     ATTRIBUTIONS,
@@ -62,14 +61,12 @@ def breakdown(
     db: DbOption = DEFAULT_DB,
 ) -> None:
     """Credited time per project, language, category, editor, operating system or machine."""
-    try:
-        params = EngineParams(timeout, tz=tz, window=window(since, until, tz), scope=scope)
-        with open_readonly(db) as con:
-            result = build_breakdown(con, subject, engine, by, attribution, params)
-    except ValueError as error:
-        fail(str(error))
+    check_zone(tz)
+    params = EngineParams(timeout, tz=tz, window=window(since, until, tz), scope=scope)
+    with open_readonly(db) as con:
+        result = build_breakdown(con, subject, engine, by, attribution, params)
     if as_json:
-        typer.echo(json.dumps(_as_dict(result), indent=2))
+        print_json(_as_dict(result))
     else:
         _print(result, limit)
 

@@ -5,6 +5,7 @@ from typing import Annotated
 
 import typer
 
+from heartline.commands.group import make_app
 from heartline.commands.opening import open_writable
 from heartline.commands.options import DEFAULT_DB, DbOption, bound
 from heartline.commands.render import console, fail, plain, table
@@ -14,7 +15,7 @@ from heartline.transcripts.store import SOURCE_FORMAT, Machine, store_predicted
 from heartline.transcripts.tree import Prediction, scan_tree
 from heartline.transcripts.useragent import WAKATIME_CLI_VERSION
 
-app = typer.Typer(
+app = make_app(
     help="Claude Code transcripts: what heartbeats wakatime-cli would make from them.",
     no_args_is_help=True,
 )
@@ -69,11 +70,8 @@ def predict(
     everything: the cutoff, the checkpoints and the 10 MiB tail of a large file are not modelled.
     Predicting the same tree again under the same subject inserts nothing.
     """
-    try:
-        check_zone(tz)
-        syncs = [bound(text, tz, "--sync-time") for text in sync_time or []]
-    except ValueError as error:
-        fail(str(error))
+    check_zone(tz)
+    syncs = [bound(text, tz, "--sync-time") for text in sync_time or []]
     prediction = scan_tree(root, sync_times=syncs or None, plugin=plugin)
     if not prediction.transcripts:
         fail(f"no *.jsonl transcripts under {root}")

@@ -1,4 +1,4 @@
-"""Open the database for the commands that only read it."""
+"""Open the database for the commands, turning what a user can get wrong into an error line."""
 
 from collections.abc import Iterator
 from contextlib import closing, contextmanager
@@ -12,9 +12,21 @@ from heartline.store.migrate import SchemaTooNew, has_schema_version, migrate
 
 
 @contextmanager
+def open_connection(db: Path, read_only: bool = False) -> Iterator[duckdb.DuckDBPyConnection]:
+    """A connection to `db`. A file that is not DuckDB, a folder, a path that cannot be written or
+    a database another process has open is an error line, not a traceback."""
+    try:
+        con = connect(db, read_only=read_only)
+    except duckdb.IOException as error:
+        fail(f"cannot open {db}: {_first_line(error)}")
+    with closing(con):
+        yield con
+
+
+@contextmanager
 def open_writable(db: Path) -> Iterator[duckdb.DuckDBPyConnection]:
     """A connection to `db`, created when it does not exist, with its schema brought up to date."""
-    with closing(connect(db)) as con:
+    with open_connection(db) as con:
         try:
             migrate(con)
         except SchemaTooNew as error:
@@ -27,7 +39,11 @@ def open_readonly(db: Path) -> Iterator[duckdb.DuckDBPyConnection]:
     """A read-only connection, or a clear error for a missing or foreign file."""
     if not db.exists():
         fail(f"no database at {db}. Run `heartline import` first.")
-    with closing(connect(db, read_only=True)) as con:
+    with open_connection(db, read_only=True) as con:
         if not has_schema_version(con):
             fail(f"{db} is not a heartline database.")
         yield con
+
+
+def _first_line(error: Exception) -> str:
+    return str(error).strip().splitlines()[0]

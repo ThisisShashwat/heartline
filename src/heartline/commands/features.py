@@ -6,6 +6,7 @@ from typing import Annotated
 import duckdb
 import typer
 
+from heartline.commands.group import make_app
 from heartline.commands.opening import open_readonly
 from heartline.commands.options import (
     DEFAULT_DB,
@@ -16,14 +17,14 @@ from heartline.commands.options import (
     UntilOption,
     window,
 )
-from heartline.commands.render import console, fail, plain
+from heartline.commands.render import console, plain
 from heartline.durations.base import EngineParams, check_zone
 from heartline.features.export import export_features
 from heartline.features.labels import RunWindow
 from heartline.sessions.sessionize import DEFAULT_THRESHOLD_S
 from heartline.transcripts.runs import load_runs, windows
 
-app = typer.Typer(help="Per-session features for a detector.", no_args_is_help=True)
+app = make_app(help="Per-session features for a detector.", no_args_is_help=True)
 
 
 @app.command()
@@ -67,16 +68,13 @@ def export(
 
     The file holds the subject and the absolute times, so it is raw: do not share it.
     """
-    try:
-        check_zone(tz)
-        params = EngineParams(tz=tz, window=window(since, until, tz), scope=scope)
-        with open_readonly(db) as con:
-            spans = run_windows(con) if runs else None
-            done = export_features(
-                con, subject, out, params, threshold, overwrite=overwrite, windows=spans
-            )
-    except ValueError as error:
-        fail(str(error))
+    check_zone(tz)
+    params = EngineParams(tz=tz, window=window(since, until, tz), scope=scope)
+    with open_readonly(db) as con:
+        spans = run_windows(con) if runs else None
+        done = export_features(
+            con, subject, out, params, threshold, overwrite=overwrite, windows=spans
+        )
     labelled = "" if spans is None else f", labelled by {len(spans)} saved runs"
     console().print(
         plain(

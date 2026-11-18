@@ -1,14 +1,14 @@
 """`heartline runs`: the labelled agent runs and what each one's window holds."""
 
-import json
 from pathlib import Path
 from typing import Annotated
 
 import typer
 
+from heartline.commands.group import make_app
 from heartline.commands.opening import open_readonly, open_writable
 from heartline.commands.options import DEFAULT_DB, DbOption, ScopeOption
-from heartline.commands.render import console, fail, local, plain, table
+from heartline.commands.render import console, local, plain, print_json, table
 from heartline.durations.base import EngineParams, check_zone
 from heartline.durations.registry import ENGINES
 from heartline.transcripts.runreport import RunRow, WindowCredit, build_runs_report
@@ -23,7 +23,7 @@ EngineOption = Annotated[
 ]
 TzOption = Annotated[str, typer.Option(help="Time zone the times are shown in.")]
 
-app = typer.Typer(
+app = make_app(
     help="The labelled agent runs of runs.jsonl and what each one's window holds.",
     invoke_without_command=True,
 )
@@ -52,15 +52,12 @@ def runs(
     """List the saved runs with their label and window, and the time credited in each window."""
     if ctx.invoked_subcommand is not None:
         return
-    try:
-        check_zone(tz)
-        params = EngineParams(timeout, tz=tz, scope=scope)
-        with open_readonly(db) as con:
-            rows = build_runs_report(con, observed, predicted, engine, params)
-    except ValueError as error:
-        fail(str(error))
+    check_zone(tz)
+    params = EngineParams(timeout, tz=tz, scope=scope)
+    with open_readonly(db) as con:
+        rows = build_runs_report(con, observed, predicted, engine, params)
     if as_json:
-        typer.echo(json.dumps([_as_dict(row) for row in rows], indent=2))
+        print_json([_as_dict(row) for row in rows])
     elif not rows:
         console().print(plain("no runs saved: `heartline runs load runs.jsonl` first."))
     else:
@@ -113,14 +110,11 @@ def validate(
     of observed `ai coding` heartbeats paired with a predicted one. The session columns count the
     heartbeats of the window whose `ai_session` is the run's session id, another, or none.
     """
-    try:
-        check_zone(tz)
-        with open_readonly(db) as con:
-            found = validate_runs(con, observed, predicted, engine, EngineParams(tz=tz), tolerance)
-    except ValueError as error:
-        fail(str(error))
+    check_zone(tz)
+    with open_readonly(db) as con:
+        found = validate_runs(con, observed, predicted, engine, EngineParams(tz=tz), tolerance)
     if as_json:
-        typer.echo(json.dumps([_validation_dict(v) for v in found], indent=2))
+        print_json([_validation_dict(v) for v in found])
     elif not found:
         console().print(plain("no runs saved: `heartline runs load runs.jsonl` first."))
     else:

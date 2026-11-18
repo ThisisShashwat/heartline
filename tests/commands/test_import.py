@@ -103,6 +103,52 @@ def test_a_format_can_be_given(db):
     assert result.exit_code == 0, result.output
 
 
+class TestJson:
+    def test_one_object_per_file_with_the_counts_of_the_table(self, db):
+        result = run_import(db, CLI, "--json")
+        assert result.exit_code == 0, result.output
+        [outcome] = json.loads(result.stdout)
+        assert outcome == {
+            "file": str(CLI),
+            "error": None,
+            "import_id": 1,
+            "format": "wakatime-cli-json",
+            "read": 10,
+            "inserted": 5,
+            "duplicate": 0,
+            "rejected": 5,
+            "time_range": [1_700_000_000.5, 1_700_000_140.5],
+            "warnings": [],
+        }
+        assert "Imported" not in result.output  # no table beside it
+
+    def test_a_file_that_failed_has_its_error_and_no_counts_and_the_exit_status_is_1(
+        self, db, tmp_path
+    ):
+        what = tmp_path / "what.json"
+        what.write_text('{"heartbeats": []}', encoding="utf-8")
+        result = run_import(db, CLI, what, "--json")
+        assert result.exit_code == 1
+        good, bad = json.loads(result.stdout)
+        assert good["inserted"] == 5
+        assert bad["file"] == str(what)
+        assert bad["error"]
+        assert (bad["format"], bad["read"], bad["time_range"], bad["warnings"]) == (
+            None,
+            None,
+            None,
+            [],
+        )
+
+    def test_the_error_is_on_stderr_as_well_so_that_stdout_stays_json(self, db, tmp_path):
+        every = tmp_path / "bad.json"
+        every.write_text(json.dumps([1, {"nope": 1}]), encoding="utf-8")
+        result = run_import(db, every, "--json")
+        assert result.exit_code == 1
+        assert json.loads(result.stdout)[0]["rejected"] == 2
+        assert "every one of the 2 rows was rejected" in result.stderr
+
+
 class TestUserErrors:
     def test_every_row_rejected_exits_non_zero_and_points_at_the_rejects(self, db, tmp_path):
         path = tmp_path / "bad.json"

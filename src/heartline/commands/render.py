@@ -1,5 +1,6 @@
-"""Output helpers shared by the commands: UTC times, Rich tables, and user-facing errors."""
+"""Output helpers shared by the commands: UTC times, Rich tables, JSON and user-facing errors."""
 
+import json
 from datetime import UTC, datetime
 from typing import NoReturn
 from zoneinfo import ZoneInfo
@@ -43,6 +44,11 @@ def table(title: str | None, *columns: str) -> Table:
 def console(stderr: bool = False) -> Console:
     """Built on each call, so it writes to whatever stdout or stderr is current."""
     return Console(stderr=stderr)
+
+
+def print_json(data: object) -> None:
+    """`data` as indented JSON on stdout. What JSON has no type for (a path, a date) is its text."""
+    typer.echo(json.dumps(data, indent=2, default=str))
 
 
 def fail(message: str) -> NoReturn:

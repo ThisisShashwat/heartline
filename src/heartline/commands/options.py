@@ -9,13 +9,12 @@ from heartline.durations.base import check_zone
 
 DbOption = Annotated[
     Path,
-    typer.Option(
-        "--db",
-        envvar="HEARTLINE_DB",
-        help="DuckDB file to use.",
-        show_default="./heartline.duckdb",
-    ),
+    # No `envvar` here: HEARTLINE_DB is read by the root `--db`, which hands it down as a default,
+    # so that an option given before the command beats the variable (see commands/globals.py).
+    typer.Option("--db", help="DuckDB file to use.", show_default="./heartline.duckdb"),
 ]
+
+JsonOption = Annotated[bool, typer.Option("--json", help="Print JSON instead of tables.")]
 
 DEFAULT_DB = Path("heartline.duckdb")
 

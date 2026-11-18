@@ -1,6 +1,5 @@
 """`heartline sessions`: runs of work, with what each duration engine credits for them."""
 
-import json
 from typing import Annotated
 
 import typer
@@ -15,7 +14,7 @@ from heartline.commands.options import (
     UntilOption,
     window,
 )
-from heartline.commands.render import console, fail, local, plain, table
+from heartline.commands.render import console, local, plain, print_json, table
 from heartline.durations.base import EngineParams, check_zone
 from heartline.durations.registry import ENGINES
 from heartline.sessions.metrics import (
@@ -63,16 +62,13 @@ def sessions(
     db: DbOption = DEFAULT_DB,
 ) -> None:
     """Sessions of one subject: span, heartbeats, credit under each engine, writes and mix."""
-    try:
-        check_zone(tz)
-        params = EngineParams(timeout, tz=tz, window=window(since, until, tz), scope=scope)
-        with open_readonly(db) as con:
-            report = build_session_report(con, subject, engine, params, threshold)
-    except ValueError as error:
-        fail(str(error))
+    check_zone(tz)
+    params = EngineParams(timeout, tz=tz, window=window(since, until, tz), scope=scope)
+    with open_readonly(db) as con:
+        report = build_session_report(con, subject, engine, params, threshold)
     kept = [s for s in report.sessions if s.wall_s >= min_seconds]
     if as_json:
-        typer.echo(json.dumps(_as_dict(report, kept, tz), indent=2))
+        print_json(_as_dict(report, kept, tz))
     else:
         _print(report, kept, tz, limit, min_seconds)
 
