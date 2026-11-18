@@ -1,3 +1,4 @@
+import { ApiError, unwrap } from "./api/errors";
 import type { Api } from "./api/client";
 import type { components } from "./api/schema";
 
@@ -12,11 +13,10 @@ export type HealthState =
  * thrown exception. */
 export async function loadHealth(api: Api): Promise<HealthState> {
   try {
-    const { data, response } = await api.GET("/api/health");
-    if (data) return { kind: "ok", health: data };
-    return { kind: "error", message: `The API answered ${response.status} ${response.statusText}.` };
-  } catch {
-    return { kind: "error", message: "The API cannot be reached. Is `heartline serve` running?" };
+    return { kind: "ok", health: await unwrap(api.GET("/api/health")) };
+  } catch (error) {
+    if (error instanceof ApiError) return { kind: "error", message: error.message };
+    throw error;
   }
 }
 
