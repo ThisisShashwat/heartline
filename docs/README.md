@@ -27,6 +27,8 @@ Read these in order to get caught up:
 22. [guide/index.md](guide/index.md): the user guide: install, import, durations, sessions, flags, features, privacy, the dashboard and the API. Every command in it is run by `tests/test_guide.py`, and where it shows output the test checks it. Written by T064.
 23. [releasing.md](releasing.md): the release checklist, the steps only the author can take (the license, the repository's address, publishing) and the coverage gate. Written by T065. The changes of each version are in `CHANGELOG.md` in the repository root.
 
+24. [phase2.md](phase2.md): the plan for milestones 10 to 14 (a reviewer report, hardening, cohort analysis, a detector baseline, interop and accessibility): who hits what first, what changed from the scheduler's proposal and why, the risks and the questions for the author. Written by run 019. The items are in [backlog.md](backlog.md) from T067 on.
+
 The documentation site is built from this folder with `uv run sphinx-build -W --keep-going -b html docs site` (T063, decisions.md). `index.md` is its home page and holds the table of contents; this file is the same list in reading order, for GitHub, and a test fails when a page is in neither.
 
 Ground truth for the dataset:

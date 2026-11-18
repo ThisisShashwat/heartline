@@ -60,6 +60,7 @@ hackatime-tracking
 README
 releasing
 changelog
+phase2
 backlog
 worklog
 scheduling
