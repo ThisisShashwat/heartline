@@ -1,3 +1,4 @@
+import { vi } from "vitest";
 import { createApi } from "./api/client";
 import type { components } from "./api/schema";
 
@@ -12,6 +13,12 @@ export function fakeApi(answer: (url: URL) => Response | Promise<Response>) {
     return answer(url);
   };
   return createApi("http://heartline.test", fetch as typeof globalThis.fetch);
+}
+
+/** jsdom has no canvas and logs "not implemented" each time ECharts asks for one to measure text.
+ * ECharts copes with none, so a test that draws a chart says so once and gets no noise. */
+export function withoutCanvas() {
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => null);
 }
 
 export function json(body: unknown, status = 200): Response {

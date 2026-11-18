@@ -11,6 +11,7 @@
   --grid: #e1e0d9;
   --baseline: #c3c2b7;
   --series-1: #2a78d6;
+  --series-2: #eb6834;
   --track: #cde2fb;
   --critical: #d03b3b;
 }
@@ -24,6 +25,7 @@
     --grid: #2c2c2a;
     --baseline: #383835;
     --series-1: #3987e5;
+    --series-2: #d95926;
     --track: #0d366b;
   }
 }
@@ -36,6 +38,7 @@
   --grid: #2c2c2a;
   --baseline: #383835;
   --series-1: #3987e5;
+  --series-2: #d95926;
   --track: #0d366b;
 }
 
@@ -93,6 +96,9 @@ dd { margin: 0 0 0.5rem; }
 }
 .day:hover .tip, .day:focus .tip { display: block; }
 .axis { display: flex; justify-content: space-between; margin: 0.25rem 0; }
+
+/* The timeline's box is tall enough for the plot, the axis labels and the slider below them. */
+.chart { width: 100%; height: 260px; }
 
 .meter-cell { width: 40%; }
 .meter { display: block; height: 10px; background: var(--track); border-radius: 4px; }
