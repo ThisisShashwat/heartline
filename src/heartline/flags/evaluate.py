@@ -45,6 +45,9 @@ class FlagReport:
     window: tuple[float, float] | None  # [start, end) epoch seconds, infinite on an open side
     tz: str  # the zone the report's times are shown in
     threshold_s: float  # the gap that ended a session
+    # [first, last] epoch seconds, both included: only evidence that starts inside it is counted
+    # and shown. None is all of it.
+    span: tuple[float, float] | None = None
 
 
 def flag_rows(
@@ -77,12 +80,16 @@ def build_flag_report(
     limit: int = DEFAULT_LIMIT,
     overrides: Mapping[str, Mapping[str, float]] | None = None,
     threshold_s: float = DEFAULT_THRESHOLD_S,
+    span: tuple[float, float] | None = None,
 ) -> FlagReport:
     """The flags of `flag_ids` (all when None) over one subject, each with its evidence.
 
     `overrides` maps a flag id to parameter values that replace the defaults, and `threshold_s` is
-    the gap that ends a session for the flags about sessions. Raises ValueError for anything the
-    user chose wrongly: a flag, a parameter, its value, the subject, the scope, the threshold.
+    the gap that ends a session for the flags about sessions. `span` narrows what is reported and
+    not what is judged: every flag is still evaluated over all the heartbeats the window leaves
+    (a flag such as `whole_second_times` judges a source by its share over all of them), and only
+    the evidence that starts inside `span` is counted and shown. Raises ValueError for anything
+    the user chose wrongly: a flag, a parameter, its value, the subject, the scope, the threshold.
     """
     check_threshold(threshold_s)
     overrides = overrides or {}
@@ -94,19 +101,31 @@ def build_flag_report(
     with subject_relation(con, subject) as relation:
         results = [
             _evaluate(
-                con, flag, flag_rows(relation, params, threshold_s, flag.sessions), used, limit
+                con,
+                flag,
+                flag_rows(relation, params, threshold_s, flag.sessions),
+                used,
+                limit,
+                span,
             )
             for flag, used in zip(flags, settings, strict=True)
         ]
-    return FlagReport(subject, results, params.scope, params.window, params.tz, threshold_s)
+    return FlagReport(subject, results, params.scope, params.window, params.tz, threshold_s, span)
 
 
 def _evaluate(
-    con: duckdb.DuckDBPyConnection, flag: Flag, rows: str, settings: dict[str, float], limit: int
+    con: duckdb.DuckDBPyConnection,
+    flag: Flag,
+    rows: str,
+    settings: dict[str, float],
+    limit: int,
+    span: tuple[float, float] | None,
 ) -> FlagResult:
     found = con.sql(flag.query(rows, settings))
     if tuple(found.columns) != EVIDENCE_COLUMNS:
         raise ValueError(f"flag {flag.id} returns {found.columns}, not {EVIDENCE_COLUMNS}")
+    if span is not None:
+        found = found.filter(f"start_time >= {span[0]!r} AND start_time <= {span[1]!r}")
     ((count,),) = found.aggregate("count(*)").fetchall()
     shown = found.order("start_time, seq").limit(limit)
     return FlagResult(flag, settings, count, [Evidence(*row) for row in shown.fetchall()])

@@ -687,7 +687,7 @@
     "/api/flags": {
       "get": {
         "summary": "Flags",
-        "description": "What `heartline flags --json` prints, with the flags' own default thresholds (the API has no\n`heartline.toml`): every flag asked for, with the settings it used, how much evidence it found\nand the first `limit` rows of it.",
+        "description": "What `heartline flags --json` prints, with the flags' own default thresholds (the API has no\n`heartline.toml`): every flag asked for, with the settings it used, how much evidence it found\nand the first `limit` rows of it. With `session`, only the evidence inside that session.",
         "operationId": "flags",
         "parameters": [
           {
@@ -815,6 +815,25 @@
               "title": "Limit"
             },
             "description": "Most evidence rows shown per flag."
+          },
+          {
+            "name": "session",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only the evidence inside this session (its number as `/api/sessions` gives it, from 0). The flags are still judged over every heartbeat of the window.",
+              "title": "Session"
+            },
+            "description": "Only the evidence inside this session (its number as `/api/sessions` gives it, from 0). The flags are still judged over every heartbeat of the window."
           }
         ],
         "responses": {
@@ -1368,6 +1387,20 @@
             ],
             "title": "Window"
           },
+          "evidence_span": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Span"
+          },
           "session_threshold_s": {
             "type": "number",
             "title": "Session Threshold S"
@@ -1386,6 +1419,7 @@
           "note",
           "scope",
           "window",
+          "evidence_span",
           "session_threshold_s",
           "flags"
         ],

@@ -21,13 +21,15 @@ def render_json(report: FlagReport) -> str:
 
 
 def as_dict(report: FlagReport) -> dict:
-    """The report as plain data. An open end of the window is None, since JSON has no infinity."""
+    """The report as plain data. An open end of the window is None, since JSON has no infinity.
+    `evidence_span` is None unless the evidence was narrowed to the time between its two ends."""
     window = None if report.window is None else [_bound(end) for end in report.window]
     return {
         "subject": report.subject,
         "note": NOT_A_VERDICT,
         "scope": report.scope,
         "window": window,
+        "evidence_span": None if report.span is None else list(report.span),
         "session_threshold_s": report.threshold_s,
         "flags": [_result_dict(result) for result in report.results],
     }
@@ -65,6 +67,11 @@ def render_markdown(report: FlagReport) -> str:
         f"- subject: `{report.subject}`",
         f"- scope: `{report.scope}`",
         f"- window: {_window(report)}",
+    ]
+    if report.span is not None:
+        first, last = (_local(end, report.tz) for end in report.span)
+        lines.append(f"- evidence: only what starts from {first} to {last} (both included)")
+    lines += [
         f"- session threshold: {report.threshold_s:g} s",
         f"- time zone: {report.tz}",
         "",

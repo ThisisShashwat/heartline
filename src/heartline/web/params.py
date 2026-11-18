@@ -73,6 +73,12 @@ class FlagsQuery(Selection):
     limit: int = Field(
         DEFAULT_LIMIT, ge=1, le=1000, description="Most evidence rows shown per flag."
     )
+    session: int | None = Field(
+        None,
+        ge=0,
+        description="Only the evidence inside this session (its number as `/api/sessions` "
+        "gives it, from 0). The flags are still judged over every heartbeat of the window.",
+    )
 
 
 class FeaturesQuery(Selection):

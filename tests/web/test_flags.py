@@ -137,6 +137,72 @@ class TestParameters:
         assert served == json.loads(printed.output)
 
 
+class TestOneSession:
+    """Two sessions at the default 900 s, E being `EPOCH`:
+
+    - session 0: E, E+30, E+60. The one at E has a `created_at` 1,000 s before it: `future_time`.
+    - session 1: E+10,000, E+10,030, E+10,060. The first is 1,000 s ahead (`future_time`), the last
+      was received two days later (`late_arrival`).
+    So the subject has 2 `future_time` rows and 1 `late_arrival`, and a session has its own.
+    """
+
+    @pytest.fixture
+    def client(self, tmp_path):
+        path = tmp_path / "two.duckdb"
+        with connect(path) as con:
+            migrate(con)
+            rows = [
+                heartbeat(time=EPOCH, entity="/a.py", created_at=EPOCH - 1000),
+                heartbeat(time=EPOCH + 30, entity="/a.py", created_at=EPOCH + 31),
+                heartbeat(time=EPOCH + 60, entity="/a.py", created_at=EPOCH + 61),
+                heartbeat(time=EPOCH + 10_000, entity="/b.py", created_at=EPOCH + 9_000),
+                heartbeat(time=EPOCH + 10_030, entity="/b.py", created_at=EPOCH + 10_031),
+                heartbeat(time=EPOCH + 10_060, entity="/b.py", created_at=EPOCH + 10_060 + 172_800),
+            ]
+            insert_batch(con, create_import(con, "me", "hackatime-export"), "me", rows)
+        with TestClient(create_app(path)) as client:
+            yield client
+
+    def counts(self, client, **params):
+        found = get(client, flag=["future_time", "late_arrival"], **params).json()
+        return {f["id"]: f["evidence_count"] for f in found["flags"]}
+
+    def test_without_a_session_it_is_all_the_evidence_and_no_span(self, client):
+        answer = get(client, flag=["future_time", "late_arrival"]).json()
+        assert answer["evidence_span"] is None
+        assert self.counts(client) == {"future_time": 2, "late_arrival": 1}
+
+    def test_a_session_has_only_its_own_evidence_and_its_span_is_said(self, client):
+        assert self.counts(client, session=0) == {"future_time": 1, "late_arrival": 0}
+        assert self.counts(client, session=1) == {"future_time": 1, "late_arrival": 1}
+        assert get(client, session=0).json()["evidence_span"] == [EPOCH, EPOCH + 60]
+        assert get(client, session=1).json()["evidence_span"] == [EPOCH + 10_000, EPOCH + 10_060]
+
+    def test_the_evidence_shown_is_the_sessions_even_when_the_limit_would_hide_it(self, client):
+        # With a limit of 1 the first `future_time` row of the subject is session 0's; session 1's
+        # row is only reachable through its span.
+        found = get(client, flag="future_time", session=1, limit=1).json()["flags"][0]
+        assert [row["start_time"] for row in found["evidence"]] == [EPOCH + 10_000]
+
+    def test_the_threshold_decides_which_heartbeats_a_session_holds(self, client):
+        # At 20,000 s the six heartbeats are one session.
+        assert self.counts(client, session=0, threshold=20_000) == {
+            "future_time": 2,
+            "late_arrival": 1,
+        }
+        assert get(client, session=1, threshold=20_000).status_code == 400
+
+    def test_a_session_the_subject_does_not_have_is_a_400_that_says_so(self, client):
+        response = get(client, session=2)
+        assert response.status_code == 400
+        assert response.json() == {
+            "detail": "subject 'me' has no session 2 at a threshold of 900 s"
+        }
+
+    def test_a_negative_session_is_a_422(self, client):
+        assert get(client, session=-1).status_code == 422
+
+
 class TestWhatIsRefused:
     def test_an_unknown_flag_is_a_400_that_lists_the_flags(self, flags_client):
         response = get(flags_client, flag="nope")

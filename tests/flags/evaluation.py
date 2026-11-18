@@ -7,9 +7,10 @@ T = 1_700_000_000.0  # 22:13:20 UTC on 14 November 2023, a whole second
 TICK = 1 / 1024  # a time that differs from another by a tick is exactly representable
 
 
-def run(con, flag_id, overrides=None, params=None, limit=50, threshold_s=900.0):
+def run(con, flag_id, overrides=None, params=None, limit=50, threshold_s=900.0, span=None):
     """The one `FlagResult` of `flag_id` over the subject `me`, with its default settings unless
-    `overrides` (a dict of parameter values) says otherwise, and sessions ended by `threshold_s`."""
+    `overrides` (a dict of parameter values) says otherwise, and sessions ended by `threshold_s`.
+    With `span` only the evidence that starts inside it is reported."""
     report = build_flag_report(
         con,
         "me",
@@ -18,6 +19,7 @@ def run(con, flag_id, overrides=None, params=None, limit=50, threshold_s=900.0):
         limit,
         {flag_id: overrides or {}},
         threshold_s,
+        span,
     )
     (result,) = report.results
     return result

@@ -98,7 +98,7 @@ is spread over the data.
 └─────────────────────┴────────┴──────────────────────────────────────────────────────┘
 ```
 
-Options: `--flag ID` (repeatable), `--scope`, `--since`, `--until`, `--tz` (the zone the times are shown in), `--limit` (evidence rows per flag, 5), `--threshold` (the gap that ends a session, 900 s), `--config` (a TOML file of thresholds), `--subject`, `--json` and `--markdown` (reports, below), `--db`. `--json` has the fixed sentence as `note`, and for each flag its description, caveat, the settings used, the full evidence count and the rows shown.
+Options: `--flag ID` (repeatable), `--scope`, `--since`, `--until`, `--tz` (the zone the times are shown in), `--limit` (evidence rows per flag, 5), `--threshold` (the gap that ends a session, 900 s), `--config` (a TOML file of thresholds), `--subject`, `--json` and `--markdown` (reports, below), `--db`. `--json` has the fixed sentence as `note`, and for each flag its description, caveat, the settings used, the full evidence count and the rows shown, and `evidence_span`, which is `null` here: the library can narrow the evidence to the time between two instants (`build_flag_report(..., span=(first, last))`, both included, by where the evidence starts), which the dashboard uses to show one session's flags. **A span narrows what is reported and not what is judged**: every flag is still evaluated over all the heartbeats the window leaves, because a flag like `whole_second_times` judges a source by its share over all its rows and would fall under its `min_rows` if only a session's rows were looked at. The Markdown report adds an `- evidence:` line when a span is set.
 
 ## Reports and thresholds
 

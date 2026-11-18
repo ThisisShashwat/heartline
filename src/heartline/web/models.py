@@ -158,6 +158,9 @@ class Flags(BaseModel):
     note: str  # the fixed sentence saying so
     scope: str
     window: list[float | None] | None  # [since, until), null on an open side, null for no window
+    # [first, last], both included, when the evidence was narrowed to one session; the flags were
+    # still judged over the whole window. Null for all the evidence.
+    evidence_span: list[float] | None
     session_threshold_s: float
     flags: list[FlagResult]  # every flag asked for, those with no evidence too
 

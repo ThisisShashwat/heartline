@@ -163,7 +163,7 @@ export interface paths {
          * Flags
          * @description What `heartline flags --json` prints, with the flags' own default thresholds (the API has no
          *     `heartline.toml`): every flag asked for, with the settings it used, how much evidence it found
-         *     and the first `limit` rows of it.
+         *     and the first `limit` rows of it. With `session`, only the evidence inside that session.
          */
         get: operations["flags"];
         put?: never;
@@ -328,6 +328,8 @@ export interface components {
             scope: string;
             /** Window */
             window: (number | null)[] | null;
+            /** Evidence Span */
+            evidence_span: number[] | null;
             /** Session Threshold S */
             session_threshold_s: number;
             /** Flags */
@@ -953,6 +955,8 @@ export interface operations {
                 threshold?: number;
                 /** @description Most evidence rows shown per flag. */
                 limit?: number;
+                /** @description Only the evidence inside this session (its number as `/api/sessions` gives it, from 0). The flags are still judged over every heartbeat of the window. */
+                session?: number | null;
             };
             header?: never;
             path?: never;
