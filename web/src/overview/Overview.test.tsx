@@ -8,7 +8,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { engine, fakeApi, group, json } from "../testing";
-import { Overview } from "./Overview";
+import { type Focus, Overview } from "./Overview";
 
 afterEach(cleanup);
 
@@ -178,6 +178,58 @@ describe("the controls", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(screen.getByText("2023-11-16 14:30")).toBeTruthy();
     expect(screen.queryByText("2023-11-14 18:17")).toBeNull();
+  });
+});
+
+describe("sections for the chosen subject", () => {
+  const section = ({ subject, engine, onEngine }: Focus) => (
+    <div>
+      <p>
+        section: {subject.subject} from {subject.first} to {subject.last} on {engine}
+      </p>
+      <button type="button" onClick={() => onEngine("wakatime")}>
+        use wakatime
+      </button>
+    </div>
+  );
+
+  it("are given the subject and the engine, and follow a change of either", async () => {
+    const { api } = server();
+    render(<Overview api={api} tz={TZ} sections={section} />);
+    expect(await screen.findByText("section: demo from 1699952400 to 1699966050 on hackatime")).toBeTruthy();
+    // The engines the select offers come with the days, which are not there yet.
+    await screen.findByText("10m 00s");
+
+    fireEvent.change(screen.getByLabelText("Engine"), { target: { value: "wakatime" } });
+    expect(await screen.findByText("section: demo from 1699952400 to 1699966050 on wakatime")).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "other" } });
+    expect(await screen.findByText("section: other from 1699952400 to 1700125200 on wakatime")).toBeTruthy();
+  });
+
+  it("can change the engine the page shows", async () => {
+    const { api } = server();
+    render(<Overview api={api} tz={TZ} sections={section} />);
+    fireEvent.click(await screen.findByRole("button", { name: "use wakatime" }));
+    expect(await screen.findByLabelText("Tue 14 Nov: 1h 00m 00s, 11 heartbeats")).toBeTruthy();
+    expect((screen.getByLabelText("Engine") as HTMLSelectElement).value).toBe("wakatime");
+  });
+
+  it("sit between the days and the split", async () => {
+    const { api } = server();
+    render(<Overview api={api} tz={TZ} sections={section} />);
+    const mine = await screen.findByText(/^section: demo/);
+    const days = await screen.findByRole("region", { name: "Credited time per day" });
+    const split = await screen.findByRole("region", { name: "Breakdown" });
+    expect(days.compareDocumentPosition(mine) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(mine.compareDocumentPosition(split) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("are not shown when there are none", async () => {
+    const { api } = server();
+    render(<Overview api={api} tz={TZ} />);
+    await screen.findByText("10m 00s");
+    expect(screen.queryByText(/^section:/)).toBeNull();
   });
 });
 

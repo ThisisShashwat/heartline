@@ -97,8 +97,27 @@ dd { margin: 0 0 0.5rem; }
 .day:hover .tip, .day:focus .tip { display: block; }
 .axis { display: flex; justify-content: space-between; margin: 0.25rem 0; }
 
-/* The timeline's box is tall enough for the plot, the axis labels and the slider below them. */
+/* The timeline's box is tall enough for the plot, the axis labels and the slider below them. The
+   drawing before stays, dimmed, while the next window loads, so nothing jumps. */
 .chart { width: 100%; height: 260px; }
+.chart-box.refreshing { opacity: 0.6; }
+
+button {
+  font: inherit; color: inherit; background: var(--surface); cursor: pointer;
+  border: 1px solid var(--baseline); border-radius: 4px; padding: 0.2rem 0.6rem;
+}
+button:hover { background: var(--track); }
+.toggle { display: flex; flex-wrap: wrap; gap: 0 1rem; border: 0; margin: 0; padding: 0; }
+.toggle legend { float: left; margin-right: 0.75rem; padding: 0; color: var(--text-2); }
+
+.legend {
+  display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin: 0.5rem 0; padding: 0;
+  list-style: none; color: var(--text-2); font-size: 0.85rem;
+}
+.swatch { display: inline-block; margin-right: 0.4rem; vertical-align: -2px; border-radius: 2px; }
+.swatch.session { width: 18px; height: 10px; background: var(--track); }
+.swatch.beat { width: 2px; height: 12px; margin: 0 0.7rem 0 0.4rem; background: var(--series-1); }
+.swatch.gap { width: 18px; height: 10px; background: var(--series-2); }
 
 .meter-cell { width: 40%; }
 .meter { display: block; height: 10px; background: var(--track); border-radius: 4px; }

@@ -24,7 +24,9 @@ import {
   describeBucket,
   describeGap,
   describeSession,
+  engineUsed,
   fullestBucket,
+  legendItems,
   longGaps,
   sessionRows,
   viewOf,
@@ -283,6 +285,44 @@ describe("sessionRows", () => {
 
   it("shows a dash for an engine with no figure", () => {
     expect(sessionRows(sessions, "wakapi", "UTC", 1).rows[0]?.credit).toBe("-");
+  });
+});
+
+describe("engineUsed", () => {
+  const engines = ["hackatime", "wakatime"].map((name) => ({
+    name, fidelity: "reference-sql", timeout_s: 120, inside_s: 0, between_s: 0, total_s: 0,
+  }));
+
+  it("finds the engine by name", () => {
+    expect(engineUsed(engines, "wakatime")?.name).toBe("wakatime");
+  });
+
+  it("falls back to the first engine for a name the answer does not have", () => {
+    expect(engineUsed(engines, "wakapi")?.name).toBe("hackatime");
+  });
+
+  it("is null for no engines", () => {
+    expect(engineUsed([], "hackatime")).toBeNull();
+  });
+});
+
+describe("legendItems", () => {
+  const hackatime = { name: "hackatime", fidelity: "reference-sql", timeout_s: 120, inside_s: 0, between_s: 0, total_s: 0 };
+
+  it("names the session threshold, the heartbeat and the gap against the engine's timeout", () => {
+    expect(legendItems({ kind: "points", points: [] }, hackatime, 900)).toEqual([
+      { mark: "session", text: "Session: heartbeats with no gap over 15m 00s" },
+      { mark: "beat", text: "Heartbeat" },
+      { mark: "gap", text: "Gap longer than hackatime's timeout of 2m 00s" },
+    ]);
+  });
+
+  it("says in the bucket view that darker is more and where the gaps went", () => {
+    expect(legendItems({ kind: "buckets", width_s: 1000, buckets: [] }, hackatime, 900)).toEqual([
+      { mark: "session", text: "Session: heartbeats with no gap over 15m 00s" },
+      { mark: "beat", text: "Heartbeats in a time bucket: darker is more" },
+      { mark: "none", text: "Gaps are drawn once the window holds 5,000 heartbeats or fewer. Zoom in." },
+    ]);
   });
 });
 

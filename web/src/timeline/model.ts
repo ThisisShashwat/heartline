@@ -5,6 +5,7 @@ type Point = components["schemas"]["HeartbeatPoint"];
 type Bucket = components["schemas"]["HeartbeatBucket"];
 type HeartbeatWindow = components["schemas"]["HeartbeatWindow"];
 type SessionMetrics = components["schemas"]["SessionMetrics"];
+type EngineUsed = components["schemas"]["EngineUsed"];
 
 /** How many heartbeats `/api/heartbeats` may send one by one for the window on screen. Past it the
  * answer is time buckets, which is also what keeps a 100,000 heartbeat window cheap to draw. */
@@ -145,6 +146,43 @@ export function viewSummary(view: View, gaps: readonly Gap[], engine: string): s
     `${plural(view.points.length, "heartbeat")} in view, each drawn. ` +
     `${plural(gaps.length, "gap")} longer than ${engine}'s timeout.`
   );
+}
+
+/** The engine named, else the first the answer has, else null. */
+export function engineUsed(engines: readonly EngineUsed[], name: string): EngineUsed | null {
+  return engines.find((e) => e.name === name) ?? engines[0] ?? null;
+}
+
+export interface LegendItem {
+  /** The swatch drawn beside the text; `none` is a note with no mark of its own. */
+  mark: "session" | "beat" | "gap" | "none";
+  text: string;
+}
+
+/** What each mark on the chart means, in words, so that no meaning rests on colour alone. */
+export function legendItems(view: View, engine: EngineUsed, thresholdS: number): LegendItem[] {
+  const session = {
+    mark: "session" as const,
+    text: `Session: heartbeats with no gap over ${formatDuration(thresholdS)}`,
+  };
+  if (view.kind === "buckets") {
+    return [
+      session,
+      { mark: "beat", text: "Heartbeats in a time bucket: darker is more" },
+      {
+        mark: "none",
+        text: `Gaps are drawn once the window holds ${formatCount(POINT_LIMIT)} heartbeats or fewer. Zoom in.`,
+      },
+    ];
+  }
+  return [
+    session,
+    { mark: "beat", text: "Heartbeat" },
+    {
+      mark: "gap",
+      text: `Gap longer than ${engine.name}'s timeout of ${formatDuration(engine.timeout_s)}`,
+    },
+  ];
 }
 
 export interface SessionRow {

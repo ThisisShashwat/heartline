@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { Api } from "../api/client";
 import { unwrap } from "../api/errors";
 import type { components } from "../api/schema";
@@ -13,8 +13,23 @@ type Subject = components["schemas"]["Subject"];
 
 const DEFAULT_ENGINE = "hackatime";
 
+/** What the page has chosen, for the sections that sit under it: the subject, and the engine
+ * (which they may change, since the page's engine control is the one the viewer sees). */
+export interface Focus {
+  subject: Subject;
+  engine: string;
+  onEngine: (engine: string) => void;
+}
+
+interface OverviewProps {
+  api: Api;
+  tz: string;
+  /** More sections for the chosen subject, shown under the days and before the split. */
+  sections?: (focus: Focus) => ReactNode;
+}
+
 /** The first page: pick a subject, see what each engine credits it, per day and per project. */
-export function Overview({ api, tz }: { api: Api; tz: string }) {
+export function Overview({ api, tz, sections }: OverviewProps) {
   const subjects = useLoad(() => unwrap(api.GET("/api/subjects")), [api]);
   const [chosen, setChosen] = useState<string | null>(null);
   return (
@@ -36,6 +51,7 @@ export function Overview({ api, tz }: { api: Api; tz: string }) {
             subjects={list}
             subject={subject}
             onSubject={setChosen}
+            sections={sections}
           />
         );
       }}
@@ -49,9 +65,10 @@ interface SubjectOverviewProps {
   subjects: Subject[];
   subject: string;
   onSubject: (subject: string) => void;
+  sections?: (focus: Focus) => ReactNode;
 }
 
-function SubjectOverview({ api, tz, subjects, subject, onSubject }: SubjectOverviewProps) {
+function SubjectOverview({ api, tz, subjects, subject, onSubject, sections }: SubjectOverviewProps) {
   const [engine, setEngine] = useState(DEFAULT_ENGINE);
   const [column, setColumn] = useState("project");
   const summary = useLoad(
@@ -72,6 +89,7 @@ function SubjectOverview({ api, tz, subjects, subject, onSubject }: SubjectOverv
     [api, subject, tz, engine, column],
   );
   const engineNames = byDay.kind === "ok" ? byDay.data.engines.map((e) => e.engine) : [engine];
+  const focus = subjects.find((s) => s.subject === subject);
 
   return (
     <>
@@ -120,6 +138,7 @@ function SubjectOverview({ api, tz, subjects, subject, onSubject }: SubjectOverv
           );
         }}
       </Async>
+      {focus && sections?.({ subject: focus, engine, onEngine: setEngine })}
       <Breakdown state={byColumn} engine={engine} column={column} onColumn={setColumn} />
     </>
   );

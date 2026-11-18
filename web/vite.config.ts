@@ -6,5 +6,9 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   plugins: [react()],
   server: { proxy: { "/api": "http://127.0.0.1:8000" } },
+  // The timeline is its own chunk (App.tsx) and is ECharts with only the chart types it draws: 548 kB
+  // (185 kB gzipped) in run 013. That is the least this library makes it, so the limit is just over
+  // it and a chunk that grows past it is a warning again.
+  build: { chunkSizeWarningLimit: 600 },
   test: { environment: "jsdom", include: ["src/**/*.test.{ts,tsx}"] },
 });
