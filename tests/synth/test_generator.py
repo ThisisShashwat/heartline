@@ -249,6 +249,7 @@ class TestWhatItRefuses:
         list(export_rows("human", 1, 0, date(2033, 5, 16)))  # a day and its margin end before 2e9
 
 
-def test_the_default_start_is_a_monday_and_the_only_profile_is_human():
+def test_the_default_start_is_a_monday_and_the_profiles_are_these():
     assert DEFAULT_START.weekday() == 0
-    assert list(PROFILES) == ["human"]
+    assert list(PROFILES) == ["human", "autonomous", "prompted"]
+    assert [p.label for p in PROFILES.values()] == ["human", "autonomous", "human-prompted"]

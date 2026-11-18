@@ -43,6 +43,40 @@ One person at an editor. **Every number below was invented to look like a person
 
 On seed 3 over 60 days: about 7,000 heartbeats, 17 percent of them writes, a quarter on another file than the heartbeat before, 95 to 97 percent between 08:00 and 18:00 UTC, and none of the ten flags of docs/flags.md firing on a 14 day run of seed 0. Those are what the tests check within wide margins (a person's days are random, so a test pins a range, not a number).
 
+## The `autonomous` profile
+
+An agent in a tool loop, with nobody there. **Synthetic too, and invented**: it is not a real autonomous run (those are what `runs.jsonl` labels), and `synth/autonomous.py` says what it assumes.
+
+- Runs of 2 to 5 hours, one after another, each starting a median 25 minutes after the one before ended (log-normal, so about a quarter of the gaps are under the 15 minutes that would join two runs into one session). Nights and weekends are like any other time.
+- A run opens with one prompt of 600 to 3,000 characters and then nothing from a person.
+- After that a tool result arrives about every 12 s (log-normal, seldom under 5 s or over 30 s, never a break), and each one is a heartbeat: category `ai coding`, editor `claude-code`, the model, the session (`synthetic-session-N`). Half change the file by 1 to 80 lines, three in ten are on another file, and no human edits anything. About 5,000 heartbeats a day.
+
+## The `prompted` profile
+
+A person working with an agent one prompt at a time, labelled `human-prompted`. Also synthetic and invented (`synth/prompted.py`).
+
+- The hours of the `human` profile: the same days and blocks, in UTC. A block is one session.
+- A cycle: the person writes a prompt (a median 90 s), a heartbeat carries its length (10 characters and a median 90 more); the agent then works 3 to 25 tool results, a median 12 s apart as in the `autonomous` profile; the person reads the result (a median 150 s) and, four times in ten, edits a file by hand (1 to 12 lines) before the next prompt. The hand edit is a `coding` heartbeat from `vscode`.
+
+## How the three differ
+
+Each profile is imported and its sessions' features are computed by the real code in `tests/synth/test_profiles.py`, which holds the directions below within wide margins. The numbers are medians over sessions (the night share is a mean), measured over 14 days of seeds 1, 2 and 3 when this was written (run 017):
+
+| | `human` | `autonomous` | `prompted` |
+|---|---|---|---|
+| prompts in a session | 0 | 1 | 18 to 24 |
+| characters in a prompt (mean) | none | 1,640 to 1,820 | 105 to 122 |
+| gap p99, seconds | 340 to 410 | 38 | 374 to 397 |
+| share of gaps at Hackatime's cap | 0.62 to 0.67 | 0.0 | 0.06 |
+| share of a session Hackatime credits | 0.78 to 0.80 | 1.0 | 0.69 |
+| spread of the gaps (CV) | 0.61 to 0.67 | 0.54 | 2.34 to 2.38 |
+| heartbeats a minute | 0.48 | 4.4 | 1.9 |
+| session length, seconds | 5,700 to 7,300 | 14,900 to 15,500 | 9,900 to 11,800 |
+| a person's line changes in a session | 0 | 0 | 48 to 55 |
+| heartbeats between 22:00 and 06:00 (mean) | 0 to 0.007 | 0.33 to 0.40 | 0 to 0.04 |
+
+The directions: an agent left alone has about one prompt a session and a long one, gaps that are tight and never near the cap, so Hackatime credits all of it, and it works at night; a person prompting has many short prompts, bursts with long pauses between them, a hand edit in most sessions and no night; a person typing has no prompts and a throttled cadence that lands many gaps at the cap. These are properties of the generators and say nothing about real people or agents.
+
 ## What it is not
 
-It does not model a particular editor, a language's real file structure, a sleep schedule across time zones, holidays, or the way a real person's attention drifts. It is not a calibration set: a detector tuned on it would learn this generator. The other profiles (a tool loop with few prompts and a human who prompts an AI) arrive with T060 and say what they assume in their own docstrings.
+It does not model a particular editor, a language's real file structure, a sleep schedule across time zones, holidays, the way a real person's attention drifts or what a real agent run looks like. It is not a calibration set: a detector tuned on it would learn these generators. There is no companion `runs.jsonl` for the labelled feature export (`features export --runs`): a file has one label, in its `export_info`, and nothing here writes run windows.

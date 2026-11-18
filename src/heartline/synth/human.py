@@ -18,6 +18,8 @@ import random
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 
+from heartline.synth.clock import whole_seconds
+
 HOUR_S = 3600
 DAY_S = 24 * HOUR_S
 
@@ -79,7 +81,18 @@ def beats(rng: random.Random, first_midnight: int, days: int) -> Iterator[dict]:
     """The heartbeats of `days` days from the UTC midnight `first_midnight`, in time order, each at
     a whole second later than the one before."""
     projects = workspace(rng)
-    last = first_midnight - 1
+    work = (
+        beat
+        for start, end in schedule(rng, first_midnight, days)
+        for beat in block(rng, projects, start, end)
+    )
+    return whole_seconds(work, first_midnight)
+
+
+def schedule(rng: random.Random, first_midnight: int, days: int) -> Iterator[tuple[float, float]]:
+    """The working blocks, as (start, end) epoch seconds, of `days` days from the UTC midnight
+    `first_midnight`. The draws are made as the blocks are asked for, so a caller that generates
+    each block before asking for the next draws in the order the profile always did."""
     for day in range(days):
         midnight = first_midnight + day * DAY_S
         weekday = (midnight // DAY_S + 3) % 7  # 1970-01-01 was a Thursday
@@ -88,10 +101,7 @@ def beats(rng: random.Random, first_midnight: int, days: int) -> Iterator[dict]:
         for chance, hour, spread, shortest, longest in BLOCKS:
             if rng.random() < chance:
                 start = midnight + rng.gauss(hour, spread) * HOUR_S
-                length = rng.uniform(shortest, longest) * HOUR_S
-                for beat in block(rng, projects, start, start + length):
-                    beat["time"] = last = max(int(beat["time"]), last + 1)
-                    yield beat
+                yield start, start + rng.uniform(shortest, longest) * HOUR_S
 
 
 def block(rng: random.Random, projects: list[Project], start: float, end: float) -> Iterator[dict]:

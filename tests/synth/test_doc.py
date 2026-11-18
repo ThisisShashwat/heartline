@@ -6,8 +6,8 @@ import re
 from pathlib import Path
 
 from heartline.model.time import EPOCH_MAX, EPOCH_MIN
-from heartline.synth import human
-from heartline.synth.generator import DEFAULT_START, MAX_DAYS, NOTE, write_export
+from heartline.synth import ai, autonomous, human, prompted
+from heartline.synth.generator import DEFAULT_START, MAX_DAYS, NOTE, PROFILES, write_export
 
 DOC = Path(__file__).parents[2] / "docs" / "synthetic.md"
 TEXT = DOC.read_text(encoding="utf-8")
@@ -62,3 +62,32 @@ def test_the_limits_the_doc_states_are_the_code_s():
     assert DEFAULT_START.isoformat() in TEXT
     assert DEFAULT_START.strftime("%A") == "Monday"
     assert "a Monday" in TEXT
+
+
+def test_the_autonomous_and_prompted_numbers_are_the_constants():
+    low, high = autonomous.RUN_HOURS
+    shortest, longest = autonomous.PROMPT_LENGTH
+    fewest, most = prompted.BURST
+    least, largest = prompted.HAND_EDIT_LINES
+    stated = [
+        f"Runs of {low:g} to {high:g} hours",
+        f"a median {autonomous.BETWEEN_RUNS_MEDIAN_S / 60:g} minutes after",
+        f"{shortest} to {longest:,} characters",
+        f"about every {ai.TOOL_GAP_MEDIAN_S:g} s",
+        f"(a median {prompted.COMPOSE_MEDIAN_S:g} s)",
+        f"10 characters and a median {prompted.PROMPT_EXTRA_LENGTH:g} more",
+        f"{fewest} to {most} tool results",
+        f"(a median {prompted.REVIEW_MEDIAN_S:g} s)",
+        f"edits a file by hand ({least} to {largest} lines)",
+    ]
+    assert [text for text in stated if text not in TEXT] == []
+    # The chances the prose gives as words.
+    assert (ai.EDIT_CHANCE, ai.SWITCH_CHANCE, prompted.HAND_EDIT_CHANCE) == (0.5, 0.3, 0.4)
+    for words in ("Half change the file", "three in ten are on another file", "four times in ten"):
+        assert words in TEXT
+
+
+def test_the_profiles_the_doc_names_are_the_registry_s():
+    for name, profile in PROFILES.items():
+        assert f"`{name}`" in TEXT
+        assert profile.label in TEXT

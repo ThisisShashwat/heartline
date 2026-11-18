@@ -22,7 +22,7 @@ Read these in order to get caught up:
 18. [web.md](web.md): `heartline serve` and the HTTP API under `/api`: what it listens on, the endpoints with examples checked by a test, how the app is built and tested, and the dashboard front end's toolchain (`web/`). Written by T046, extended by T047, T048, the runs validation endpoint, the session detail (`/api/features`, `session` on `/api/flags`), the runs view and the dashboard packaged into the wheel and served at `/` (T053).
 19. [scheduling.md](scheduling.md): how workers are launched, logged and recovered.
 20. [privacy.md](privacy.md): what leaves the machine when you export, what is pseudonymised, what stays identifying, how to share safely and what never to share. Its tables, lists and examples are checked against the code by `tests/privacy/test_doc.py`. Written by T058.
-21. [synthetic.md](synthetic.md): `heartline synth`, the synthetic data generator for tests and demos: how its files say they are not real data, the `human` profile and everything it assumes. Held to the code by `tests/synth/test_doc.py`. Written by T059.
+21. [synthetic.md](synthetic.md): `heartline synth`, the synthetic data generator for tests and demos: how its files say they are not real data, the three profiles (`human`, `autonomous`, `prompted`), everything they assume and how their features differ. Held to the code by `tests/synth/test_doc.py` and `test_profiles.py`. Written by T059, extended by T060.
 
 Ground truth for the dataset:
 - `runs.jsonl` has one start line and one end line per agent run (UTC times, claude and wakatime-cli versions, session id).

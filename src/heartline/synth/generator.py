@@ -18,7 +18,7 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 
 from heartline.model.time import EPOCH_MAX, EPOCH_MIN
-from heartline.synth import human
+from heartline.synth import autonomous, human, prompted
 from heartline.synth.rows import export_row, iso
 
 NOTE = (
@@ -40,6 +40,12 @@ class Profile:
 
 PROFILES = {
     "human": Profile("human", "one person at an editor, in blocks, with breaks", human.beats),
+    "autonomous": Profile(
+        "autonomous", "an agent in a tool loop, day and night, one prompt a run", autonomous.beats
+    ),
+    "prompted": Profile(
+        "human-prompted", "a person prompting an agent a cycle at a time", prompted.beats
+    ),
 }
 
 
