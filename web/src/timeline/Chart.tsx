@@ -16,6 +16,8 @@ export interface ChartProps {
   zoom: Range;
   /** Called when the viewer changes the zoom by dragging, scrolling or the slider. */
   onZoom: (range: Range) => void;
+  /** Called with the index into the option's `sessions` series when the viewer clicks a session band. */
+  onSelect?: (index: number) => void;
   /** What the chart shows, in words, for anyone who cannot see it. */
   label: string;
   /** Read once, as is `size`. */
@@ -39,13 +41,15 @@ export function rangeOf(event: ZoomEvent): Range | null {
 
 /** An ECharts chart in a box. A change of `option` replaces the series and keeps the zoom the viewer
  * is at; a change of `zoom` moves the chart there. */
-export function Chart({ option, zoom, onZoom, label, renderer = "canvas", size }: ChartProps) {
+export function Chart({ option, zoom, onZoom, onSelect, label, renderer = "canvas", size }: ChartProps) {
   const box = useRef<HTMLDivElement>(null);
   const chart = useRef<ECharts | null>(null);
   const shown = useRef(zoom);
   const report = useRef(onZoom);
+  const select = useRef(onSelect);
   shown.current = zoom;
   report.current = onZoom;
+  select.current = onSelect;
 
   useEffect(() => {
     const element = box.current;
@@ -57,6 +61,9 @@ export function Chart({ option, zoom, onZoom, label, renderer = "canvas", size }
       if (range !== null && (range[0] !== shown.current[0] || range[1] !== shown.current[1])) {
         report.current(range);
       }
+    });
+    made.on("click", { seriesId: "sessions" }, (event) => {
+      select.current?.((event as { dataIndex: number }).dataIndex);
     });
     const watcher =
       size === undefined && typeof ResizeObserver !== "undefined"

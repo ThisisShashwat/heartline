@@ -2,7 +2,7 @@
    canvas; the app uses the canvas renderer, which draws the same option). The data is `testing.ts`:
    4 heartbeats at 0, 60, 1,200 and 1,260 s after 2023-11-14 09:00 UTC, one gap of 1,140 s and two
    sessions, 09:00 to 09:01 and 09:20 to 09:21. */
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, fireEvent, render } from "@testing-library/react";
 import { getInstanceByDom, use } from "echarts/core";
 import { SVGRenderer } from "echarts/renderers";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -21,12 +21,18 @@ type Series = { id: string; type: string; data: unknown[]; tooltip?: { formatter
 const seriesOf = (data: ChartData): Series[] =>
   (timelineOption(data, LIGHT) as { series: Series[] }).series;
 
-function draw(data: ChartData, zoom: Range = [0, 100], onZoom: (r: Range) => void = () => {}) {
+function draw(
+  data: ChartData,
+  zoom: Range = [0, 100],
+  onZoom: (r: Range) => void = () => {},
+  onSelect?: (index: number) => void,
+) {
   const view = render(
     <Chart
       option={timelineOption(data, LIGHT)}
       zoom={zoom}
       onZoom={onZoom}
+      onSelect={onSelect}
       label="the timeline"
       renderer="svg"
       size={SIZE}
@@ -172,6 +178,52 @@ describe("the chart", () => {
     const options = chart.getOption() as { series: ({ id: string } | null)[] };
     expect(options.series.filter((s) => s !== null).map((s) => s.id)).toEqual(["sessions", "beats"]);
     expect(zoomOf(chart)).toEqual({ start: 30, end: 50 });
+  });
+
+  // A click is what the browser sends: a move onto the spot, press, release, click. The plot is
+  // 784 px wide from x = 8 over an axis of 1,320 s, 190 px tall from y = 8 over 0 to 2.05. Session 0
+  // is 30 to 90 s into the axis, x = 25.8 to 61.5; session 1 is 1,230 to 1,290 s, x = 738.6 to
+  // 774.2. The session lane is 1.1 to 2, y = 12.6 to 96.1; the lane below it (heartbeats and gaps)
+  // is y = 109.9 to 193.4, and the gap between the sessions is x = 61.5 to 738.6 there.
+  const click = (box: HTMLElement, x: number, y: number) => {
+    const root = box.firstElementChild as HTMLElement;
+    for (const press of [fireEvent.mouseMove, fireEvent.mouseDown, fireEvent.mouseUp, fireEvent.click]) {
+      press(root, { clientX: x, clientY: y });
+    }
+  };
+
+  it("tells which session band was clicked", () => {
+    const onSelect = vi.fn();
+    const { box } = draw(pointData(), [0, 100], () => {}, onSelect);
+    click(box, 44, 54);
+    click(box, 756, 54);
+    expect(onSelect.mock.calls).toEqual([[0], [1]]);
+  });
+
+  it("says nothing for a click that is not on a session band", () => {
+    const onSelect = vi.fn();
+    const { box } = draw(pointData(), [0, 100], () => {}, onSelect);
+    click(box, 400, 54); // the lane, between the sessions
+    click(box, 44, 150); // below session 0, in the heartbeat lane
+    click(box, 400, 150); // on the gap block
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it("takes a click with no one listening", () => {
+    const { box } = draw(pointData());
+    expect(() => click(box, 44, 54)).not.toThrow();
+  });
+
+  it("calls the latest onSelect after a rerender", () => {
+    const first = vi.fn();
+    const second = vi.fn();
+    const { box, rerender } = draw(pointData(), [0, 100], () => {}, first);
+    rerender(
+      <Chart option={timelineOption(pointData(), LIGHT)} zoom={[0, 100]} onZoom={() => {}} onSelect={second} label="x" renderer="svg" size={SIZE} />,
+    );
+    click(box, 44, 54);
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledWith(0);
   });
 
   it("is gone from the page when it unmounts", () => {
