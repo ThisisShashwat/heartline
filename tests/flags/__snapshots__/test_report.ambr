@@ -1,0 +1,297 @@
+# serializer version: 1
+# name: test_a_window_and_a_zone_are_in_the_report_and_narrow_the_evidence
+  '''
+  # Flag report
+  
+  Flags are evidence for a human reviewer, not verdicts.
+  
+  - subject: `me`
+  - scope: `all`
+  - window: from 2023-11-15 03:44:05 (included) to the end (not included)
+  - session threshold: 900 s
+  - time zone: Asia/Kolkata
+  
+  ## Summary
+  
+  | flag | evidence rows |
+  |---|---|
+  | `future_time` | 1 |
+  | `late_arrival` | 0 |
+  | `whole_second_times` | 0 |
+  | `metronomic_cadence` | 0 |
+  | `gaps_just_above_cap` | 0 |
+  | `continuous_coverage` | 0 |
+  | `prompts_without_edits` | 0 |
+  | `write_ratio_extreme` | 0 |
+  | `single_entity_loop` | 0 |
+  | `ai_coding_only_time` | 0 |
+  
+  ## `future_time`: 1 evidence row
+  
+  Heartbeats whose time is later than the moment they were received: created_at when the row has one, else the moment the file that holds it was imported.
+  
+  Could also be: A device clock set ahead, or a local time sent as if it were UTC, does the same, so look at whether the excess is a round number of hours (a zone) or arbitrary.
+  
+  Thresholds used:
+  
+  - `tolerance_s` = 300 (default)
+  
+  | time | value | detail |
+  |---|---|---|
+  | 2023-11-15 03:44:20 | 500 | time is 500.0 s after created_at, when the server received it |
+  
+  ## `late_arrival`: no evidence
+  
+  Heartbeats the server received long after their own time, with how long and in which category.
+  
+  Could also be: wakatime-cli's offline queue and its AI sync both send heartbeats late by design (docs/claude-parser-rules.md section 12.1), so lateness alone shows nothing; what matters is how it is spread over the data.
+  
+  Thresholds used:
+  
+  - `min_lag_s` = 86400 (default)
+  
+  ## `whole_second_times`: no evidence
+  
+  Heartbeats with a whole-second time in a source where most heartbeats have a fraction of a second.
+  
+  Could also be: A client that sends whole seconds (a script, a plugin that rounds) looks the same; the flag only looks at a source that mostly sends fractions, and the Hackatime export, which always cuts times to whole seconds, never triggers it.
+  
+  Thresholds used:
+  
+  - `fraction_share` = 0.9 (default)
+  - `min_rows` = 20 (default)
+  
+  ## `metronomic_cadence`: no evidence
+  
+  Sessions with many gaps between heartbeats that are almost all the same length, with the number of gaps, their mean and their spread.
+  
+  Could also be: A plugin that throttles itself to a fixed interval while someone types in one file is just as regular, so this tells sessions apart by their shape and says nothing about who was typing.
+  
+  Thresholds used:
+  
+  - `min_gaps` = 30 (default)
+  - `max_cv` = 0.1 (default)
+  
+  ## `gaps_just_above_cap`: no evidence
+  
+  Sessions where many gaps are only a little longer than the Hackatime cap, so Hackatime credits the cap for each of them and nothing for the rest of the gap.
+  
+  Could also be: A sender that waits a fixed interval and then adds a little delay (a throttle, a timer) makes these gaps whoever is working, and a gap just under the cap would have been credited in full.
+  
+  Thresholds used:
+  
+  - `cap_s` = 120 (default)
+  - `margin_s` = 10 (default)
+  - `min_count` = 10 (default)
+  - `min_share` = 0.5 (default)
+  
+  ## `continuous_coverage`: no evidence
+  
+  Sessions that last a day or more with no break longer than the session threshold, so heartbeats cover the clock without a pause.
+  
+  Could also be: Anything that keeps sending heartbeats while nobody is at the keyboard (a long build, an agent run, an editor left open) covers the clock the same way.
+  
+  Thresholds used:
+  
+  - `min_hours` = 24 (default)
+  
+  ## `prompts_without_edits`: no evidence
+  
+  Sessions with several prompts to an AI tool and no heartbeat that records a line change.
+  
+  Could also be: A session spent asking questions, planning or reading code has prompts and no edits, and a source that does not record line changes shows none whatever was done.
+  
+  Thresholds used:
+  
+  - `min_prompts` = 5 (default)
+  
+  ## `write_ratio_extreme`: no evidence
+  
+  Sessions in which almost none, or almost all, of the heartbeats that say whether they are writes are writes.
+  
+  Could also be: A session that only reads files has no writes and one that only saves generated files has nothing else, and a heartbeat with no is_write field says nothing and is not counted.
+  
+  Thresholds used:
+  
+  - `min_heartbeats` = 30 (default)
+  - `low_share` = 0.02 (default)
+  - `high_share` = 0.98 (default)
+  
+  ## `single_entity_loop`: no evidence
+  
+  Sessions in which at least the given share of the heartbeats that name an entity name the same one, with that entity.
+  
+  Could also be: Working in one file for a long stretch does the same; the rule measures how concentrated a session is and not what happened in it.
+  
+  Thresholds used:
+  
+  - `min_heartbeats` = 3 (changed, the default is 50)
+  - `min_share` = 1 (default)
+  
+  ## `ai_coding_only_time`: no evidence
+  
+  Sessions in which at least the given share of the credited time, counted as Hackatime counts it, comes from heartbeats in the ai coding category.
+  
+  Could also be: An agent run is ai coding whether or not a person was prompting, watching or reviewing it, so this says only that no editor heartbeat carries the session's time.
+  
+  Thresholds used:
+  
+  - `cap_s` = 120 (default)
+  - `min_credited_s` = 600 (default)
+  - `min_share` = 1 (default)
+  
+  '''
+# ---
+# name: test_the_markdown_report_matches_its_golden
+  '''
+  # Flag report
+  
+  Flags are evidence for a human reviewer, not verdicts.
+  
+  - subject: `me`
+  - scope: `all`
+  - window: all heartbeats
+  - session threshold: 900 s
+  - time zone: UTC
+  
+  ## Summary
+  
+  | flag | evidence rows |
+  |---|---|
+  | `future_time` | 2 |
+  | `late_arrival` | 1 |
+  | `whole_second_times` | 0 |
+  | `metronomic_cadence` | 0 |
+  | `gaps_just_above_cap` | 0 |
+  | `continuous_coverage` | 0 |
+  | `prompts_without_edits` | 0 |
+  | `write_ratio_extreme` | 0 |
+  | `single_entity_loop` | 1 |
+  | `ai_coding_only_time` | 0 |
+  
+  ## `future_time`: 2 evidence rows
+  
+  Heartbeats whose time is later than the moment they were received: created_at when the row has one, else the moment the file that holds it was imported.
+  
+  Could also be: A device clock set ahead, or a local time sent as if it were UTC, does the same, so look at whether the excess is a round number of hours (a zone) or arbitrary.
+  
+  Thresholds used:
+  
+  - `tolerance_s` = 300 (default)
+  
+  | time | value | detail |
+  |---|---|---|
+  | 2023-11-14 22:13:20 | 1000 | time is 1000.0 s after created_at, when the server received it |
+  
+  and 1 more, not shown
+  
+  ## `late_arrival`: 1 evidence row
+  
+  Heartbeats the server received long after their own time, with how long and in which category.
+  
+  Could also be: wakatime-cli's offline queue and its AI sync both send heartbeats late by design (docs/claude-parser-rules.md section 12.1), so lateness alone shows nothing; what matters is how it is spread over the data.
+  
+  Thresholds used:
+  
+  - `min_lag_s` = 86400 (default)
+  
+  | time | value | detail |
+  |---|---|---|
+  | 2023-11-14 22:13:50 | 172800 | created_at is 48.0 h after time (category ai coding) |
+  
+  ## `whole_second_times`: no evidence
+  
+  Heartbeats with a whole-second time in a source where most heartbeats have a fraction of a second.
+  
+  Could also be: A client that sends whole seconds (a script, a plugin that rounds) looks the same; the flag only looks at a source that mostly sends fractions, and the Hackatime export, which always cuts times to whole seconds, never triggers it.
+  
+  Thresholds used:
+  
+  - `fraction_share` = 0.9 (default)
+  - `min_rows` = 20 (default)
+  
+  ## `metronomic_cadence`: no evidence
+  
+  Sessions with many gaps between heartbeats that are almost all the same length, with the number of gaps, their mean and their spread.
+  
+  Could also be: A plugin that throttles itself to a fixed interval while someone types in one file is just as regular, so this tells sessions apart by their shape and says nothing about who was typing.
+  
+  Thresholds used:
+  
+  - `min_gaps` = 30 (default)
+  - `max_cv` = 0.1 (default)
+  
+  ## `gaps_just_above_cap`: no evidence
+  
+  Sessions where many gaps are only a little longer than the Hackatime cap, so Hackatime credits the cap for each of them and nothing for the rest of the gap.
+  
+  Could also be: A sender that waits a fixed interval and then adds a little delay (a throttle, a timer) makes these gaps whoever is working, and a gap just under the cap would have been credited in full.
+  
+  Thresholds used:
+  
+  - `cap_s` = 120 (default)
+  - `margin_s` = 10 (default)
+  - `min_count` = 10 (default)
+  - `min_share` = 0.5 (default)
+  
+  ## `continuous_coverage`: no evidence
+  
+  Sessions that last a day or more with no break longer than the session threshold, so heartbeats cover the clock without a pause.
+  
+  Could also be: Anything that keeps sending heartbeats while nobody is at the keyboard (a long build, an agent run, an editor left open) covers the clock the same way.
+  
+  Thresholds used:
+  
+  - `min_hours` = 24 (default)
+  
+  ## `prompts_without_edits`: no evidence
+  
+  Sessions with several prompts to an AI tool and no heartbeat that records a line change.
+  
+  Could also be: A session spent asking questions, planning or reading code has prompts and no edits, and a source that does not record line changes shows none whatever was done.
+  
+  Thresholds used:
+  
+  - `min_prompts` = 5 (default)
+  
+  ## `write_ratio_extreme`: no evidence
+  
+  Sessions in which almost none, or almost all, of the heartbeats that say whether they are writes are writes.
+  
+  Could also be: A session that only reads files has no writes and one that only saves generated files has nothing else, and a heartbeat with no is_write field says nothing and is not counted.
+  
+  Thresholds used:
+  
+  - `min_heartbeats` = 30 (default)
+  - `low_share` = 0.02 (default)
+  - `high_share` = 0.98 (default)
+  
+  ## `single_entity_loop`: 1 evidence row
+  
+  Sessions in which at least the given share of the heartbeats that name an entity name the same one, with that entity.
+  
+  Could also be: Working in one file for a long stretch does the same; the rule measures how concentrated a session is and not what happened in it.
+  
+  Thresholds used:
+  
+  - `min_heartbeats` = 3 (changed, the default is 50)
+  - `min_share` = 1 (default)
+  
+  | time | value | detail |
+  |---|---|---|
+  | 2023-11-14 22:13:20 | 1 | 4 of 4 heartbeats with an entity are on /loop.py |
+  
+  ## `ai_coding_only_time`: no evidence
+  
+  Sessions in which at least the given share of the credited time, counted as Hackatime counts it, comes from heartbeats in the ai coding category.
+  
+  Could also be: An agent run is ai coding whether or not a person was prompting, watching or reviewing it, so this says only that no editor heartbeat carries the session's time.
+  
+  Thresholds used:
+  
+  - `cap_s` = 120 (default)
+  - `min_credited_s` = 600 (default)
+  - `min_share` = 1 (default)
+  
+  '''
+# ---

@@ -1,7 +1,7 @@
 """`heartline flags`: rule-based evidence for a reviewer, never a verdict."""
 
-import json
 import textwrap
+from pathlib import Path
 from typing import Annotated
 
 import typer
@@ -18,15 +18,11 @@ from heartline.commands.options import (
 )
 from heartline.commands.render import console, fail, local, plain, table
 from heartline.durations.base import EngineParams, check_zone
-from heartline.flags.evaluate import (
-    DEFAULT_LIMIT,
-    Evidence,
-    FlagReport,
-    FlagResult,
-    build_flag_report,
-)
+from heartline.flags.evaluate import DEFAULT_LIMIT, FlagReport, FlagResult, build_flag_report
 from heartline.flags.registry import NOT_A_VERDICT
+from heartline.flags.report import render_json, render_markdown
 from heartline.flags.rules import all_flags
+from heartline.flags.thresholds import DEFAULT_FILE, Thresholds, load_thresholds
 from heartline.sessions.sessionize import DEFAULT_THRESHOLD_S
 
 FLAG_IDS = ", ".join(flag.id for flag in all_flags())
@@ -53,24 +49,53 @@ def flags(
         int, typer.Option(min=0, help="Evidence rows to show for each flag.")
     ] = DEFAULT_LIMIT,
     threshold: Annotated[
-        float,
-        typer.Option(help="Seconds without a heartbeat that end a session, for the session flags."),
-    ] = DEFAULT_THRESHOLD_S,
-    as_json: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
+        float | None,
+        typer.Option(
+            help="Seconds without a heartbeat that end a session, for the session flags. "
+            f"{DEFAULT_THRESHOLD_S:g} when left out and the config does not set it."
+        ),
+    ] = None,
+    config: Annotated[
+        Path | None,
+        typer.Option(
+            dir_okay=False,
+            help=f"A TOML file of thresholds. ./{DEFAULT_FILE} is read when it exists.",
+        ),
+    ] = None,
+    as_json: Annotated[bool, typer.Option("--json", help="Print a JSON report.")] = False,
+    as_markdown: Annotated[
+        bool, typer.Option("--markdown", help="Print a Markdown report.")
+    ] = False,
     db: DbOption = DEFAULT_DB,
 ) -> None:
     """The flags: what in the data a reviewer may want to look at, each with its evidence."""
     try:
+        if as_json and as_markdown:
+            raise ValueError("choose one of --json and --markdown")
         check_zone(tz)
+        settings = _thresholds(config)
+        if threshold is None:
+            configured = settings.session_threshold_s
+            threshold = DEFAULT_THRESHOLD_S if configured is None else configured
         params = EngineParams(tz=tz, window=window(since, until, tz), scope=scope)
         with open_readonly(db) as con:
-            report = build_flag_report(con, subject, flag, params, limit, threshold_s=threshold)
+            report = build_flag_report(
+                con, subject, flag, params, limit, settings.flags, threshold_s=threshold
+            )
     except ValueError as error:
         fail(str(error))
     if as_json:
-        typer.echo(json.dumps(_as_dict(report), indent=2))
+        typer.echo(render_json(report))
+    elif as_markdown:
+        typer.echo(render_markdown(report), nl=False)
     else:
         _print(report, tz)
+
+
+def _thresholds(config: Path | None) -> Thresholds:
+    """The thresholds of `config`, or of `./heartline.toml` when it exists, else none."""
+    path = config or (DEFAULT_FILE if DEFAULT_FILE.exists() else None)
+    return Thresholds() if path is None else load_thresholds(path)
 
 
 def _print(report: FlagReport, tz: str) -> None:
@@ -101,32 +126,3 @@ def _print_evidence(result: FlagResult, tz: str) -> None:
     hidden = result.count - len(result.evidence)
     if hidden:
         console().print(plain(f"and {hidden} more, see --limit"))
-
-
-def _as_dict(report: FlagReport) -> dict:
-    return {
-        "subject": report.subject,
-        "note": NOT_A_VERDICT,
-        "flags": [_result_dict(result) for result in report.results],
-    }
-
-
-def _result_dict(result: FlagResult) -> dict:
-    return {
-        "id": result.flag.id,
-        "description": result.flag.description,
-        "caveat": result.flag.caveat,
-        "settings": result.settings,
-        "evidence_count": result.count,
-        "evidence": [_evidence_dict(row) for row in result.evidence],
-    }
-
-
-def _evidence_dict(row: Evidence) -> dict:
-    return {
-        "seq": row.seq,
-        "start_time": row.start_time,
-        "end_time": row.end_time,
-        "value": row.value,
-        "detail": row.detail,
-    }

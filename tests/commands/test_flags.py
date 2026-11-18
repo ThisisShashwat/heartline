@@ -155,24 +155,108 @@ def test_json_has_every_flag_with_its_settings_and_evidence(db):
     assert by_id["late_arrival"]["caveat"].startswith("wakatime-cli's offline queue")
 
 
-def test_the_session_flags_follow_the_threshold(tmp_path):
-    # 145 heartbeats 600 s apart: 144 gaps of exactly 600 s over 86,400 s = 24 h.
-    path = tmp_path / "day.duckdb"
+@pytest.fixture(scope="module")
+def day(tmp_path_factory):
+    """145 heartbeats 600 s apart: 144 gaps of exactly 600 s over 86,400 s = 24 h, so
+    `metronomic_cadence` and `continuous_coverage` each have one session as evidence."""
+    path = tmp_path_factory.mktemp("day") / "day.duckdb"
     rows = [heartbeat(time=T + 600 * n, entity=f"/f{n}") for n in range(145)]
     con = connect(path)
     migrate(con)
     insert_batch(con, create_import(con, "me", "hackatime-export"), "me", rows)
     con.close()
+    return path
 
-    def evidence(*args):
-        report = json.loads(flags(path, "--json", *args).output)
-        return {entry["id"]: entry["evidence_count"] for entry in report["flags"]}
 
-    whole = evidence()
+def counts(path, *args):
+    """The evidence count of every flag, from the JSON report."""
+    result = flags(path, "--json", *args)
+    assert result.exit_code == 0, result.output
+    return {entry["id"]: entry["evidence_count"] for entry in json.loads(result.output)["flags"]}
+
+
+def toml(tmp_path, text):
+    path = tmp_path / "heartline.toml"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def test_the_session_flags_follow_the_threshold(day):
+    whole = counts(day)
     assert (whole["metronomic_cadence"], whole["continuous_coverage"]) == (1, 1)
     # a threshold under 600 s ends a session at every gap: 145 sessions of one heartbeat
-    split = evidence("--threshold", "599")
+    split = counts(day, "--threshold", "599")
     assert (split["metronomic_cadence"], split["continuous_coverage"]) == (0, 0)
+
+
+def test_a_threshold_in_the_config_changes_the_outcome(db, tmp_path):
+    # every future_time row is 1,000 s ahead: it has to be more than the tolerance
+    assert counts(db)["future_time"] == 7
+    kept = toml(tmp_path, "[flags.future_time]\ntolerance_s = 999")
+    assert counts(db, "--config", str(kept))["future_time"] == 7
+    dropped = toml(tmp_path, "[flags.future_time]\ntolerance_s = 1000")
+    assert counts(db, "--config", str(dropped))["future_time"] == 0
+    # the Markdown report still says what was checked, though nothing was found
+    report = flags(db, "--flag", "future_time", "--markdown", "--config", str(dropped)).output
+    assert "## `future_time`: no evidence" in report
+    assert "- `tolerance_s` = 1000 (changed, the default is 300)" in report
+
+
+def test_the_session_threshold_in_the_config_applies_and_the_option_wins_over_it(day, tmp_path):
+    config = str(toml(tmp_path, "[sessions]\nthreshold_s = 599"))
+    assert counts(day, "--config", config)["continuous_coverage"] == 0
+    assert counts(day, "--config", config, "--threshold", "900")["continuous_coverage"] == 1
+
+
+def test_heartline_toml_in_the_working_directory_is_read_when_it_exists(db, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    assert counts(db)["future_time"] == 7  # no file yet
+    toml(tmp_path, "[flags.future_time]\ntolerance_s = 1000")
+    assert counts(db)["future_time"] == 0
+    # an explicit file takes the place of it
+    other = tmp_path / "other.toml"
+    other.write_text("", encoding="utf-8")
+    assert counts(db, "--config", str(other))["future_time"] == 7
+
+
+def test_the_markdown_report_has_the_fixed_sentence_and_the_changed_threshold(db, tmp_path):
+    config = toml(tmp_path, "[flags.future_time]\ntolerance_s = 700")
+    result = flags(db, "--markdown", "--limit", "1", "--config", str(config))
+    assert result.exit_code == 0, result.output
+    lines = result.output.splitlines()
+    assert lines[:3] == [
+        "# Flag report",
+        "",
+        "Flags are evidence for a human reviewer, not verdicts.",
+    ]
+    assert "- `tolerance_s` = 700 (changed, the default is 300)" in lines
+    assert "## `future_time`: 7 evidence rows" in lines
+    assert "and 6 more, not shown" in lines
+
+
+def test_json_and_markdown_together_are_refused(db):
+    result = flags(db, "--json", "--markdown")
+    assert result.exit_code == 1
+    assert "error: choose one of --json and --markdown" in result.output
+
+
+def test_a_bad_config_is_an_error_and_not_a_traceback(db, tmp_path):
+    for text, message in (
+        ("[flags.nope]\nx = 1", "error: unknown flag 'nope'"),
+        ("[flags.future_time]\nnope = 1", "error: flag future_time has no parameter nope"),
+        ("[flags.future_time]\ntolerance_s = -1", "tolerance_s must be from 0 to inf, got -1"),
+        ("[flags.future_time]\ntolerance_s = 'x'", "must be a number"),
+        ("[sessions]\nthreshold_s = 0", "the session threshold must be a positive number"),
+        ("[unknown]\nx = 1", "unknown section unknown"),
+        ("not toml [", "is not valid TOML"),
+    ):
+        result = flags(db, "--config", str(toml(tmp_path, text)))
+        assert result.exit_code == 1, text
+        assert message in result.output, text
+        assert "Traceback" not in result.output
+    missing = flags(db, "--config", str(tmp_path / "none.toml"))
+    assert missing.exit_code == 1
+    assert "cannot read" in missing.output
 
 
 def test_a_wrong_choice_is_an_error_and_not_a_traceback(db):

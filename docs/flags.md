@@ -98,7 +98,56 @@ is spread over the data.
 └─────────────────────┴────────┴──────────────────────────────────────────────────────┘
 ```
 
-Options: `--flag ID` (repeatable), `--scope`, `--since`, `--until`, `--tz` (the zone the times are shown in), `--limit` (evidence rows per flag, 5), `--threshold` (the gap that ends a session, 900 s), `--subject`, `--json`, `--db`. `--json` has the fixed sentence as `note`, and for each flag its description, caveat, the settings used, the full evidence count and the rows shown.
+Options: `--flag ID` (repeatable), `--scope`, `--since`, `--until`, `--tz` (the zone the times are shown in), `--limit` (evidence rows per flag, 5), `--threshold` (the gap that ends a session, 900 s), `--config` (a TOML file of thresholds), `--subject`, `--json` and `--markdown` (reports, below), `--db`. `--json` has the fixed sentence as `note`, and for each flag its description, caveat, the settings used, the full evidence count and the rows shown.
+
+## Reports and thresholds
+
+`heartline flags --markdown` and `--json` print a report of the whole run: the fixed sentence, what the run looked at (subject, scope, window, session threshold, time zone), every flag, with or without evidence, with the thresholds it used, and the evidence rows `--limit` allows. A threshold that differs from its default is marked `changed`. Nothing in the report depends on the clock or the version, so the same data and settings give the same text; the Markdown for a small dataset is a golden test (`tests/flags/__snapshots__/test_report.ambr`). The example is the same six made-up heartbeats, for one flag:
+
+```text
+$ heartline flags --flag future_time --markdown
+# Flag report
+
+Flags are evidence for a human reviewer, not verdicts.
+
+- subject: `demo`
+- scope: `all`
+- window: all heartbeats
+- session threshold: 900 s
+- time zone: UTC
+
+## Summary
+
+| flag | evidence rows |
+|---|---|
+| `future_time` | 1 |
+
+## `future_time`: 1 evidence row
+
+Heartbeats whose time is later than the moment they were received: created_at when the row has one, else the moment the file that holds it was imported.
+
+Could also be: A device clock set ahead, or a local time sent as if it were UTC, does the same, so look at whether the excess is a round number of hours (a zone) or arbitrary.
+
+Thresholds used:
+
+- `tolerance_s` = 300 (default)
+
+| time | value | detail |
+|---|---|---|
+| 2023-11-14 09:00:30 | 630 | time is 630.0 s after created_at, when the server received it |
+```
+
+Thresholds are read from a TOML file, `--config FILE` or else `./heartline.toml` when that exists, and the defaults of the table above apply to everything the file does not name. A value in the file replaces the default for that run only; nothing is written back.
+
+```toml
+[sessions]
+threshold_s = 900        # the gap that ends a session, for the session flags
+
+[flags.future_time]      # one table per flag id, one number per parameter
+tolerance_s = 600
+```
+
+For the session threshold the order is `--threshold`, then `[sessions]`, then 900 s. The file's shape is checked when it is read (an unknown section or key, a value that is not a number: `heartline.toml` is named in the error) and its meaning when the flags run (a flag or a parameter that does not exist, a value outside the parameter's range). With `tolerance_s = 700` the example above finds nothing, since the row is 630 s ahead, and the report says `changed, the default is 300` and still lists the flag.
 
 ## Adding a flag
 

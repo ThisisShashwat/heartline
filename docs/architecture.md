@@ -148,7 +148,8 @@ src/heartline/
   sessions/          sessionize.py, metrics.py, breakdown.py, days.py, gaps.py
   transcripts/       claude.py (JSONL reader), predict.py, runs.py (runs.jsonl), verify.py
   features/          registry.py, groups/*.py, assemble.py, export.py (Parquet)
-  flags/             registry.py, rules/*.py, report.py
+  flags/             registry.py, rules/*.py (SQL templates), evaluate.py, thresholds.py
+                     (heartline.toml), report.py (Markdown and JSON)
   privacy/           pseudonymize.py, export.py, scan.py
   synth/             generator.py, profiles.py (writes files in the real source formats)
   web/               app.py (FastAPI), routes/*.py, static/ (built frontend, not committed)

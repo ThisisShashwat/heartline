@@ -56,7 +56,7 @@ def test_the_pages_have_the_examples_they_show():
         "sessions.md": 2,
         "breakdown.md": 3,
         "gaps.md": 1,
-        "flags.md": 1,
+        "flags.md": 2,
     }
 
 

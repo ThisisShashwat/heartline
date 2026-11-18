@@ -41,6 +41,10 @@ class FlagResult:
 class FlagReport:
     subject: str
     results: list[FlagResult]
+    scope: str  # what the run looked at, so a report says what its evidence is evidence of
+    window: tuple[float, float] | None  # [start, end) epoch seconds, infinite on an open side
+    tz: str  # the zone the report's times are shown in
+    threshold_s: float  # the gap that ended a session
 
 
 def flag_rows(
@@ -94,7 +98,7 @@ def build_flag_report(
             )
             for flag, used in zip(flags, settings, strict=True)
         ]
-    return FlagReport(subject, results)
+    return FlagReport(subject, results, params.scope, params.window, params.tz, threshold_s)
 
 
 def _evaluate(
