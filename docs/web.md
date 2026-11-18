@@ -1,6 +1,6 @@
 # The web API
 
-`heartline serve` runs a local HTTP API over the database, read-only. It is the back end of the dashboard (T048 on); the front end is not built yet. This page is the API as it stands; T047 adds the endpoints for heartbeats, sessions, durations, flags and runs. Written by T046.
+`heartline serve` runs a local HTTP API over the database, read-only. It is the back end of the dashboard (T048 on); the front end is not built yet. This page is the API as it stands: T046 wrote the skeleton and the database endpoints, T047 the heartbeats, sessions and durations; flags and runs come in T047a.
 
 ## Running it
 
@@ -22,6 +22,36 @@ Times are epoch seconds, as a float, as in the `--json` output of the commands. 
 | `GET /api/health` | `status` (`ok`), `heartline_version`, `duckdb_version` and the database's `schema_version` |
 | `GET /api/subjects` | every subject that has heartbeats, in name order: `subject`, `heartbeats`, `first`, `last` |
 | `GET /api/summary?subject=NAME` | what `heartline inspect stats` shows for that subject, or for every subject when `subject` is left out, and how many imports it has and how many rows they rejected. An unknown subject is a 404 whose `detail` names it |
+| `GET /api/heartbeats` | one subject's heartbeats in a window: every one as `points`, or past `limit` as at most `limit` time `buckets` (below) |
+| `GET /api/sessions` | what `heartline sessions` shows: each session's span, heartbeats, the credit of the gaps inside it under each engine and that over its wall time, write ratio, project and language mix, and per engine the credit inside and between sessions |
+| `GET /api/durations` | what `heartline durations` shows for each engine asked for: credited time in total and per `group_by` group, the server's whole-second total, the lost seconds, the engine's trust label and timeout |
+
+### The query parameters
+
+The three heartbeat endpoints share these, as in the commands:
+
+| parameter | meaning |
+|---|---|
+| `subject` | whose heartbeats; the only stored subject when left out |
+| `since`, `until` | the window `[since, until)` in epoch seconds, open on the side left out (the commands also take dates, the API does not) |
+| `tz` | IANA zone, default `UTC`: what a `day` group is read in |
+| `scope` | which heartbeats count: `all`, `coding_only`, `no_ai_coding` and the others `heartline durations --help` lists |
+
+`/api/heartbeats` adds `limit` (4 to 100,000, default 5,000). `/api/sessions` adds `engine` (repeatable, every engine when left out), `timeout` and `threshold` (seconds, default 900). `/api/durations` adds `engine`, `timeout` and `group_by` (repeatable: a heartbeat column or `day`). A parameter an endpoint does not have is a 422, not ignored: a misspelt `since` that was dropped would look exactly like a window that was applied.
+
+### Downsampling
+
+A dashboard cannot draw a million points, so `/api/heartbeats` thins a big window. With at most `limit` heartbeats in it they are all in `points` and `bucket_s` is null. With more, `points` is empty and `buckets` has the non-empty time buckets in time order, each with `start`, `end` (not included), `heartbeats`, `ai_coding` (how many have the category `ai coding`) and `writes`, and **never more than `limit`** of them (a Hypothesis test holds it). The width `bucket_s` is the smallest 1, 2 or 5 times a power of ten that fits (at least a microsecond), and the buckets start at multiples of it, so zooming or panning does not move a boundary that is still in view. `total`, `first` and `last` describe the whole window either way.
+
+### Errors
+
+| status | when |
+|---|---|
+| 400 | a value that is wrong by what the data holds: an unknown engine, zone, scope or subject, a `group_by` column that cannot be grouped, two subjects stored and none named. `detail` is the sentence the command line prints after `error:` |
+| 404 | `/api/summary` for a subject with no heartbeats; any path that does not exist |
+| 422 | a value of the wrong kind or range: `limit` outside 4 to 100,000, a threshold or timeout that is not positive, a parameter the endpoint does not have |
+
+### Examples
 
 ```text
 GET /api/subjects
@@ -70,6 +100,76 @@ GET /api/summary?subject=demo
       }
     ]
   }
+}
+```
+
+The synthetic day has 11 heartbeats over 13,650 s, so a limit of 4 thins them to two buckets of 20,000 s, the first holding the first nine heartbeats (seven of them writes) and the second the last two:
+
+```text
+GET /api/heartbeats?subject=demo&limit=4
+{
+  "subject": "demo",
+  "total": 11,
+  "first": 1699952400.0,
+  "last": 1699966050.0,
+  "limit": 4,
+  "bucket_s": 20000.0,
+  "points": [],
+  "buckets": [
+    {
+      "start": 1699940000.0,
+      "end": 1699960000.0,
+      "heartbeats": 9,
+      "ai_coding": 0,
+      "writes": 7
+    },
+    {
+      "start": 1699960000.0,
+      "end": 1699980000.0,
+      "heartbeats": 2,
+      "ai_coding": 0,
+      "writes": 2
+    }
+  ]
+}
+```
+
+Hackatime's credit of the day, grouped by local day in Kolkata (the same total as `heartline durations`, 750 of the 13,650 s of gaps, the rest lost to the 120 s cap):
+
+```text
+GET /api/durations?subject=demo&engine=hackatime&group_by=day&tz=Asia/Kolkata
+{
+  "subject": "demo",
+  "tz": "Asia/Kolkata",
+  "engines": [
+    {
+      "engine": "hackatime",
+      "fidelity": "reference-sql",
+      "description": "Every gap between consecutive heartbeats earns the lesser of the gap and the timeout, so a long gap still earns the timeout. The totals, grouped or not, match Hackatime's own queries, copied from its source, on every input tested.",
+      "grouping": "Gaps are measured inside each group, so the groups do not add up to the total.",
+      "timeout_s": 120.0,
+      "total": {
+        "heartbeats": 11,
+        "credited_s": 750.0,
+        "server_s": 750,
+        "lost_s": 12900.0
+      },
+      "group_by": [
+        "day"
+      ],
+      "groups": [
+        {
+          "heartbeats": 11,
+          "credited_s": 750.0,
+          "server_s": 750,
+          "lost_s": 12900.0,
+          "group": {
+            "day": "2023-11-14"
+          }
+        }
+      ]
+    }
+  ]
 }
 ```
 
