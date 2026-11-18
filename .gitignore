@@ -37,3 +37,8 @@ Thumbs.db
 
 # The built dashboard, copied in by `npm run build` (T053)
 src/heartline/web/static/
+
+# Browser tests: screenshots and Playwright results (web/e2e)
+web/e2e-output/
+web/test-results/
+web/playwright-report/
