@@ -110,6 +110,10 @@ button:hover { background: var(--track); }
 .toggle { display: flex; flex-wrap: wrap; gap: 0 1rem; border: 0; margin: 0; padding: 0; }
 .toggle legend { float: left; margin-right: 0.75rem; padding: 0; color: var(--text-2); }
 
+nav { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+nav button[aria-current="page"] { font-weight: 600; outline: 2px solid var(--series-1); outline-offset: 1px; }
+[hidden] { display: none; }
+
 /* One chosen session, under the timeline. */
 .session-detail { margin: 1rem 0; padding: 0.5rem 0; border-top: 1px solid var(--baseline); }
 .session-detail h3 { display: inline-block; margin: 0 1rem 0.5rem 0; font-size: 1rem; }
