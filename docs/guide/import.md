@@ -83,7 +83,7 @@ database (`--db formats.duckdb`) so they stay out of `demo`'s way:
 |---|---|---|
 | `hackatime-export` | the file Hackatime emails you after an export | Hackatime's export job |
 | `hackatime-api` | a JSON listing with the server's own total | `GET /api/v1/my/heartbeats` |
-| `wakatime-dump` | WakaTime's data dump | wakatime.com, Settings, Export |
+| `wakatime-dump` | WakaTime's heartbeat data dump | `POST /users/current/data_dumps` with `{"type": "heartbeats"}` |
 | `wakatime-cli-json` | an array of heartbeats | `wakatime-cli --print-offline-heartbeats N` |
 | `synthetic` | a file from `heartline synth` | this tool |
 

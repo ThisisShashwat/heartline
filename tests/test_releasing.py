@@ -65,6 +65,12 @@ class TestTheChecklist:
         assert f"dist/heartline-{version}-py3-none-any.whl" in " ".join(checklist())
 
 
+class TestThePostgresOracle:
+    def test_the_checklist_says_how_to_run_it_with_nothing_installed(self):
+        assert "scripts/oracle_local.py" in RELEASING
+        assert (ROOT / "scripts" / "oracle_local.py").is_file()
+
+
 class TestTheDecisionsItLeavesOpen:
     @pytest.mark.parametrize(
         "phrase",

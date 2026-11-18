@@ -58,8 +58,11 @@ uv run --isolated --no-project --with dist/heartline-0.1.0-py3-none-any.whl hear
   (`tests/web/test_browser.py`, which skip, saying why, without Playwright and its Chromium:
   `npm --prefix web run e2e:install`). Read the skipped list: a skip that says "no network" or "no
   Chromium" is a check that did not run.
-- The Postgres oracle: `uv sync --group oracle`, then `HEARTLINE_PG_DSN=postgresql://... uv run pytest
-  tests/oracle -v` against a database you can create a temporary table in. It skips without the variable.
+- The Postgres oracle skips without `HEARTLINE_PG_DSN`. To run it with nothing installed, start a
+  throwaway Postgres from a wheel: `uv run --isolated --no-project --with pgserver --with tzdata python
+  scripts/oracle_local.py` (13 tests, about 10 seconds; PostgreSQL 16.2). To run it against your own
+  server: `uv sync --group oracle`, then `HEARTLINE_PG_DSN=postgresql://... uv run pytest tests/oracle
+  -v`, on a database you can create a temporary table in.
 - The wheel's file name carries the version: `0.1.0` above is the one in `pyproject.toml`.
 
 ### The coverage gate

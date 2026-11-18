@@ -18,7 +18,7 @@ activate the environment (`.venv/Scripts/activate` on Windows, `source .venv/bin
 ## The dashboard needs a build
 
 The dashboard is a web app in `web/`. The Python package serves a build of it, and a checkout does not
-have one until you make it (it needs [Node.js](https://nodejs.org/) 20.19 or newer):
+have one until you make it (it needs [Node.js](https://nodejs.org/) 20.19, or 22.12 or newer: that is what Vite 8 asks for):
 
 ```bash
 npm --prefix web ci

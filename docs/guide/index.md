@@ -26,6 +26,10 @@ $ heartline sessions --subject demo --limit 3
 $ heartline gaps --subject demo --top 3
 ```
 
+The tables are wide: the output on these pages was captured at 130 columns, and in a narrower terminal
+a column is cut short with `…`. Widen the window, or add `--json` to any command that prints a report to
+get the whole thing as JSON.
+
 Every command in this guide is run by a test against generated data, and where a page shows output,
 the test checks that it is what the command prints. The one exception is the pages' `bash` blocks
 (building, installing and fetching a listing with `curl`), which are run by hand: [releasing.md](../releasing.md)
