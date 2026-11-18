@@ -1,0 +1,179 @@
+# Privacy
+
+heartline reads heartbeats, which name your projects, your files, your machines and the hours you work. This page says what leaves your machine when you export, what is done to it first, what is **not** hidden, and what you must never send to anyone. Every statement here is about the code as it is, and `tests/privacy/test_doc.py` fails when the tables, the lists and the examples on this page stop matching it. The design and the reasons are in [architecture.md](architecture.md) section 9 and [decisions.md](decisions.md).
+
+## What it protects, and what it does not
+
+Data leaves your machine in three ways: a **heartbeat or feature export** you share with a reviewer or a person training a model, a **screenshot of the dashboard**, and a **fixture committed to a repository**. heartline protects the first, and the second only if you do not take the screenshot of your own data: the dashboard shows what is stored, names included, and so does anything copied out of `heartline inspect`. Fixtures in this repository are synthetic and say so.
+
+It does **not** protect the DuckDB file. The database keeps raw data on purpose (redaction happens at the export boundary, never in place, and the `privacy` package never updates or deletes a stored row), the dashboard binds to `127.0.0.1` and has no login, and `heartline serve` warns when you point it elsewhere.
+
+**Pseudonymised is not anonymous.** A pseudonym hides a name. It does not hide *when* you work, how often you save, how deep your folders go, which file types you touch, which editor and plugin versions you run, or that two exports are yours. Someone who knows you can recognise the pattern. See "What stays identifying" below.
+
+## Sharing safely
+
+```bash
+heartline privacy init                                    # once, keeps the salt beside the database
+heartline privacy export shared.parquet --subject-label person-7 --shift-weeks 52 --whole-seconds
+heartline features export features.parquet --subject-label person-7 --shift-weeks 52
+heartline privacy scan shared.parquet --db heartline.duckdb   # a second look at the file itself
+```
+
+1. **Run `privacy init` once.** It writes `heartline.salt` (32 random bytes as hex) beside the database, refuses to replace one that exists, and does not open the database. Back it up somewhere private: a new salt cannot reproduce the pseudonyms of an old export.
+2. **Export.** `privacy export` and `features export` are redacted unless you pass `--raw`. Give a `--subject-label` that is a code (`person-7`) and not a name: a label you choose is yours and the scan leaves it alone. Add `--shift-weeks` and `--whole-seconds` if the exact times are not needed.
+3. **Read the report** beside the file (`shared.parquet.report.json`). It names no original value. Check `scan.hits` is `0` and that the columns you expected changed (in a heartbeat export's report, `changed` is the number of rows that differ from what is stored).
+4. **Scan the file** with `privacy scan` if it travelled through anything else first. A hit exits 1 and names the column and the kind, never the value.
+5. **Send the file and its report. Nothing else.**
+
+An export that the scan objects to is not written: you get an `error:` line, no file and no report, and there is no override. Rename the label, add `--keep-branch`, or look at your data.
+
+## What never to share
+
+- **`heartline.salt`.** Without it a pseudonym cannot be turned back into a name. With it, anyone can check a guess ("is the project `acme-billing`?") by computing its pseudonym, and project and file names are easy to guess. `privacy init` says this when it writes the file. On Windows the file mode is not enforced, so any account that can open the folder can read it. The report's `salt_id` (the first 8 hex characters of the salt's SHA-256) is safe: it only tells you whether two exports were made with the same salt.
+- **A `--raw` export.** It is the stored rows, `subject`, `dedupe_key` and every name included, and the command prints a warning for that reason. A raw feature table has the subject and the absolute times.
+- **The DuckDB file**, and any copy or backup of it. It holds raw heartbeats, the file names and SHA-256 sums of what you imported (`imports`), the rows that failed to parse with their raw text (`rejects`) and the saved runs (`runs`).
+- **A screenshot or copy of the dashboard or of command output** on raw data.
+
+The same salt makes the exports of one person linkable to each other, which is what you want when you send several. It also links across people: the pseudonym of a name does not depend on whose heartbeats it came from, so two subjects who worked in a project of the same name get the same pseudonym under one salt. Use a salt per audience if that matters, and look at the `salt_id` in each report.
+
+## What each column becomes
+
+Every column of `heartbeats` has one class (declared in `privacy/fields.py`; a test fails when a column has none), and every export gives it one treatment. **Identifying** columns are pseudonymised or dropped. **Quasi-identifying** ones and **structural** ones are kept as stored. The other three tables (`imports`, `rejects`, `runs`) are classed too, so that a new export cannot forget them, but no export writes them: the labelled feature export reads from `runs` only the run id (pseudonymised), the run's `mode` (the label) and `wakatime_cli`.
+
+<!-- columns:start -->
+| column | class | treatment |
+|---|---|---|
+| `seq` | structural | kept |
+| `subject` | identifying | pseudonymised |
+| `import_id` | structural | kept |
+| `dedupe_key` | identifying | dropped |
+| `source_format` | structural | kept |
+| `source_row_id` | identifying | dropped |
+| `time` | quasi-identifying | kept |
+| `created_at` | quasi-identifying | kept |
+| `origin` | structural | kept |
+| `entity` | identifying | pseudonymised |
+| `type` | structural | kept |
+| `category` | structural | kept |
+| `project` | identifying | pseudonymised |
+| `branch` | identifying | pseudonymised |
+| `language` | structural | kept |
+| `editor` | quasi-identifying | kept |
+| `operating_system` | quasi-identifying | kept |
+| `machine` | identifying | pseudonymised |
+| `user_agent` | quasi-identifying | reduced |
+| `is_write` | structural | kept |
+| `lineno` | structural | kept |
+| `lines` | structural | kept |
+| `cursorpos` | structural | kept |
+| `line_additions` | structural | kept |
+| `line_deletions` | structural | kept |
+| `project_root_count` | structural | kept |
+| `dependencies` | identifying | pseudonymised |
+| `ai_model` | quasi-identifying | kept |
+| `ai_session` | identifying | pseudonymised |
+| `ai_subscription_plan` | quasi-identifying | kept |
+| `ai_input_tokens` | structural | kept |
+| `ai_output_tokens` | structural | kept |
+| `ai_cached_input_tokens` | structural | kept |
+| `ai_prompt_length` | structural | kept |
+| `ai_line_changes` | structural | kept |
+| `human_line_changes` | structural | kept |
+<!-- columns:end -->
+
+`time` and `created_at` are kept unless you pass the time options (below). A NULL stays NULL in every column. `dedupe_key` is an unsalted MD5 over the identifying fields, so a guess can be checked against it, and `source_row_id` is the source's own row id: both are left out of the file.
+
+**The feature table** (`heartline features export`) has four treated columns and keeps the rest: `subject` is the label or its pseudonym, `run_id` (in a labelled export) is a pseudonym **always**, because a run id is a start time and would undo a shift, and `start_time` and `end_time` follow the time options. The features, `session_id`, `label`, `wakatime_cli` and the version columns are as computed. The features are computed from the stored heartbeats and are not recomputed on shifted or cut times.
+
+## How a value becomes a pseudonym
+
+A pseudonym is `HMAC-SHA256(salt, namespace, NUL, value)`, its first 16 hex characters, behind a tag that says what kind of value it was. The namespace is the field, so the same text in two fields does not link, and the same text in one field always gives the same pseudonym, so a project is still one project and a file is still one file. Sixteen hex characters are 64 bits, which puts the chance that any two of a million distinct names collide at about 3 in 100 million.
+
+<!-- tags:start -->
+| field | tag |
+|---|---|
+| `project` | `proj-` |
+| `branch` | `br-` |
+| `machine` | `mach-` |
+| `ai_session` | `sess-` |
+| `source_row_id` | `row-` |
+| `run_id` | `run-` |
+| `dependency` | `dep-` |
+| `subject` | `subject-` |
+| `segment` | `seg-` |
+| `extension` | `ext-` |
+| `domain` | `dom-` |
+| `entity` | `ent-` |
+| `user_agent` | `ua-` |
+<!-- tags:end -->
+
+With the demonstration salt `000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f` (never use a salt like it), `tests/privacy/test_doc.py` checks these:
+
+<!-- examples:start -->
+| what | before | after |
+|---|---|---|
+| a file | `/home/alice/work/acme-billing/src/app.py` | `~/seg-ec58931219187791/seg-0e17a8e60b69389d/seg-65665b554d4d47c1/seg-c1e5a5f0e5203bc4.py` |
+| a file on Windows | `C:\Users\bob\site\index.html` | `~/seg-1a526fd26e14fd52/seg-532d4e67e585486d.html` |
+| a URL | `https://intranet.acme.example/wiki/secret?token=abc` | `dom-a7bacb61073b3084` |
+| a project | `acme-billing` | `proj-e356530fd14f6534` |
+| a branch | `feature/invoices` | `br-11ad730403d5d142` |
+| a branch on the allow-list | `main` | `main` |
+| a machine | `alice-laptop` | `mach-933a20ea7aee39dd` |
+| the subject | `me` | `subject-507c3abf3935e2c2` |
+| a run id | `20231114T085955Z` | `run-4f63bc88e316fbd9` |
+| a user agent | `wakatime/v2.28.4 (windows-10.0.19045-amd64) go1.24.0 vscode/1.95.0 vscode-wakatime/25.0.0` | `wakatime/v2.28.4 (windows-amd64) vscode/1.95.0 vscode-wakatime/25.0.0` |
+<!-- examples:end -->
+
+**Paths** (`entity` of type `file` or `app`). The path is split on `/` and `\`, each directory and the stem of the file name become a `seg-` pseudonym, and the parts are joined with `/`. The **depth and the final extension survive**, which keeps file switching, returns to a folder and the mix of file types countable. A drive in front (`C:`) becomes `~drive`, and a home directory (`/home/<user>`, `/Users/<user>`, `C:\Users\<user>`, only when something follows the user name) becomes `~`, because the user name in it is the most identifying part of a path. `.` and `..` and empty parts stay. An extension is kept only when it looks like one, a dot and at most 10 letters or digits (`.py`, `.gz`); anything else (`.final-acme`) becomes `.ext-` and a pseudonym, since it can carry a project's name.
+
+**URLs and domains** (`entity` of type `url` or `domain`) become their host alone, in lower case, as one `dom-` pseudonym. The scheme, user, password, port, path, query and fragment are dropped because they carry tokens and ids. No list of public suffixes is used. Any other type of entity (`event`) is one `ent-` pseudonym of the whole text.
+
+**Branches.** `main`, `master`, `develop`, `dev` and `trunk` identify nothing and are kept, and `--keep-branch NAME` (repeatable) adds more. Hackatime's placeholder `<<LAST_PROJECT>>` is kept as a project.
+
+**User agents** keep the wakatime-cli version, the operating system family and the architecture, and every `name/version` product (the editor and its plugin). The kernel and build numbers, the Go or Python runtime and any free text are dropped. The family and the architecture are read from fixed lists, never from the first word of the platform, which is a host name in some agents. An agent that is not a wakatime-cli one becomes one `ua-` pseudonym.
+
+**What it costs the features.** The invariance tests (`tests/privacy/test_invariance.py`) show that a redacted export gives the same credit under every engine, the same sessions and the same 33 feature values as the data it came from. Three things do change them, each a golden test: two URLs of one host become one entity (2 distinct entities become 1), the same file name under two people's home directories becomes one file (2 become 1), and a shift across a daylight saving change moves the local hour (14:00 UTC on 4 November 2023 is 10:00 in New York, and on 11 November 09:00).
+
+## The time options
+
+Times are unchanged by default, because credits, gaps and time-of-day features need them exact. Two options reduce what they give away, and both apply to `time` and `created_at` (and to `start_time` and `end_time` of the feature table):
+
+- `--shift-weeks N` adds `N` whole weeks, negative to move back. The weekday and every gap stay, and so does the local hour except across a daylight saving change. A shift that would take any time outside the range heartline reads (epoch seconds from 1,000,000,000 up to but not including 2,000,000,000) is an error and nothing is written.
+- `--whole-seconds` cuts every time down to a whole second, the resolution of a Hackatime export. It moves each gap by less than a second, so credits change slightly (a test bounds Hackatime's by less than a second a gap). A cut file keeps its `source_format`, so a tool that expects fractions from that source may flag it.
+
+**The report says that the times were shifted and never by how many weeks**, and so does the command's summary line: the number would let a reader undo the shift. Do not write it in the message you send with the file. Both options *reduce* fingerprinting, they do not remove it: the hours you keep and the order and spacing of what you did are still there.
+
+## The leak scan
+
+Before an export writes anything, the redacted rows are scanned in two passes, and a hit stops it. `heartline privacy scan FILE` runs the same two passes on any Parquet or JSON file. Pseudonyms are cut out of every value first, so what is matched is only the text no pseudonym explains.
+
+**The literal pass** looks, without regard to case, for a name that must not get out: the stored subject, project, branch, machine, session and source row values, each dependency, a URL's host, every directory name, file name and file stem of a path, and this computer's user name and host name. A name shorter than 4 characters is not looked for, and neither are the 38 folder names that are words of the trade (`src`, `tests`, `home`, `python`, ...; `COMMON_SEGMENTS` in `privacy/scan.py`) or a word one of the structural columns holds (a language, a category, an editor).
+
+**The pattern pass** looks for the shape of something that identifies whatever its value:
+
+<!-- patterns:start -->
+- an email address
+- an IPv4 address
+- an IPv6 address
+- a Windows user folder
+- a home folder
+- a WakaTime API key
+- a long hex token
+- a long base64 token
+- a URL with a query string
+<!-- patterns:end -->
+
+A long hex token is 32 or more hex digits and a long base64 token 40 or more characters of that alphabet. These thresholds and the 4 character minimum are judgement, not measurements: no real export was available to tune them.
+
+**What it cannot see.** A name of fewer than 4 characters. Anything in a numeric column. The user and host name are those of the machine running the export, which is not necessarily the machine the data came from. A name your `--subject-label` holds is yours, not a leak. And a false positive blocks the export, with no override.
+
+## What stays identifying
+
+Kept as stored, because the features and the engines need them, and each of them narrows down who you are:
+
+- **When you work.** `time` and `created_at` unless shifted, and in any case the hour of the day, the days of the week and how long a session lasts. A shift does not change them.
+- **How you work.** The spacing of heartbeats, the share of writes, how often you switch files, the depth of your folders and the mix of file types.
+- **What you run.** `editor`, `operating_system`, the editor and plugin versions in `user_agent`, `ai_model`, `ai_subscription_plan`, `language` and the wakatime-cli version.
+- **Sizes.** `lines`, `lineno`, `cursorpos`, line changes, token counts and prompt lengths.
+
+A person who knows you and has an export can often tell it is you. Do not treat a pseudonymised file as public.
