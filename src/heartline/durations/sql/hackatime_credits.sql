@@ -27,6 +27,7 @@
 WITH paired AS (
     SELECT
         {group_values}
+        seq,
         seq AS owner_seq,
         lag(seq) OVER ordered AS prev_seq,
         time,
@@ -37,6 +38,7 @@ WITH paired AS (
 )
 SELECT
     {groups}
+    seq,
     owner_seq,
     prev_seq,
     time,

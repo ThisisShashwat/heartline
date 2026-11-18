@@ -22,9 +22,11 @@ Fidelity = Literal["reference-sql", "reference-code", "documented"]
 # `split` is a gap an engine cuts for another reason, such as a change of project (Wakapi).
 OUTCOMES = ("first", "joined", "capped", "dropped", "split")
 
+# A row is about one heartbeat, `seq`: the one that ends the gap `gap_s`, measured from `prev_seq`.
 # `owner_seq` is the heartbeat whose attributes receive the credit. Engines disagree about that:
-# Hackatime credits the later heartbeat of a pair, Wakapi the duration being extended.
-CREDIT_COLUMNS = ("owner_seq", "prev_seq", "time", "gap_s", "credit_s", "outcome")
+# Hackatime credits the later heartbeat of a pair (`owner_seq = seq`), Wakapi the duration being
+# extended (the earlier one). `seq` is what two engines' tables are joined on.
+CREDIT_COLUMNS = ("seq", "owner_seq", "prev_seq", "time", "gap_s", "credit_s", "outcome")
 
 # The heartbeat columns a credit table can be grouped by. They go into SQL text, so the list is
 # fixed here and `time` is left out because the credit table has a column of that name already.

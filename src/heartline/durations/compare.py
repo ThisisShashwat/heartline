@@ -64,7 +64,7 @@ def compare(
         engine.credits(con, relation, params).set_alias(alias)
         for engine, alias in zip(engines, "ab", strict=True)
     ]
-    joined = tables[0].join(tables[1], "a.owner_seq = b.owner_seq", how="outer")
+    joined = tables[0].join(tables[1], "a.seq = b.seq", how="outer")
     pairs = [Pair(*row) for row in joined.aggregate(AGGREGATES).fetchall()]
     pairs.sort(
         key=lambda pair: (

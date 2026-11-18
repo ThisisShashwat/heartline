@@ -50,4 +50,12 @@ def test_timeout_falls_back_to_the_engines_default():
 
 def test_vocabulary_is_stable():
     assert OUTCOMES == ("first", "joined", "capped", "dropped", "split")
-    assert CREDIT_COLUMNS == ("owner_seq", "prev_seq", "time", "gap_s", "credit_s", "outcome")
+    assert CREDIT_COLUMNS == (
+        "seq",
+        "owner_seq",
+        "prev_seq",
+        "time",
+        "gap_s",
+        "credit_s",
+        "outcome",
+    )

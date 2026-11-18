@@ -31,6 +31,16 @@ def test_columns_are_the_contract(load, shared):
     assert tuple(credits.columns) == CREDIT_COLUMNS
 
 
+def test_a_row_is_about_the_later_heartbeat_which_also_owns_the_credit(load, shared):
+    seqs, credits = credit(load, shared, [0, 10, 25])
+    rows = credits.order("time").project("seq, owner_seq, prev_seq").fetchall()
+    assert rows == [
+        (seqs[0], seqs[0], None),
+        (seqs[1], seqs[1], seqs[0]),
+        (seqs[2], seqs[2], seqs[1]),
+    ]
+
+
 def test_no_heartbeats_gives_an_empty_table(load, shared):
     _, credits = credit(load, shared, [])
     assert credit_rows(credits) == []

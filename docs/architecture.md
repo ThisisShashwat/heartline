@@ -300,7 +300,7 @@ class DurationEngine(Protocol):
     def credits(self, con, relation: str, params: EngineParams) -> DuckDBPyRelation: ...
 ```
 
-Credit table columns: the `group_by` columns, `owner_seq` (the heartbeat whose attributes receive the credit), `prev_seq`, `time`, `gap_s`, `credit_s`, and `outcome` (`first`, `joined`, `capped`, `dropped`, `split`). `lost_s = gap_s - credit_s` is derived. `owner_seq` is explicit because engines disagree about ownership: Hackatime credits the later heartbeat of a pair (the row whose `time` is `duration_end`), Wakapi credits the duration that is being extended, which belongs to the earlier one. Per-project numbers depend on that.
+Credit table columns: the `group_by` columns, `seq` (the heartbeat the row is about: the one that ends the gap), `owner_seq` (the heartbeat whose attributes receive the credit), `prev_seq`, `time`, `gap_s`, `credit_s`, and `outcome` (`first`, `joined`, `capped`, `dropped`, `split`). `lost_s = gap_s - credit_s` is derived. `owner_seq` is explicit because engines disagree about ownership: Hackatime credits the later heartbeat of a pair (the row whose `time` is `duration_end`, so `owner_seq = seq`), Wakapi credits the duration that is being extended, which belongs to the earlier one (`owner_seq = prev_seq`). Per-project numbers depend on that. `seq` was added in T019 (decisions.md): `compare` joined on `owner_seq` while both engines credited the later heartbeat, and Wakapi would have paired every gap with the wrong row.
 
 `registry.py` holds `ENGINES: dict[str, DurationEngine]`. The CLI's `--engine` choices come from it. Entry-point plugins are not built until someone needs them.
 
@@ -351,7 +351,7 @@ Five layers, strongest last. A layer a worker cannot build is stated, not skippe
 
 **Ties.** Within a partition equal timestamps give zero gaps, so the total depends only on the multiset of times and not on how ties are ordered. `seq` therefore matters only for deterministic per-heartbeat output, and a property test permutes `seq` among ties and expects the same total.
 
-**Explaining differences (T021).** `compare(a, b, params)` joins two credit tables by heartbeat (a full outer join on `owner_seq`, so a heartbeat only one engine has pairs with a missing outcome) and reports, per `(outcome_a, outcome_b)` pair, the count and the seconds, for example `(capped, dropped)`: Hackatime credited the timeout where Wakapi credited nothing. Grouped Hackatime credits pair differently from the global order, so comparison runs ungrouped. Worked example: [durations.md](durations.md). The engine SQL takes the timeout and the window as DOUBLE literals and not as bound parameters, because DuckDB will not join two relations that bind the same parameter name (decisions.md, T021).
+**Explaining differences (T021).** `compare(a, b, params)` joins two credit tables by heartbeat (a full outer join on `seq`, so a heartbeat only one engine has pairs with a missing outcome) and reports, per `(outcome_a, outcome_b)` pair, the count and the seconds, for example `(capped, dropped)`: Hackatime credited the timeout where Wakapi credited nothing. Grouped Hackatime credits pair differently from the global order, so comparison runs ungrouped. Worked example: [durations.md](durations.md). The engine SQL takes the timeout and the window as DOUBLE literals and not as bound parameters, because DuckDB will not join two relations that bind the same parameter name (decisions.md, T021).
 
 ## 8. Test strategy
 
