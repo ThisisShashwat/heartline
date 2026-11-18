@@ -39,10 +39,17 @@ LEADERBOARD_ELIGIBLE = (
     f"AND project IS DISTINCT FROM '<<LAST_PROJECT>>' AND ({VALID_TIMESTAMPS})"
 )
 
+# What `daily_streaks_for_users` looks at. `where.not(category: "browsing")` is
+# `category != 'browsing'`, which is NULL for a NULL category: no category does not count either.
+STREAK_DAYS = f"category <> 'browsing' AND ({VALID_TIMESTAMPS})"
+STREAK_DAYS_WITHOUT_BROWSERS = f"{STREAK_DAYS} AND ({EXCLUDING_BROWSER_TIME})"
+
 SCOPES = {
     "all": "TRUE",
     "coding_only": "category = 'coding'",
     "with_valid_timestamps": VALID_TIMESTAMPS,
     "excluding_browser_time": EXCLUDING_BROWSER_TIME,
     "leaderboard_eligible": LEADERBOARD_ELIGIBLE,
+    "streak_days": STREAK_DAYS,
+    "streak_days_without_browsers": STREAK_DAYS_WITHOUT_BROWSERS,
 }
