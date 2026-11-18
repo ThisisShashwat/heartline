@@ -8,22 +8,17 @@ is not a heartbeat column.
 import io
 import json
 import tempfile
-from contextlib import closing
 from pathlib import Path
 
-import duckdb
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from factories import heartbeat
 from heartline.ingest.formats import heartline_export as reader
 from heartline.ingest.rows import Rejected
 from heartline.model.heartbeat import Heartbeat
-from heartline.privacy.export import REPORT_SUFFIX, Redaction, export_heartbeats
-from heartline.store.imports import create_import
-from heartline.store.insert import insert_batch
-from heartline.store.migrate import migrate
+from heartline.privacy.export import REPORT_SUFFIX, Redaction
+from ingest.exports import SALT, stored_export, stored_rows, write_parquet
 
 # The first row of `heartline privacy export` on a generated `prompted` subject (run 019), with
 # the file's own key order. Every value here is synthetic.
@@ -142,38 +137,6 @@ def test_the_json_array_is_read_in_order_with_the_index_of_each_row():
 # ---- Parquet ---------------------------------------------------------------------------------
 
 
-def write_parquet(path: Path, select: str, *parameters) -> Path:
-    with closing(duckdb.connect()) as con:
-        con.execute(f"COPY ({select}) TO '{path.as_posix()}' (FORMAT PARQUET)", list(parameters))
-    return path
-
-
-def stored_export(directory: Path, rows, redaction=None) -> Path:
-    """`privacy export` of `rows` stored under the subject `me`, as `out.parquet`."""
-    with closing(duckdb.connect()) as con:
-        migrate(con)
-        insert_batch(con, create_import(con, "me", "hackatime-export"), "me", rows)
-        path = directory / "out.parquet"
-        export_heartbeats(con, "me", path, redaction)
-    return path
-
-
-def stored_rows(count: int = 4):
-    return [
-        heartbeat(
-            time=1704116694.123456 + 61 * n,
-            entity=f"/src/f{n}.py",
-            project="alpha",
-            category="ai coding" if n % 2 else "coding",
-            dependencies=["x", "y"] if n else None,
-            ai_prompt_length=40 if n == 1 else None,
-            is_write=bool(n % 2),
-            source_row_id=str(n),
-        )
-        for n in range(count)
-    ]
-
-
 def test_a_raw_export_reads_back_as_the_heartbeats_that_were_stored(tmp_path):
     rows = stored_rows()
     parsed = list(reader.read_parquet(stored_export(tmp_path, rows)))
@@ -182,7 +145,7 @@ def test_a_raw_export_reads_back_as_the_heartbeats_that_were_stored(tmp_path):
 
 def test_a_redacted_export_reads_back_with_its_times_and_formats_and_no_source_row_id(tmp_path):
     rows = stored_rows()
-    path = stored_export(tmp_path, rows, Redaction(bytes(range(32))))
+    path = stored_export(tmp_path, rows, Redaction(SALT))
     parsed = list(reader.read_parquet(path))
     assert [p.time for p in parsed] == [row.time for row in rows]
     assert {p.source_format for p in parsed} == {rows[0].source_format}
@@ -278,7 +241,7 @@ def test_the_report_suffix_is_the_one_the_export_writes():
 
 
 def test_the_report_of_an_export_is_kept_without_its_per_column_detail(tmp_path):
-    path = stored_export(tmp_path, stored_rows(), Redaction(bytes(range(32))))
+    path = stored_export(tmp_path, stored_rows(), Redaction(SALT))
     meta = reader.read_meta(path)["export_report"]
     assert meta["redacted"] is True
     assert meta["rows"] == 4

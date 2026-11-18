@@ -19,6 +19,7 @@ from heartline.ingest.detect import detect_format
 from heartline.ingest.formats import (
     hackatime_api,
     hackatime_export,
+    heartline_export,
     synthetic,
     wakatime_cli,
     wakatime_dump,
@@ -34,7 +35,14 @@ BATCH_SIZE = 50_000
 
 READERS = {
     module.SOURCE_FORMAT: module
-    for module in (hackatime_export, synthetic, hackatime_api, wakatime_dump, wakatime_cli)
+    for module in (
+        hackatime_export,
+        synthetic,
+        hackatime_api,
+        wakatime_dump,
+        wakatime_cli,
+        heartline_export,
+    )
 }
 
 
@@ -56,6 +64,7 @@ IMPORT_ERRORS = (
     UnknownFormat,
     OverlapError,
     ContainerError,
+    heartline_export.ExportFileError,
     ijson.JSONError,
     EOFError,
     zipfile.BadZipFile,
@@ -109,7 +118,7 @@ def import_file(
     counts = [0, 0, 0]  # inserted, duplicate, rejected
     try:
         with open_dump(path) as stream:
-            results = _read(reader, stream, user_agents)
+            results = _read(reader, stream, user_agents, path)
             for beats, rejects in _chunks(results, batch_size):
                 result = insert_batch(con, import_id, subject, beats)
                 record_rejects(con, import_id, [(r.index, r.reason, r.raw) for r in rejects])
@@ -126,6 +135,8 @@ def import_file(
 
 
 def _detect(path: Path) -> str:
+    if heartline_export.is_parquet(path):
+        return heartline_export.SOURCE_FORMAT
     with open_dump(path) as stream:
         found = detect_format(stream)
     if found is None:
@@ -149,9 +160,11 @@ def _option_warnings(source_format: str, user_agents) -> list[str]:
     return []
 
 
-def _read(reader, stream, user_agents) -> Iterator[Heartbeat | Rejected]:
+def _read(reader, stream, user_agents, path: Path) -> Iterator[Heartbeat | Rejected]:
     if reader is wakatime_dump:
         return reader.read(stream, user_agents)
+    if reader is heartline_export and reader.is_parquet(path):
+        return reader.read_parquet(path)  # a table and not a stream: DuckDB reads the file itself
     return reader.read(stream)
 
 
@@ -172,6 +185,8 @@ def _chunks(
 
 def _file_meta(path: Path, source_format: str) -> dict:
     """What the file says about itself ahead of its rows, kept in `imports.meta`."""
+    if source_format == heartline_export.SOURCE_FORMAT:
+        return heartline_export.read_meta(path)
     with open_dump(path) as stream:
         if source_format == hackatime_api.SOURCE_FORMAT:
             return hackatime_api.read_header(stream)
@@ -184,20 +199,24 @@ def _file_meta(path: Path, source_format: str) -> dict:
 def _overlap(con, path: Path, subject: str, source_format: str, reader) -> dict | None:
     """Rows of the subject from another format inside the file's time range, or None.
 
+    Another format means another kind of import, not another `source_format` on the row: the rows
+    of a `heartline-export` keep the format they were read from, and must not count as another
+    format's when the same export is imported again.
+
     The file is only scanned for its time range when the subject has rows of another format at
     all, so the first import of a subject never pays for it.
     """
-    elsewhere = "subject = ? AND source_format <> ?"
-    if not con.execute(
-        f"SELECT count(*) FROM heartbeats WHERE {elsewhere}", [subject, source_format]
-    ).fetchone()[0]:
+    elsewhere = (
+        "FROM heartbeats h JOIN imports i ON h.import_id = i.id "
+        "WHERE h.subject = ? AND i.source_format <> ?"
+    )
+    if not con.execute(f"SELECT count(*) {elsewhere}", [subject, source_format]).fetchone()[0]:
         return None
     span = _file_time_range(path, reader)
     if span is None:
         return None
     rows, formats = con.execute(
-        f"SELECT count(*), list(DISTINCT source_format) FROM heartbeats "
-        f"WHERE {elsewhere} AND time BETWEEN ? AND ?",
+        f"SELECT count(*), list(DISTINCT i.source_format) {elsewhere} AND h.time BETWEEN ? AND ?",
         [subject, source_format, *span],
     ).fetchone()
     return (
@@ -209,6 +228,8 @@ def _overlap(con, path: Path, subject: str, source_format: str, reader) -> dict 
 
 def _file_time_range(path: Path, reader) -> tuple[float, float] | None:
     """Earliest and latest time among the rows of the file that have a readable one."""
+    if reader is heartline_export and reader.is_parquet(path):
+        return reader.parquet_time_range(path)
     times = []
     with open_dump(path) as stream:
         for raw in iter_items(stream, reader.PREFIX):
@@ -233,11 +254,16 @@ def _overlap_message(subject: str, overlap: dict) -> str:
 
 
 def _count_warnings(meta: dict, rows_read: int) -> list[str]:
-    """A hackatime export says how many heartbeats it holds, which should be the rows read."""
+    """A hackatime export says how many heartbeats it holds, and so does the report beside a
+    heartline export. Either should be the rows read."""
     info = meta.get("export_info")
     expected = info.get("total_heartbeats") if isinstance(info, dict) else None
     if isinstance(expected, int) and not isinstance(expected, bool) and expected != rows_read:
         return [f"export_info says {expected} heartbeats but the file has {rows_read} rows"]
+    report = meta.get("export_report")
+    expected = report.get("rows") if isinstance(report, dict) else None
+    if isinstance(expected, int) and not isinstance(expected, bool) and expected != rows_read:
+        return [f"the export's report says {expected} heartbeats but the file has {rows_read} rows"]
     return []
 
 
