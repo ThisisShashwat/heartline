@@ -37,6 +37,8 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from factories import heartbeat, heartbeat_lists
+from features.evaluation import NINE, assert_same
+from features.evaluation import evaluate as evaluate_features
 from heartline.durations.base import EngineParams
 from heartline.durations.registry import ENGINES
 from heartline.durations.report import subject_relation
@@ -46,7 +48,6 @@ from heartline.sessions.metrics import build_session_report
 from heartline.store.imports import create_import
 from heartline.store.insert import insert_batch
 
-NINE = 1_699_952_400  # 09:00:00 UTC on 14 November 2023
 OFFSETS = [
     [0, 10, 20, 40, 160, 300, 1000],
     [5000],
@@ -123,24 +124,8 @@ GOLDEN = [
 ]
 
 
-def evaluate(con, features=None, params=None, threshold_s=900.0, subject="me"):
-    """One dict per session, from `session_features`, fetched while the subject's view exists."""
-    with subject_relation(con, subject) as relation:
-        found = session_features(
-            con, relation, params or EngineParams(), features or timing.FEATURES, threshold_s
-        )
-        return [dict(zip(found.columns, row, strict=True)) for row in found.fetchall()]
-
-
-def same(actual, expected):
-    if expected is None or actual is None:
-        return actual is expected
-    return actual == pytest.approx(expected, rel=1e-9, abs=1e-9)
-
-
-def assert_same(actual: dict, expected: dict):
-    wrong = {k: (actual[k], v) for k, v in expected.items() if not same(actual[k], v)}
-    assert not wrong, f"(actual, expected) differ for {wrong}"
+def evaluate(con, **options):
+    return evaluate_features(con, timing.FEATURES, **options)
 
 
 @pytest.fixture
