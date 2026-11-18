@@ -11,7 +11,15 @@ from fastapi.routing import APIRoute
 from heartline import __version__
 from heartline.store.connect import connect
 from heartline.store.migrate import has_schema_version
-from heartline.web.routes import database, durations, flags, heartbeats, runs, sessions
+from heartline.web.routes import (
+    database,
+    durations,
+    features,
+    flags,
+    heartbeats,
+    runs,
+    sessions,
+)
 
 
 def create_app(db: Path) -> FastAPI:
@@ -44,6 +52,7 @@ def create_app(db: Path) -> FastAPI:
         heartbeats.router,
         sessions.router,
         durations.router,
+        features.router,
         flags.router,
         runs.router,
     ):

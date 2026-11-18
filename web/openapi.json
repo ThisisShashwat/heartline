@@ -550,6 +550,140 @@
         }
       }
     },
+    "/api/features": {
+      "get": {
+        "summary": "Features",
+        "description": "Every registered feature of one session, computed over the whole subject so that its value\nis the one `heartline features export` writes for it.",
+        "operationId": "features",
+        "parameters": [
+          {
+            "name": "subject",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The only stored subject when left out.",
+              "title": "Subject"
+            },
+            "description": "The only stored subject when left out."
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Start of the window, epoch seconds, included.",
+              "title": "Since"
+            },
+            "description": "Start of the window, epoch seconds, included."
+          },
+          {
+            "name": "until",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "End of the window, epoch seconds, not included.",
+              "title": "Until"
+            },
+            "description": "End of the window, epoch seconds, not included."
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "IANA zone a `day` group is read in.",
+              "default": "UTC",
+              "title": "Tz"
+            },
+            "description": "IANA zone a `day` group is read in."
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Which heartbeats count: all, coding_only, ...",
+              "default": "all",
+              "title": "Scope"
+            },
+            "description": "Which heartbeats count: all, coding_only, ..."
+          },
+          {
+            "name": "session",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "The session's number, as `/api/sessions` numbers them, from 0.",
+              "title": "Session"
+            },
+            "description": "The session's number, as `/api/sessions` numbers them, from 0."
+          },
+          {
+            "name": "threshold",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Seconds without a heartbeat that end a session.",
+              "default": 900.0,
+              "title": "Threshold"
+            },
+            "description": "Seconds without a heartbeat that end a session."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionFeatures"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/flags": {
       "get": {
         "summary": "Flags",
@@ -1081,6 +1215,46 @@
           "total_s"
         ],
         "title": "EngineUsed"
+      },
+      "FeatureValue": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "dtype": {
+            "type": "string",
+            "title": "Dtype"
+          },
+          "definition": {
+            "type": "string",
+            "title": "Definition"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "version",
+          "dtype",
+          "definition",
+          "value"
+        ],
+        "title": "FeatureValue"
       },
       "FlagEvidence": {
         "properties": {
@@ -1875,6 +2049,48 @@
         ],
         "title": "RunsValidation",
         "description": "What `heartline runs validate --json` prints, run by run."
+      },
+      "SessionFeatures": {
+        "properties": {
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "session": {
+            "type": "integer",
+            "title": "Session"
+          },
+          "threshold_s": {
+            "type": "number",
+            "title": "Threshold S"
+          },
+          "tz": {
+            "type": "string",
+            "title": "Tz"
+          },
+          "feature_version": {
+            "type": "string",
+            "title": "Feature Version"
+          },
+          "features": {
+            "items": {
+              "$ref": "#/components/schemas/FeatureValue"
+            },
+            "type": "array",
+            "title": "Features"
+          }
+        },
+        "type": "object",
+        "required": [
+          "subject",
+          "session",
+          "threshold_s",
+          "tz",
+          "feature_version",
+          "features"
+        ],
+        "title": "SessionFeatures",
+        "description": "Every registered feature of one session, in the order docs/features.md lists them."
       },
       "SessionKey": {
         "properties": {

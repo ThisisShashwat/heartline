@@ -131,6 +131,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Features
+         * @description Every registered feature of one session, computed over the whole subject so that its value
+         *     is the one `heartline features export` writes for it.
+         */
+        get: operations["features"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/flags": {
         parameters: {
             query?: never;
@@ -250,6 +271,19 @@ export interface components {
             between_s: number;
             /** Total S */
             total_s: number;
+        };
+        /** FeatureValue */
+        FeatureValue: {
+            /** Name */
+            name: string;
+            /** Version */
+            version: number;
+            /** Dtype */
+            dtype: string;
+            /** Definition */
+            definition: string;
+            /** Value */
+            value: number | null;
         };
         /** FlagEvidence */
         FlagEvidence: {
@@ -485,6 +519,24 @@ export interface components {
         RunsValidation: {
             /** Runs */
             runs: components["schemas"]["RunValidation"][];
+        };
+        /**
+         * SessionFeatures
+         * @description Every registered feature of one session, in the order docs/features.md lists them.
+         */
+        SessionFeatures: {
+            /** Subject */
+            subject: string;
+            /** Session */
+            session: number;
+            /** Threshold S */
+            threshold_s: number;
+            /** Tz */
+            tz: string;
+            /** Feature Version */
+            feature_version: string;
+            /** Features */
+            features: components["schemas"]["FeatureValue"][];
         };
         /**
          * SessionKey
@@ -825,6 +877,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Durations"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    features: {
+        parameters: {
+            query: {
+                /** @description The only stored subject when left out. */
+                subject?: string | null;
+                /** @description Start of the window, epoch seconds, included. */
+                since?: number | null;
+                /** @description End of the window, epoch seconds, not included. */
+                until?: number | null;
+                /** @description IANA zone a `day` group is read in. */
+                tz?: string;
+                /** @description Which heartbeats count: all, coding_only, ... */
+                scope?: string;
+                /** @description The session's number, as `/api/sessions` numbers them, from 0. */
+                session: number;
+                /** @description Seconds without a heartbeat that end a session. */
+                threshold?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionFeatures"];
                 };
             };
             /** @description Validation Error */

@@ -162,6 +162,25 @@ class Flags(BaseModel):
     flags: list[FlagResult]  # every flag asked for, those with no evidence too
 
 
+class FeatureValue(BaseModel):
+    name: str
+    version: int
+    dtype: str  # BIGINT or DOUBLE, the type the Parquet export writes
+    definition: str  # one sentence, including what a null means
+    value: float | None  # null where the feature is undefined for the session
+
+
+class SessionFeatures(BaseModel):
+    """Every registered feature of one session, in the order docs/features.md lists them."""
+
+    subject: str
+    session: int  # as numbered by `/api/sessions` at the same threshold, scope and window
+    threshold_s: float
+    tz: str  # what the time-of-day features were read in
+    feature_version: str  # the registry's fingerprint, the same as in a Parquet export
+    features: list[FeatureValue]
+
+
 class RunCredit(BaseModel):
     heartbeats: int  # in the run's window, after the scope
     credited_s: dict[str, float]  # per engine

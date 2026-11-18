@@ -20,6 +20,7 @@ it("has a path for every endpoint the API serves", () => {
     "/api/heartbeats",
     "/api/sessions",
     "/api/durations",
+    "/api/features",
     "/api/flags",
     "/api/runs",
     "/api/runs/validation",

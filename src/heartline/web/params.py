@@ -75,6 +75,15 @@ class FlagsQuery(Selection):
     )
 
 
+class FeaturesQuery(Selection):
+    session: int = Field(
+        ge=0, description="The session's number, as `/api/sessions` numbers them, from 0."
+    )
+    threshold: float = Field(
+        DEFAULT_THRESHOLD_S, gt=0, description="Seconds without a heartbeat that end a session."
+    )
+
+
 class RunsQuery(BaseModel):
     """Which subjects hold the observed and the predicted heartbeats of the runs, and how to credit
     them. A run decides its own window, so there is no `since` or `until`."""
@@ -119,5 +128,6 @@ HeartbeatsParams = Annotated[HeartbeatsQuery, Query()]
 SessionsParams = Annotated[SessionsQuery, Query()]
 DurationsParams = Annotated[DurationsQuery, Query()]
 FlagsParams = Annotated[FlagsQuery, Query()]
+FeaturesParams = Annotated[FeaturesQuery, Query()]
 RunsParams = Annotated[RunsQuery, Query()]
 ValidationParams = Annotated[ValidationQuery, Query()]
