@@ -3,11 +3,13 @@
 | Format              | What gives it away                                              |
 |---------------------|-----------------------------------------------------------------|
 | `wakatime-cli-json` | the file is a top-level array                                   |
-| `heartline-export`  | a top-level array whose first row has a `source_format` key (a Parquet file, which is not JSON, is told by its first bytes in `runner._detect`) |
+| `heartline-export`  | a top-level array whose first row has a `source_format` key     |
 | `hackatime-export`  | the top-level key `export_info`                                 |
 | `synthetic`         | `export_info` with a `synthetic` key, which `heartline synth` writes |
 | `wakatime-dump`     | the top-level key `days`                                        |
 | `hackatime-api`     | the top-level keys `total_seconds` and `heartbeats`             |
+
+A Parquet export is not JSON, so `runner._detect` tells it by its first bytes before this runs.
 
 Only keys are looked at, one event at a time, and reading stops as soon as the format is known or
 a top-level array that tells nothing begins, so a multi-gigabyte file is not read to the end.
