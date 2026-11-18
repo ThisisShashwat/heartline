@@ -21,49 +21,53 @@ export function DailyBars({ engine, tz }: { engine: EngineDurations; tz: string 
           <p className="muted">
             {engine.engine}, days read in {tz}. Longest day: {tallest.label}, {tallest.credited}.
           </p>
-          <ol className="bars" aria-label="Credited time per day">
-            {bars.map((bar) => (
-              <li
-                key={bar.day}
-                className={bar.seconds > 0 ? "day" : "day quiet"}
-                tabIndex={0}
-                aria-label={`${bar.label}: ${bar.credited}, ${bar.heartbeats} heartbeats`}
-              >
-                <span className="column" style={{ height: `${bar.height * 100}%` }} />
-                <span className="tip" aria-hidden="true">
-                  {bar.label}
-                  <br />
-                  {bar.credited}
-                  <br />
-                  {bar.heartbeats} heartbeats
-                </span>
-              </li>
-            ))}
-          </ol>
-          <p className="axis muted">
-            <span>{first.label}</span>
-            <span>{last.label}</span>
-          </p>
+          <div className="bar-chart">
+            <ol className="bars" aria-label="Credited time per day">
+              {bars.map((bar) => (
+                <li
+                  key={bar.day}
+                  className={bar.seconds > 0 ? "day" : "day quiet"}
+                  tabIndex={0}
+                  aria-label={`${bar.label}: ${bar.credited}, ${bar.heartbeats} heartbeats`}
+                >
+                  <span className="column" style={{ height: `${bar.height * 100}%` }} />
+                  <span className="tip" aria-hidden="true">
+                    {bar.label}
+                    <br />
+                    {bar.credited}
+                    <br />
+                    {bar.heartbeats} heartbeats
+                  </span>
+                </li>
+              ))}
+            </ol>
+            <p className="axis muted">
+              <span>{first.label}</span>
+              <span>{last.label}</span>
+            </p>
+          </div>
           <details>
             <summary>Table view</summary>
-            <table>
-              <thead>
-                <tr>
-                  <th>Day</th>
-                  <th className="num">Credited</th>
-                  <th className="num">Heartbeats</th>
-                </tr>
-              </thead>
-              <tbody>
-                {bars.map((bar) => (
-                  <tr key={bar.day}>
-                    <th scope="row">{bar.day}</th>
-                    <td className="num">{bar.credited}</td>
-                    <td className="num">{bar.heartbeats}</td>
+            <div className="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Day</th>
+                    <th className="num">Credited</th>
+                    <th className="num">Heartbeats</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {bars.map((bar) => (
+                    <tr key={bar.day}>
+                      <th scope="row">{bar.day}</th>
+                      <td className="num">{bar.credited}</td>
+                      <td className="num">{bar.heartbeats}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </details>
         </>
       )}

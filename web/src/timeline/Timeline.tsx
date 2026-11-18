@@ -215,41 +215,43 @@ function SessionTable({
   return (
     <details>
       <summary>Table view of the sessions</summary>
-      <table>
-        <thead>
-          <tr>
-            <th>Session</th>
-            <th>Start ({tz})</th>
-            <th>End ({tz})</th>
-            <th className="num">Wall time</th>
-            <th className="num">Heartbeats</th>
-            <th className="num">{engine} credit</th>
-            <th>Detail</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.session}>
-              <th scope="row">{row.session}</th>
-              <td>{row.start}</td>
-              <td>{row.end}</td>
-              <td className="num">{row.wall}</td>
-              <td className="num">{row.heartbeats}</td>
-              <td className="num">{row.credit}</td>
-              <td>
-                <button
-                  type="button"
-                  aria-pressed={String(chosen) === row.session}
-                  aria-label={`Details of session ${row.session}`}
-                  onClick={() => onChoose(Number(row.session))}
-                >
-                  Details
-                </button>
-              </td>
+      <div className="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Session</th>
+              <th>Start ({tz})</th>
+              <th>End ({tz})</th>
+              <th className="num">Wall time</th>
+              <th className="num">Heartbeats</th>
+              <th className="num">{engine} credit</th>
+              <th>Detail</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.session}>
+                <th scope="row">{row.session}</th>
+                <td>{row.start}</td>
+                <td>{row.end}</td>
+                <td className="num">{row.wall}</td>
+                <td className="num">{row.heartbeats}</td>
+                <td className="num">{row.credit}</td>
+                <td>
+                  <button
+                    type="button"
+                    aria-pressed={String(chosen) === row.session}
+                    aria-label={`Details of session ${row.session}`}
+                    onClick={() => onChoose(Number(row.session))}
+                  >
+                    Details
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       {hidden > 0 && <p className="muted">{hidden.toLocaleString("en-US")} more sessions are not listed.</p>}
     </details>
   );

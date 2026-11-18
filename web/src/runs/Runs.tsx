@@ -112,102 +112,108 @@ function Tables({ runs, tz }: { runs: RunsValidation; tz: string }) {
   return (
     <>
       <h3>By label</h3>
-      <table>
-        <thead>
-          <tr>
-            <th>Label</th>
-            <th className="num">Runs</th>
-            <th className="num">Observed credit</th>
-            <th className="num">Predicted credit</th>
-          </tr>
-        </thead>
-        <tbody>
-          {labelTotals(runs, engine).map((t) => (
-            <tr key={t.label}>
-              <th scope="row">{t.label}</th>
-              <td className="num">{t.runs}</td>
-              <td className="num">{t.observed}</td>
-              <td className="num">{t.predicted}</td>
+      <div className="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Label</th>
+              <th className="num">Runs</th>
+              <th className="num">Observed credit</th>
+              <th className="num">Predicted credit</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {labelTotals(runs, engine).map((t) => (
+              <tr key={t.label}>
+                <th scope="row">{t.label}</th>
+                <td className="num">{t.runs}</td>
+                <td className="num">{t.observed}</td>
+                <td className="num">{t.predicted}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <h3>Observed against predicted{engine === null ? "" : `, credited by ${engine}`}</h3>
-      <table>
-        <thead>
-          <tr>
-            <th>Run</th>
-            <th>Label</th>
-            <th>Window ({tz})</th>
-            <th className="num">Observed</th>
-            <th className="num">Predicted</th>
-            <th className="num">Paired</th>
-            <th className="num">Precision</th>
-            <th className="num">Recall</th>
-            <th className="num">Observed credit</th>
-            <th className="num">Predicted credit</th>
-          </tr>
-        </thead>
-        <tbody>
-          {runRows(runs, engine, tz).map((r) => (
-            <tr key={r.runId}>
-              <th scope="row">
-                {r.runId} <span className="muted">({r.status})</span>
-              </th>
-              <td>{r.label}</td>
-              <td>{r.window}</td>
-              <td className="num">{r.observed}</td>
-              <td className="num">{r.predicted}</td>
-              <td className="num">{r.matched}</td>
-              <td className="num">{r.precision}</td>
-              <td className="num">{r.recall}</td>
-              <td className="num">
-                {r.observedCredit}
-                <br />
-                <span className="muted">{r.observedLost}</span>
-              </td>
-              <td className="num">
-                {r.predictedCredit}
-                <br />
-                <span className="muted">{r.predictedLost}</span>
-              </td>
+      <div className="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Run</th>
+              <th>Label</th>
+              <th>Window ({tz})</th>
+              <th className="num">Observed</th>
+              <th className="num">Predicted</th>
+              <th className="num">Paired</th>
+              <th className="num">Precision</th>
+              <th className="num">Recall</th>
+              <th className="num">Observed credit</th>
+              <th className="num">Predicted credit</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {runRows(runs, engine, tz).map((r) => (
+              <tr key={r.runId}>
+                <th scope="row">
+                  {r.runId} <span className="muted">({r.status})</span>
+                </th>
+                <td>{r.label}</td>
+                <td className="nowrap">{r.window}</td>
+                <td className="num">{r.observed}</td>
+                <td className="num">{r.predicted}</td>
+                <td className="num">{r.matched}</td>
+                <td className="num">{r.precision}</td>
+                <td className="num">{r.recall}</td>
+                <td className="num">
+                  {r.observedCredit}
+                  <br />
+                  <span className="muted">{r.observedLost}</span>
+                </td>
+                <td className="num">
+                  {r.predictedCredit}
+                  <br />
+                  <span className="muted">{r.predictedLost}</span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <p className="muted">
         Heartbeats are the observed <code>ai coding</code> ones and the predicted ones, paired one to one by type and
         entity. Precision is paired over predicted and recall paired over observed; n/a is an empty side.
       </p>
       <h3>Does the ai_session key attribute the window?</h3>
-      <table>
-        <thead>
-          <tr>
-            <th>Run</th>
-            <th>Run's session</th>
-            <th className="num">Heartbeats</th>
-            <th className="num">Same</th>
-            <th className="num">Other</th>
-            <th className="num">None</th>
-            <th className="num">Unattributed</th>
-            <th>Key</th>
-          </tr>
-        </thead>
-        <tbody>
-          {keyRows(runs).map((k) => (
-            <tr key={k.runId}>
-              <th scope="row">{k.runId}</th>
-              <td>{k.sessionId}</td>
-              <td className="num">{k.window}</td>
-              <td className="num">{k.same}</td>
-              <td className="num">{k.other}</td>
-              <td className="num">{k.none}</td>
-              <td className="num">{k.unattributed}</td>
-              <td>{k.holds}</td>
+      <div className="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Run</th>
+              <th>Run's session</th>
+              <th className="num">Heartbeats</th>
+              <th className="num">Same</th>
+              <th className="num">Other</th>
+              <th className="num">None</th>
+              <th className="num">Unattributed</th>
+              <th>Key</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {keyRows(runs).map((k) => (
+              <tr key={k.runId}>
+                <th scope="row">{k.runId}</th>
+                <td>{k.sessionId}</td>
+                <td className="num">{k.window}</td>
+                <td className="num">{k.same}</td>
+                <td className="num">{k.other}</td>
+                <td className="num">{k.none}</td>
+                <td className="num">{k.unattributed}</td>
+                <td>{k.holds}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </>
   );
 }

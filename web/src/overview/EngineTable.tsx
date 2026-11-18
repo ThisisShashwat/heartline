@@ -10,32 +10,34 @@ export function EngineTable({ durations }: { durations: Durations }) {
   return (
     <section aria-labelledby="engines-title">
       <h2 id="engines-title">Credited time by engine</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Engine</th>
-            <th>Trust</th>
-            <th className="num">Timeout</th>
-            <th className="num">Credited</th>
-            <th className="num">Hours</th>
-            <th className="num">Server seconds</th>
-            <th className="num">Lost to gaps</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.engine}>
-              <th scope="row">{row.engine}</th>
-              <td>{row.fidelity}</td>
-              <td className="num">{row.timeout}</td>
-              <td className="num">{row.credited}</td>
-              <td className="num">{row.hours}</td>
-              <td className="num">{row.server}</td>
-              <td className="num">{row.lost}</td>
+      <div className="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Engine</th>
+              <th>Trust</th>
+              <th className="num">Timeout</th>
+              <th className="num">Credited</th>
+              <th className="num">Hours</th>
+              <th className="num">Server seconds</th>
+              <th className="num">Lost to gaps</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.engine}>
+                <th scope="row">{row.engine}</th>
+                <td>{row.fidelity}</td>
+                <td className="num">{row.timeout}</td>
+                <td className="num">{row.credited}</td>
+                <td className="num">{row.hours}</td>
+                <td className="num">{row.server}</td>
+                <td className="num">{row.lost}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <details>
         <summary>What each engine does</summary>
         <dl>

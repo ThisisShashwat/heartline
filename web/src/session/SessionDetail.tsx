@@ -68,24 +68,26 @@ export function SessionDetail({ api, subject, session, engines, thresholdS, tz, 
                 <p>{flag.description}</p>
                 <p className="muted">Could also be: {flag.caveat}</p>
                 {flag.rows.length > 0 && (
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Time ({tz})</th>
-                        <th className="num">Value</th>
-                        <th>Detail</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {flag.rows.map((row, n) => (
-                        <tr key={n}>
-                          <td>{row.time}</td>
-                          <td className="num">{row.value}</td>
-                          <td>{row.detail}</td>
+                  <div className="table-scroll">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Time ({tz})</th>
+                          <th className="num">Value</th>
+                          <th>Detail</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {flag.rows.map((row, n) => (
+                          <tr key={n}>
+                            <td>{row.time}</td>
+                            <td className="num">{row.value}</td>
+                            <td>{row.detail}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 )}
                 {flag.hidden !== null && <p className="muted">{flag.hidden}</p>}
               </article>
@@ -96,26 +98,28 @@ export function SessionDetail({ api, subject, session, engines, thresholdS, tz, 
       <h4>Features</h4>
       <Async state={features}>
         {(answer) => (
-          <table>
-            <thead>
-              <tr>
-                <th>Feature</th>
-                <th className="num">Value</th>
-                <th>Definition</th>
-              </tr>
-            </thead>
-            <tbody>
-              {featureRows(answer.features).map((row) => (
-                <tr key={row.name}>
-                  <th scope="row">
-                    <code>{row.name}</code>
-                  </th>
-                  <td className="num">{row.value}</td>
-                  <td>{row.definition}</td>
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Feature</th>
+                  <th className="num">Value</th>
+                  <th>Definition</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {featureRows(answer.features).map((row) => (
+                  <tr key={row.name}>
+                    <th scope="row">
+                      <code>{row.name}</code>
+                    </th>
+                    <td className="num">{row.value}</td>
+                    <td>{row.definition}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </Async>
     </section>

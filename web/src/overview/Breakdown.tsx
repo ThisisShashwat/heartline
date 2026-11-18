@@ -52,30 +52,32 @@ function BreakdownTable({ engine, column }: { engine: EngineDurations; column: s
       {rows.length === 0 ? (
         <p className="muted">No heartbeats.</p>
       ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>{column}</th>
-              <th className="num">Credited</th>
-              <th className="num">Heartbeats</th>
-              <th aria-label="Share of the most credited row" />
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.label}>
-                <th scope="row">{row.label}</th>
-                <td className="num">{row.credited}</td>
-                <td className="num">{row.heartbeats}</td>
-                <td className="meter-cell">
-                  <span className="meter">
-                    <span style={{ width: `${row.width * 100}%` }} />
-                  </span>
-                </td>
+        <div className="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>{column}</th>
+                <th className="num">Credited</th>
+                <th className="num">Heartbeats</th>
+                <th aria-label="Share of the most credited row" />
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.label}>
+                  <th scope="row">{row.label}</th>
+                  <td className="num">{row.credited}</td>
+                  <td className="num">{row.heartbeats}</td>
+                  <td className="meter-cell">
+                    <span className="meter">
+                      <span style={{ width: `${row.width * 100}%` }} />
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       <p className="muted">
         {engine.engine}: {engine.grouping}
