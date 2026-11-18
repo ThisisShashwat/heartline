@@ -14,10 +14,21 @@ The transcript bridge (milestone 4) predicts which heartbeats wakatime-cli would
 
 What the reader leaves out, on purpose, because a prediction states it assumes it away (rules section 14): the modification time cutoff, the checkpoints, the 10 MiB tail of a large file and a line over 10 MiB (wakatime-cli loses the whole transcript to one), and the plugin's 60 second gate.
 
+## The predictor core (T030)
+
+`heartline.transcripts.predict.predict_transcript(path, lines)` turns the decoded lines of one transcript into the heartbeats wakatime-cli's Claude parser emits, a port of `parseTranscriptWithPrefix`, `claudeHeartbeats` and the helpers under them. `counting.py` holds the counting it leans on (lines, prompt lengths with their tag blocks, Go's idea of a space).
+
+- **What a line makes**, in this order, from rules sections 5 to 9: an **app heartbeat** (entity `Claude <transcript name>`, not a write, no line changes) when the line is a user prompt of non-zero length (tag blocks taken off, a subagent's lines count 0) or its tool result carries text; a **file heartbeat** when the result is an object that names a file (`filePath`, else `file.filePath`) that is not a task output file, with `ai_line_changes` and `is_write` by the first rule that applies (a patch, the strings, the original file, the content; a Read counts 0 and is not a write); and one **write per file** of a bash edit diff that has a path and hunks. A `delete` result is an unsaved entity.
+- **Tokens.** Each line adds to the running totals, a repeated message id replaces its earlier share (streaming) and a top-level usage replaces the totals. The first heartbeat a line makes takes the growth since the last heartbeat (app before file before diff files), clipped at 0. A result that is an object or an array and makes nothing still takes it, so it is not charged to a later heartbeat. A blank string result and a line with no time do not.
+- **Context carried from line to line**: the Claude version, the model and effort, the session id (the file name until a line names one), the `cwd` (from a line, else the folder of the first file result, and a file heartbeat carries it only once a line has given one), and whether a text block ever mentioned the IDE.
+- **What it does not make** (all in later items): the relabel of app heartbeats as file heartbeats and the merge of neighbours (T031), the user agent and the model token (backlog T030a), the subscription plan, and anything the first-sync assumption leaves out (section above). Its output is `Predicted` values, which carry the version, model, effort and IDE flag the user agent will be built from.
+
+Each rule has a golden in `tests/transcripts/test_predict.py` and `test_counting.py` with its arithmetic in a comment, and the synthetic session's seven heartbeats are the end-to-end case, worked out by hand from the rules. Writing them found nothing wrong in the rules except one sentence about negative output counts, which the rules page now corrects.
+
 ## The fixture
 
 `tests/fixtures/claude-transcripts/` holds a synthetic tree: a main session (every line type the rules name, a streamed message logged twice), a subagent file and a file of empty, malformed and oddly shaped lines. **Nothing in it is a real transcript**, and the shapes of the tool results are those the parser expects, not captured from Claude Code, which is unverified (rules section 12.2). Its README says what each line is.
 
 ## What is next
 
-T030 (the predictor core), T031 (its edge cases, with the relabel's batching as an input), T032 (`heartline transcripts predict`), then T033 and T034 (run labels and the check against observed heartbeats).
+T030a (the user agent and the model token), T031 (the relabel and merge, with the batching as an input, and the remaining edge cases), T032 (`heartline transcripts predict`), then T033 and T034 (run labels and the check against observed heartbeats).
