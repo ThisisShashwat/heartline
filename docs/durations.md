@@ -103,6 +103,10 @@ With the same 900 s timeout the engines agree on every gap that fits (8 heartbea
 
 Both groupings are held to the queries in `src/heartline/durations/reference/`, copied from Hackatime's source: `tests/durations/test_reference.py` runs them beside the engine on every generated input. Hackatime's grouped query takes one group value, heartline accepts several and partitions by the tuple, which upstream does not do, so that part has no upstream query to be held to.
 
+## Days and streaks
+
+`heartline days` lists the credited time of each local day and the streak as Hackatime counts it. A day counts when its gaps, capped at the Hackatime timeout and measured inside the day, add up to 900 s (15 minutes) or more, to the nearest second, so 899.5 s counts and 899.25 s does not. Heartbeats in the category `browsing`, and heartbeats with no category, are not looked at, and `--exclude-browser-time` also leaves out browser editors. The streak is the number of counting days in a row ending today if today counts and yesterday if it does not, and never more than 1,000. `--tz` sets the zone the days are cut in, so the same heartbeats can be one counting day in UTC and two days that do not count in Asia/Kolkata, and `--as-of` fixes the moment the streak is counted at, because "today" moves. `tests/sessions/test_days.py` and `tests/commands/test_days.py` hold the worked cases.
+
 ## Checking against the server
 
 Hackatime's API listing is the one place the server states its own total. `GET /api/v1/my/heartbeats` returns `{start_time, end_time, total_seconds, heartbeats}`, where `total_seconds` is the whole number of seconds the server credits for exactly those heartbeats. `heartline verify` imports the listing into a throwaway database, runs the `hackatime` engine over the same window and compares the two. The window includes both ends, because the server selects `time >= start_time AND time <= end_time`.
