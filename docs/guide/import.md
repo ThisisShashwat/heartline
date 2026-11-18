@@ -86,6 +86,7 @@ database (`--db formats.duckdb`) so they stay out of `demo`'s way:
 | `wakatime-dump` | WakaTime's heartbeat data dump | `POST /users/current/data_dumps` with `{"type": "heartbeats"}` |
 | `wakatime-cli-json` | an array of heartbeats | `wakatime-cli --print-offline-heartbeats N` |
 | `synthetic` | a file from `heartline synth` | this tool |
+| `heartline-export` | a `.json` or `.parquet` file from `heartline privacy export` | someone else's heartline, see [privacy](privacy.md) |
 
 ```text
 $ heartline import export.json --subject alice --db formats.duckdb

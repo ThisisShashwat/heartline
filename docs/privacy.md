@@ -25,6 +25,8 @@ heartline privacy scan shared.parquet --db heartline.duckdb   # a second look at
 4. **Scan the file** with `privacy scan` if it travelled through anything else first. A hit exits 1 and names the column and the kind, never the value.
 5. **Send the file and its report. Nothing else.**
 
+**What the person you send it to does with it.** `heartline import shared.parquet` reads the file back as heartbeats (format `heartline-export`, docs/formats.md), under a subject of their choosing, and every command works on it: the credit of the three engines, the sessions and the 33 features come out the same as on the data it was made from, which the invariance tests check. The rows keep the format they were read from, the pseudonyms and the shifted times are what the file holds, and the report beside the file is kept with the import.
+
 An export that the scan objects to is not written: you get an `error:` line, no file and no report, and there is no override. Rename the label, add `--keep-branch`, or look at your data.
 
 ## What never to share

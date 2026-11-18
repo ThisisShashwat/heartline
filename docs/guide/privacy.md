@@ -41,6 +41,20 @@ $ heartline privacy scan shared.parquet --subject demo
 It exits with status 0 when the file is clean and 1 when it found something, and it names the column
 and the kind of leak and never the value.
 
+## What the person you send it to does
+
+They import it like any other file, under a subject of their own (here into a second database, so it
+stays out of `demo`'s way):
+
+```text
+$ heartline import shared.parquet --subject received --db received.duckdb
+```
+
+`import` finds it by its first bytes and stores it as the format `heartline-export`. Every row keeps the
+format it was read from, so a redacted export of Hackatime rows still behaves like Hackatime rows. The
+credit of each engine, the sessions and the features come out the same as on your data, with the
+pseudonyms in place of the names, and the times shifted if you asked for that.
+
 ## Before you send it
 
 1. Read the report beside the file. `scan.hits` should be 0.

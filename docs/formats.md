@@ -10,7 +10,7 @@ Every reader is a function from a binary stream to an iterator of `Heartbeat | R
 as a `Rejected` with its position in the array, the reason and the row as the source had it, and
 the runner (T012) stores it in `rejects`. The reason lists every bad field, not only the first.
 
-The format is detected by `heartline.ingest.detect.detect_format` from the first top-level keys: a top-level array is `wakatime-cli-json`, the key `export_info` is `hackatime-export`, the key `days` is `wakatime-dump`, and the keys `total_seconds` and `heartbeats` together are `hackatime-api`. It stops reading as soon as the format is known, so a large file is not read to the end, and returns None for anything else (`--format` overrides it). Because the rule is the first match, an export that also had `total_seconds` would still be an export.
+The format is detected by `heartline.ingest.detect.detect_format` from the first top-level keys: a top-level array is `wakatime-cli-json` (or `heartline-export` when its first row has a `source_format` key, and a Parquet file is `heartline-export` by its first bytes), the key `export_info` is `hackatime-export`, the key `days` is `wakatime-dump`, and the keys `total_seconds` and `heartbeats` together are `hackatime-api`. It stops reading as soon as the format is known, so a large file is not read to the end, and returns None for anything else (`--format` overrides it). Because the rule is the first match, an export that also had `total_seconds` would still be an export.
 
 `heartline.ingest.runner.import_file` ties it together: it opens the file, detects or takes the format,
 checks for a cross-format overlap, streams the rows through the reader in batches of 50,000, inserts them,
@@ -116,6 +116,63 @@ row's `id`, with `imports.meta = {"export_info": {..., "synthetic": {...}}}`. Th
 **Not verified, because there is no server:** `heartline verify` refuses the file. The header's
 `total_duration_seconds` is Hackatime's rule applied by the generator, and
 `tests/synth/test_generator.py` holds it to the engine's total on the stored rows.
+
+## heartline-export
+
+The `.json` or `.parquet` file `heartline privacy export` writes, raw or redacted (docs/privacy.md).
+Reader: `heartline.ingest.formats.heartline_export`. Tests: `tests/ingest/formats/test_heartline_export.py`,
+`tests/ingest/test_heartline_export_import.py` and the invariance properties in
+`tests/privacy/test_invariance.py` (`TestThroughImport`). It exists so that whoever is sent a shared
+export can analyse it with heartline.
+
+**Container and layout.** A `.json` file is a top-level array of objects whose keys are heartline's
+column names, streamed from `item` like `wakatime-cli-json`, and may be zipped or gzipped. A
+`.parquet` file is a table with the same columns, read by DuckDB (batches of 10,000 rows) and not
+streamed through `ijson`; it is not looked inside a zip. Both are `privacy export`'s own output,
+so a NULL is a missing value.
+
+**Detection.** A file that starts with the Parquet magic bytes `PAR1` is this format whatever its
+name. A JSON array whose **first row has a `source_format` key** is this format (a wakatime-cli
+heartbeat has no such key, so the two arrays cannot be confused); only the first row, and only its
+own keys, are looked at, and a file cut off inside that row is read as `wakatime-cli-json`, as it
+was before this format existed. `--format heartline-export` overrides the rule, and then every
+row without a `source_format` is a reject that says so.
+
+**Field mapping.** Every `heartbeats` column that has a field in `Heartbeat` is read as it is,
+including `source_row_id` when a raw export has one. Four columns belong to the store and are
+dropped: `seq`, `import_id`, `subject` (the importer's `--subject` decides who the rows are
+for) and `dedupe_key` (computed again). **`source_format` is kept: a row stays what it was read
+from** (`hackatime-export`, `synthetic`, ...), because the flags and the features look at the source
+(`whole_second_times` asks whether a source writes fractions) and an export of Hackatime rows
+must behave like them. Only the import is `heartline-export` (`imports.source_format`).
+
+**Rejects.** A row that is not an object, has no `source_format`, has a column that is not a
+heartbeat column (by name, as in every format) or fails the model is a reject with the reason. A
+Parquet file with no `time` or no `source_format` column, or one DuckDB cannot read, is an error
+(`ExportFileError`, one `error:` line from the commands), recorded in `imports.meta.error`. A value a
+heartbeat cannot hold, such as a TIMESTAMP in a column that should be epoch seconds, becomes its text
+and is rejected with the model's reason.
+
+**Overlap.** The check for rows that another import of the subject already holds compares the kind of
+import and not the `source_format` of the rows, so importing the same export twice is not an
+overlap (the second inserts nothing), while importing the export of rows that a `hackatime-export`
+import of the same subject already holds is, as for any other pair of formats.
+
+**Beside the file.** `out.parquet.report.json`, when it is there, is kept in `imports.meta` as
+`export_report` (heartline version, `redacted`, `kind`, `format`, `rows`, the subject as it was written,
+`salt_id`, `options`), without its per-column detail. A file whose report says `kind: "features"`
+(a feature export) is refused before anything is stored, a report that cannot be read is noted in
+`imports.meta.export_report_error` and does not stop the import, and a report whose `rows` differs
+from the rows read is a warning.
+
+**Verified.** The times of a Parquet and of a JSON file come back to the last bit (a property over
+floats, and a test with times that have no short binary form). Credits under all three engines, the
+sessions and the 33 features of a redacted export read back through `heartline import` equal those
+of the stored data (`TestThroughImport`), and with a shift of whole weeks equal them but for the two
+absolute times.
+
+**Not verified.** The files of `privacy export` are all the format has: a Parquet or JSON file from
+another tool with these column names would be read, and nothing says it is what it claims.
 
 ## wakatime-cli-json
 
