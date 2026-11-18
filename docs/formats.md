@@ -257,14 +257,17 @@ export has a different dedupe key (architecture.md section 3, rule 6). A listing
 window the user asked for, so a `total_seconds` comparison only holds for a window that starts and ends
 where the heartbeats do (T022).
 
-**Unverified.** All of it comes from `heartbeats_controller.rb` and `db/schema.rb` at `64955ee0`,
-none from a captured response:
+**Unverified.** All of it comes from `heartbeats_controller.rb`, `heartbeat.rb`, `user.rb` and
+`db/schema.rb` at `64955ee0`, none from a captured response. Read in run 006: the controller selects
+`time >= start AND time <= end` from `current_user.heartbeats` (a plain `has_many`) in time order and
+renders `total_seconds` from that relation.
 - `source_type` is a string. `schema.rb` says the column is an integer, and `as_json` of a Rails enum
   gives the name, which the model is believed to declare. If a listing shows an integer, every row is
   rejected with `origin: Input should be a valid string`.
 - The exact form of `start_time` and `end_time` (the parsed `Time` through `as_json`), and that
   `total_seconds` is an integer.
-- Whether `current_user.heartbeats` already hides rows with `deleted_at` set, which decides whether
-  the deleted-row reject ever fires.
+- That the deleted-row reject ever fires: `current_user.heartbeats` carries `Heartbeat`'s default
+  scope `where(deleted_at: nil)` (`heartbeat.rb`), so a soft-deleted row should never be listed.
+  The reject stays as a guard.
 - That there is no row limit in practice (a reverse proxy may impose one).
 
