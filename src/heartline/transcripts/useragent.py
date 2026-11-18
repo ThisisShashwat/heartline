@@ -21,6 +21,7 @@ from heartline.transcripts.counting import go_fields, go_strip
 from heartline.transcripts.lines import LogLine
 
 PLUGIN_VERSION = "4.1.0"  # claude-code-wakatime, as vendored (vendor-src/README.md)
+WAKATIME_CLI_VERSION = "2.28.4"  # wakatime-cli, as vendored: the version the rules were read from
 FIRST_LINES = 20  # `getClaudeVersion` looks at the first 20 lines of the transcript
 CLAUDE_CODE = "claude-code"
 DIGITS = "0123456789"

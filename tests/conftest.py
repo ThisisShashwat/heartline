@@ -24,6 +24,15 @@ def no_network(monkeypatch):
     monkeypatch.setattr(socket.socket, "connect", refuse)
 
 
+@pytest.fixture
+def con():
+    """A migrated in-memory database for one test."""
+    connection = duckdb.connect()
+    migrate(connection)
+    yield connection
+    connection.close()
+
+
 @pytest.fixture(scope="module")
 def shared():
     """One migrated in-memory database for a module, because Hypothesis tests cannot take a

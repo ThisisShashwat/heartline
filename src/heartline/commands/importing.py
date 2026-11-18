@@ -1,18 +1,15 @@
 """`heartline import FILE...`: read exports, dumps, listings and CLI JSON into the store."""
 
-from contextlib import closing
 from pathlib import Path
 from typing import Annotated, NamedTuple
 
-import duckdb
 import typer
 
+from heartline.commands.opening import open_writable
 from heartline.commands.options import DEFAULT_DB, DbOption
 from heartline.commands.render import console, fail, plain, span, table
 from heartline.ingest.formats.wakatime_dump import UserAgentFileError, load_user_agents
 from heartline.ingest.runner import IMPORT_ERRORS, READERS, ImportSummary, import_file
-from heartline.store.connect import connect
-from heartline.store.migrate import SchemaTooNew, migrate
 
 FORMATS = ", ".join(sorted(READERS))
 
@@ -52,8 +49,7 @@ def import_files(
     rejected.
     """
     agents = _load_user_agents(user_agents)
-    with closing(connect(db)) as con:
-        _migrate(con, db)
+    with open_writable(db) as con:
         outcomes = [
             _import_one(con, path, subject, format, allow_overlap, agents) for path in files
         ]
@@ -69,13 +65,6 @@ def _load_user_agents(path: Path | None):
         return load_user_agents(path)
     except UserAgentFileError as error:
         fail(f"{path}: {error}")
-
-
-def _migrate(con: duckdb.DuckDBPyConnection, db: Path) -> None:
-    try:
-        migrate(con)
-    except SchemaTooNew as error:
-        fail(f"{db}: {error}. Upgrade heartline.")
 
 
 def _import_one(con, path: Path, subject: str, format, allow_overlap: bool, agents) -> Outcome:

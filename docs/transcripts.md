@@ -34,6 +34,21 @@ Each rule has a golden in `tests/transcripts/test_predict.py` and `test_counting
 - **Order is the walk's.** The transcripts are concatenated in walk order, not sorted by time, and each batch keeps that order.
 - **Checked** by hand-built lists (each condition of `sameHeartbeat`, the order next-then-previous, the seed being the first file, sessions not sharing entities, the 60 second edge) and Hypothesis properties: folding loses no count and adds no heartbeat, a session with a file ends with no app heartbeat, a session without one is untouched, rewriting twice is rewriting once. Mutating the seed, the order of the two merges and the first-heartbeat guard each fails a test.
 
+## `heartline transcripts predict` (T032)
+
+```
+heartline transcripts predict ROOT --subject NAME [--sync-time WHEN]... [--tz ZONE]
+                              [--plugin STRING] [--os linux|windows|darwin] [--cli-version V] [--db FILE]
+```
+
+It walks `ROOT` (a `projects` directory), predicts and rewrites as above (`tree.scan_tree`), and stores the result as `claude-predicted` rows under `--subject`, the way an import stores a file (`transcripts/store.py`): an `imports` row with the counts and a `meta` that says what the prediction assumed (the root, the sync times, the plugin string, the OS), rows stamped with it, and deduplication per subject, so predicting the same tree again inserts nothing. It prints the transcripts read with their lines, malformed lines and predicted heartbeats, and how many heartbeats are file and app after the rewrite. `heartline inspect stats --subject NAME` shows the rows.
+
+- **A separate subject is the point.** Predicted rows are for comparing with what Hackatime recorded (T034), so store them under their own subject, not next to real rows.
+- **What a stored row has.** `entity`, `type`, `category` (always `ai coding`), `is_write`, `ai_line_changes` (a Read has 0, an app heartbeat NULL), `ai_prompt_length`, the three token counts (a zero is NULL, as wakatime-cli leaves it out), `ai_session`, `user_agent`, and from the user agent by Hackatime's own parser `editor` (`claude-code`), `ai_model` (the model token, such as `sonnet/4-5`) and, only when `--os` says which machine the transcripts came from, `operating_system`. `--os` also puts wakatime-cli's header in front of the user agent (`wakatime/<cli version> (<os>-unknown-unknown) go1 ...`), since that header is where the OS is read; the machine's own pieces are not in a transcript.
+- **What it leaves empty**: `project` (wakatime-cli finds it from the project folder, which does not say which name that gives), `machine`, `branch`, `language` and `ai_subscription_plan`.
+- **`--sync-time`** is the batching of the rewrite (see above). Without it the whole tree is one sync.
+- **A directory with no `*.jsonl`** is an error, and a malformed line is counted and skipped.
+
 ## The user agent (T030a)
 
 `heartline.transcripts.useragent` builds what wakatime-cli puts in a Claude heartbeat's `user_agent`, from which Hackatime derives `editor`, `operating_system` and `ai_model`. `claude_user_agent(model, effort, claude_version, plugin)` is `Claude.userAgent`: the **model token** in front of the hook's `--plugin` string (`claude-code/<version> claude-code-wakatime/<plugin version>`, the version being the first one in the transcript's first 20 lines, and the plugin version 4.1.0 as vendored). The token is `aiModelUserAgentToken`: `claude-opus-4-5` is `opus/4-5`, the effort is added as a suffix (`opus/4-5-high`) unless the name ends with it, and a name with no digit has no token. `render_user_agent` adds the CLI's own header, `wakatime/<cli version> (<os>-<core>-<platform>) <go version>`, and fills an empty product version with `unknown`; the machine's pieces are not in a transcript, so the caller gives them. Parsed by `heartline.ingest.useragent`, the rendered string gives the editor `claude-code`, the OS from the header and an `ai_model` equal to the token. An IDE session is given the same string, which is an assumption (the IDE path reads human heartbeats' user agents, of which sync-only mode has none, and a function that was not read).
@@ -44,4 +59,4 @@ Each rule has a golden in `tests/transcripts/test_predict.py` and `test_counting
 
 ## What is next
 
-T031 (the relabel and merge, with the batching as an input, and the remaining edge cases), T032 (`heartline transcripts predict`), then T033 and T034 (run labels and the check against observed heartbeats).
+T033 (`runs.jsonl` and `heartline runs`, the labels) and T034 (the check of predicted against observed heartbeats).

@@ -63,12 +63,13 @@ def window(since: str | None, until: str | None, tz: str) -> tuple[float, float]
     """The `[since, until)` window in epoch seconds, open on the side that was left out."""
     if since is None and until is None:
         return None
-    start = -NEVER if since is None else _bound(since, tz, "--since")
-    end = NEVER if until is None else _bound(until, tz, "--until")
+    start = -NEVER if since is None else bound(since, tz, "--since")
+    end = NEVER if until is None else bound(until, tz, "--until")
     return (start, end)
 
 
-def _bound(text: str, tz: str, option: str) -> float:
+def bound(text: str, tz: str, option: str) -> float:
+    """`instant`, with a bad value reported as a usage error that names `option`."""
     try:
         return instant(text, tz)
     except typer.BadParameter as error:
