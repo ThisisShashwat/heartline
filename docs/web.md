@@ -1,6 +1,6 @@
 # The web API
 
-`heartline serve` runs a local HTTP API over the database, read-only. It is the back end of the dashboard (T048 on); the front end is not built yet. This page is the API as it stands: T046 wrote the skeleton and the database endpoints, T047 the heartbeats, sessions and durations, T047a the flags and the runs, run 012 the runs validation report.
+`heartline serve` runs a local HTTP API over the database, read-only. It is the back end of the dashboard (`web/`, T048 on). This page is the API as it stands: T046 wrote the skeleton and the database endpoints, T047 the heartbeats, sessions and durations, T047a the flags and the runs, run 012 the runs validation report.
 
 ## Running it
 
@@ -179,6 +179,24 @@ GET /api/durations?subject=demo&engine=hackatime&group_by=day&tz=Asia/Kolkata
 The examples are the synthetic day of [durations.md](durations.md), and `tests/web/test_doc.py` compares them with what the API answers. `counts` has a list per column, the most common value first, and a `value` of `null` is the heartbeats that have none (the synthetic day has no editor).
 
 `heartbeats` is what the sessions, gaps and durations output call them. `heartline inspect stats --json` calls the same number `rows`, because `inspect` talks about stored rows; the API follows the dashboard's word.
+
+## The dashboard front end
+
+`web/` at the repo root (not in the Python package) is a Vite and React app in TypeScript. T048 is the scaffold: a page that asks `/api/health` and shows the versions, with the toolchain around it. The overview, timeline, session and runs views are T049 to T052, and T053 has the package serve the build.
+
+```text
+cd web
+npm install          # once
+npm run dev          # Vite on :5173, /api proxied to `heartline serve` on 127.0.0.1:8000
+npm test             # vitest run: jsdom component tests and unit tests, headless, no server
+npm run build        # tsc --noEmit, then vite build into web/dist (not committed)
+npm run generate     # web/src/api/schema.d.ts from web/openapi.json
+```
+
+- **Versions** (checked on npm on 2026-11-18, pinned exactly in `web/package.json`): Vite 8.3.8, React 19.3.1, TypeScript 5.9.3, Vitest 5.1.1, jsdom 31.0.1, `@testing-library/react` 16.3.3, `openapi-typescript` 7.13.0, `openapi-fetch` 0.17.0. **TypeScript is 5.9.3 and not 7**: `openapi-typescript` needs the compiler's JavaScript API, which TypeScript 7 does not have (decisions.md has the details, and `npm audit`'s one known dev-time finding).
+- **The types come from the API.** `web/openapi.json` is the schema `heartline serve` answers at `/openapi.json`, written by `uv run python scripts/dump_openapi.py`; `npm run generate` makes `web/src/api/schema.d.ts` from it, and `src/api/client.ts` wraps it in `openapi-fetch`, so `api.GET("/api/summary", { params: { query: { subject } } })` is checked against the API. Both files are committed. **After changing an endpoint or a model, run the script and then `npm run generate`**: a test on each side fails when either copy is stale (`tests/web/test_openapi_file.py`, `web/src/api/schema.test.ts`). To generate from a server that is running, `npx openapi-typescript http://127.0.0.1:8000/openapi.json -o src/api/schema.d.ts`.
+- **Tests fake `fetch`.** `src/testing.ts` has `fakeApi(answer)`, a client whose requests go to a function, and `json(body, status)`; a component test renders with it, so no server or database is needed. Logic goes in plain functions beside the components (`src/health.ts`) so it is tested without rendering.
+- **The built app calls `/api` on the origin that served it**, which is why T053 can have FastAPI serve `web/dist` and why the dev server proxies `/api`.
 
 ## How it is built
 
