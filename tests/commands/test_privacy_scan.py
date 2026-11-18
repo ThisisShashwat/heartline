@@ -134,6 +134,41 @@ class TestScan:
         assert invoke("scan", str(out), "--db", str(workspace), "--subject", "demo").exit_code == 1
 
 
+class TestWhatAnExportKeeps:
+    """An export keeps `main` and the other default branches on purpose, so scanning a clean export
+    against its own database must not call them leaks (found by the user guide's test: the scan
+    looked for every stored branch, kept or not)."""
+
+    def exported(self, tmp_path, branch, *options):
+        db = leaky_database(tmp_path, branch=branch)  # the project name is the stored name here
+        out = tmp_path / "out.parquet"
+        assert invoke("export", str(out), "--db", str(db), *options).exit_code == 0
+        return db, out
+
+    @pytest.mark.parametrize("branch", ["main", "master", "develop", "dev", "trunk"])
+    def test_a_default_branch_is_not_a_leak(self, tmp_path, branch):
+        db, out = self.exported(tmp_path, branch)
+        result = invoke("scan", str(out), "--db", str(db))
+        assert result.exit_code == 0, result.output
+
+    def test_a_branch_the_export_was_told_to_keep_is_named_to_the_scan_the_same_way(self, tmp_path):
+        db, out = self.exported(tmp_path, "release", "--keep-branch", "release")
+        told = invoke("scan", str(out), "--db", str(db), "--keep-branch", "release")
+        assert told.exit_code == 0, told.output
+        untold = invoke("scan", str(out), "--db", str(db))
+        assert untold.exit_code == 1
+        assert "column branch: 1 value(s) hold a stored value" in untold.output
+        assert "release" not in untold.output
+
+    def test_a_branch_that_is_not_kept_is_still_a_leak(self, tmp_path):
+        db = leaky_database(tmp_path, branch="feature-acme")
+        raw = tmp_path / "raw.parquet"
+        assert invoke("export", str(raw), "--db", str(db), "--raw").exit_code == 0
+        result = invoke("scan", str(raw), "--db", str(db))
+        assert result.exit_code == 1
+        assert "column branch: 1 value(s) hold a stored value" in result.output
+
+
 class TestTheGate:
     def test_a_stored_name_in_a_kept_column_stops_the_export_and_leaves_no_file(self, tmp_path):
         db = leaky_database(tmp_path, editor="acme-billing-ide")

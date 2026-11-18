@@ -23,7 +23,7 @@ from heartline.commands.options import (
 from heartline.commands.redaction import how, refuse_options_with_raw
 from heartline.commands.render import fail, print_json
 from heartline.privacy.export import Redaction, export_heartbeats
-from heartline.privacy.pseudonymize import DEFAULT_BRANCHES
+from heartline.privacy.pseudonymize import DEFAULT_BRANCHES, LAST_PROJECT
 from heartline.privacy.salt import (
     create_salt,
     default_salt_file,
@@ -42,6 +42,15 @@ from heartline.privacy.scan import (
 from heartline.store.queries import resolve_subject
 
 app = make_app(help="Redact what leaves this machine.", no_args_is_help=True)
+
+KeepBranchOption = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--keep-branch",
+        help="A branch name to leave as it is, besides main, master, develop, dev and trunk. "
+        "Repeatable.",
+    ),
+]
 
 
 @app.command()
@@ -86,14 +95,7 @@ def export(
     subject: SubjectOption = None,
     raw: RawOption = False,
     subject_label: SubjectLabelOption = None,
-    keep_branch: Annotated[
-        list[str] | None,
-        typer.Option(
-            "--keep-branch",
-            help="A branch name to leave as it is, besides main, master, develop, dev and trunk. "
-            "Repeatable.",
-        ),
-    ] = None,
+    keep_branch: KeepBranchOption = None,
     shift_weeks: ShiftWeeksOption = 0,
     whole_seconds: WholeSecondsOption = False,
     overwrite: Annotated[
@@ -146,6 +148,7 @@ def scan(
         ),
     ],
     subject: SubjectOption = None,
+    keep_branch: KeepBranchOption = None,
     as_json: JsonOption = False,
     db: DbOption = DEFAULT_DB,
 ) -> None:
@@ -155,7 +158,9 @@ def scan(
     user folders, WakaTime keys, long tokens, URLs with a query string) and the names the database
     holds for the subject (projects, branches, machines, paths), with this computer's user and host
     name. Exit status 0 when clean, 1 when anything is found. Without a database only the shapes
-    and this computer's names are checked, and the output says so.
+    and this computer's names are checked, and the output says so. The values an export keeps on
+    purpose (`main` and the other default branches, the last-project placeholder and any
+    `--keep-branch`) are not stored names to look for.
     """
     relation = "hl_file"
     with closing(duckdb.connect()) as memory:
@@ -165,7 +170,8 @@ def scan(
         if db.exists():
             with open_readonly(db) as con, closing(con.cursor()) as cursor:
                 found = resolve_subject(cursor, subject)
-                names |= stored_names(cursor, found, (), kept_words(memory, relation))
+                kept = {*DEFAULT_BRANCHES, *(keep_branch or ()), LAST_PROJECT}
+                names |= stored_names(cursor, found, kept, kept_words(memory, relation))
         else:
             note = f"no database at {db}: stored names were not checked"
         result = scan_relation(memory, relation, names)
