@@ -55,6 +55,13 @@ def test_each_fixture_imports_with_the_right_counts(con, path, source_format, in
     assert count(con, "rejects") == rejected
 
 
+def test_an_import_leaves_the_connection_free_for_relation_queries(con):
+    # A result read with `fetchone` stays open and `con.sql(...).fetchall()` is then refused, which
+    # `heartline verify` and anything else that queries the stored rows after an import would hit.
+    import_file(con, EXPORT, "me")
+    assert con.sql("SELECT count(*) FROM heartbeats").fetchall() == [(5,)]
+
+
 @pytest.mark.parametrize(("path", "source_format", "inserted", "rejected"), CASES)
 def test_the_imports_row_accounts_for_every_row(con, path, source_format, inserted, rejected):
     summary = import_file(con, path, "run-1")

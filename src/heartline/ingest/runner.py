@@ -236,7 +236,9 @@ def _count_warnings(meta: dict, rows_read: int) -> list[str]:
 
 
 def _time_range(con: duckdb.DuckDBPyConnection, import_id: int) -> tuple[float, float] | None:
-    low, high = con.execute(
+    # `fetchall` and not `fetchone`: a result that is not read to its end blocks the next
+    # relation query on this connection, and this is the last query of an import.
+    ((low, high),) = con.execute(
         "SELECT min(time), max(time) FROM heartbeats WHERE import_id = ?", [import_id]
-    ).fetchone()
+    ).fetchall()
     return None if low is None else (low, high)

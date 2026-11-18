@@ -1,0 +1,54 @@
+"""Sessions: maximal runs of heartbeats whose consecutive gaps are at most a threshold.
+
+`sessionize` numbers every heartbeat's session and `sessions` gives each session's span. Both are
+queries over a subject's heartbeats, narrowed by the scope and the window of `EngineParams` the way
+the duration engines narrow them, so the same params give the same heartbeats to a session and to
+its credit table (T024). Only `scope` and `window` are read. The threshold is its own argument
+because it is not a timeout: an engine's timeout decides what a gap earns, the threshold decides
+where one stint of work ends and the next begins (decisions.md says why 15 minutes).
+"""
+
+import math
+from importlib.resources import files
+
+import duckdb
+
+from heartline.durations.base import EngineParams
+from heartline.durations.scoped import double, scoped_rows
+
+DEFAULT_THRESHOLD_S = 900.0
+
+
+def sessionize(
+    con: duckdb.DuckDBPyConnection,
+    relation: str,
+    params: EngineParams,
+    threshold_s: float = DEFAULT_THRESHOLD_S,
+) -> duckdb.DuckDBPyRelation:
+    """One row per heartbeat: `seq`, `time`, `gap_s` to the one before it (NULL for the first) and
+    `session`, numbered from 0 in time order. A gap of exactly `threshold_s` stays in the session.
+
+    Raises ValueError for a threshold that is not a positive number or a scope that does not exist.
+    """
+    check_threshold(threshold_s)
+    template = files("heartline.sessions").joinpath("sql/sessionize.sql").read_text("utf-8")
+    return con.sql(
+        template.format(scoped=scoped_rows(relation, params), threshold=double(threshold_s))
+    )
+
+
+def sessions(
+    con: duckdb.DuckDBPyConnection,
+    relation: str,
+    params: EngineParams,
+    threshold_s: float = DEFAULT_THRESHOLD_S,
+) -> duckdb.DuckDBPyRelation:
+    """One row per session, in time order: `session`, `start_time`, `end_time` and `heartbeats`."""
+    members = sessionize(con, relation, params, threshold_s)
+    spans = "session, min(time) AS start_time, max(time) AS end_time, count(*) AS heartbeats"
+    return members.aggregate(spans, "session").order("session")
+
+
+def check_threshold(threshold_s: float) -> None:
+    if not (0 < threshold_s < math.inf):
+        raise ValueError(f"the session threshold must be a positive number, got {threshold_s!r}")
