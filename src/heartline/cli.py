@@ -6,6 +6,7 @@ from heartline.commands import (
     days,
     db,
     durations,
+    features,
     gaps,
     importing,
     inspect,
@@ -18,6 +19,7 @@ from heartline.commands import (
 app = typer.Typer(no_args_is_help=True, add_completion=False)
 app.add_typer(db.app, name="db")
 app.add_typer(durations.app, name="durations")
+app.add_typer(features.app, name="features")
 app.command(name="days")(days.days)
 app.command(name="sessions")(sessions.sessions)
 app.command(name="breakdown")(breakdown.breakdown)

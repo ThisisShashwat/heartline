@@ -22,12 +22,24 @@ from dataclasses import replace
 
 import duckdb
 
+from heartline import __version__
 from heartline.durations.base import EngineParams, check_zone
 from heartline.durations.registry import ENGINES
 from heartline.durations.scoped import quote_identifier, text
 from heartline.features.groups import all_columns
-from heartline.features.registry import Feature, check_unique, credit_column
+from heartline.features.registry import Feature, check_unique, credit_column, fingerprint
 from heartline.sessions.sessionize import DEFAULT_THRESHOLD_S, sessionize
+
+# The columns `feature_table` puts in front of the features. None of them is a feature: a model
+# must not be trained on them (architecture.md section 10, leakage guards).
+META_COLUMNS = (
+    "subject",
+    "session_id",
+    "start_time",
+    "end_time",
+    "feature_version",
+    "heartline_version",
+)
 
 
 def feature_rows(
@@ -72,10 +84,40 @@ def session_features(
     Raises ValueError for a repeated feature name, a threshold that is not positive or a scope that
     does not exist.
     """
-    check_unique(features)
-    columns = ", ".join(f"CAST({f.sql} AS {f.dtype}) AS {f.name}" for f in features)
     return (
         feature_rows(con, relation, params, threshold_s)
-        .aggregate(f"session, {columns}", "session")
+        .aggregate(f"session, {_columns(features)}", "session")
         .order("session")
     )
+
+
+def feature_table(
+    con: duckdb.DuckDBPyConnection,
+    relation: str,
+    subject: str,
+    params: EngineParams,
+    features: list[Feature],
+    threshold_s: float = DEFAULT_THRESHOLD_S,
+) -> duckdb.DuckDBPyRelation:
+    """`META_COLUMNS` and then a column for each feature, one row per session in time order.
+
+    `session_id` is the session's number within the subject, from 0, and `start_time` and
+    `end_time` its first and last heartbeat in epoch seconds. `feature_version` is the registry's
+    `fingerprint` and `heartline_version` the package's. Lazy, like `session_features`.
+    """
+    identity = (
+        f"{text(subject)} AS subject, session AS session_id, "
+        "min(time) AS start_time, max(time) AS end_time, "
+        f"{text(fingerprint(features, all_columns()))} AS feature_version, "
+        f"{text(__version__)} AS heartline_version"
+    )
+    return (
+        feature_rows(con, relation, params, threshold_s)
+        .aggregate(f"{identity}, {_columns(features)}", "session")
+        .order("session_id")
+    )
+
+
+def _columns(features: list[Feature]) -> str:
+    check_unique(features)
+    return ", ".join(f"CAST({f.sql} AS {f.dtype}) AS {f.name}" for f in features)

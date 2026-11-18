@@ -7,6 +7,8 @@ one query. `version` changes when the SQL or the meaning does, and a feature tha
 redefined is a new feature as far as a model trained on the old one is concerned.
 """
 
+import hashlib
+import json
 import re
 from dataclasses import dataclass
 
@@ -59,6 +61,16 @@ class Feature:
             raise ValueError(f"feature {self.name}: the version starts at 1, got {self.version}")
         if "\n" in self.definition or not self.definition.endswith("."):
             raise ValueError(f"feature {self.name}: the definition is one sentence ending in '.'")
+
+
+def fingerprint(features: list[Feature], columns: list[InputColumn]) -> str:
+    """Twelve hex digits that change whenever a feature's name, version, type or SQL changes, or an
+    input column's name or SQL does. It does not cover the base columns `assemble` builds (the
+    sessionizer's, the credits, `local_time`), so a change to those bumps the `version` of the
+    features that read them."""
+    wanted = [[f.name, f.version, f.dtype, f.sql] for f in features]
+    inputs = [[c.name, c.sql] for c in columns]
+    return hashlib.sha256(json.dumps([wanted, inputs]).encode()).hexdigest()[:12]
 
 
 def check_unique[T: (Feature, InputColumn)](items: list[T]) -> list[T]:

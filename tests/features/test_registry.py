@@ -1,8 +1,10 @@
 """The `Feature` record refuses what would break a column name, a type or the one-sentence rule."""
 
+import re
+
 import pytest
 
-from heartline.features.registry import Feature, check_unique
+from heartline.features.registry import Feature, InputColumn, check_unique, fingerprint
 
 
 def feature(**overrides):
@@ -52,3 +54,38 @@ def test_two_features_with_one_name_are_refused():
 def test_distinct_names_pass_through_unchanged():
     both = [feature(), feature(name="wall_s", dtype="DOUBLE")]
     assert check_unique(both) is both
+
+
+# --- the fingerprint of a feature set ---------------------------------------------------------
+
+
+def test_the_fingerprint_is_twelve_hex_digits_and_stable():
+    first = fingerprint([feature()], [InputColumn("prev", "lag(entity)")])
+    assert re.fullmatch(r"[0-9a-f]{12}", first)
+    assert first == fingerprint([feature()], [InputColumn("prev", "lag(entity)")])
+
+
+@pytest.mark.parametrize(
+    "changed",
+    [
+        {"sql": "count(entity)"},
+        {"version": 2},
+        {"dtype": "DOUBLE"},
+        {"name": "beats"},
+    ],
+)
+def test_the_fingerprint_changes_with_anything_that_defines_a_feature(changed):
+    assert fingerprint([feature(**changed)], []) != fingerprint([feature()], [])
+
+
+def test_the_fingerprint_ignores_the_wording_of_a_definition():
+    reworded = feature(definition="How many heartbeats the session has.")
+    assert fingerprint([reworded], []) == fingerprint([feature()], [])
+
+
+def test_the_fingerprint_changes_with_an_input_column_or_the_order_of_the_features():
+    base = [InputColumn("prev", "lag(entity)")]
+    assert fingerprint([feature()], base) != fingerprint([feature()], [InputColumn("prev", "1")])
+    assert fingerprint([feature()], base) != fingerprint([feature()], [])
+    two = [feature(), feature(name="wall_s", dtype="DOUBLE")]
+    assert fingerprint(two, []) != fingerprint(two[::-1], [])
