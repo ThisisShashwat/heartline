@@ -24,6 +24,7 @@ from heartline.report.model import (
     Count,
     Days,
     EngineHours,
+    Gaps,
     Hours,
     Projects,
     Rejection,
@@ -36,6 +37,8 @@ from heartline.sessions.breakdown import ATTRIBUTIONS, GROUP, build_breakdown
 from heartline.sessions.breakdown import as_dict as breakdown_dict
 from heartline.sessions.days import as_dict as days_dict
 from heartline.sessions.days import build_streak
+from heartline.sessions.gaps import as_dict as gaps_dict
+from heartline.sessions.gaps import build_gap_report
 from heartline.sessions.metrics import as_dict as sessions_dict
 from heartline.sessions.metrics import build_session_report
 from heartline.sessions.sessionize import DEFAULT_THRESHOLD_S
@@ -72,8 +75,14 @@ def build_report(
         days=_days(con, subject, params.tz, found.last if as_of is None else as_of),
         projects=_projects(con, subject, params, projects),
         sessions=_sessions(con, subject, params, threshold, limit),
+        gaps=_gaps(con, subject, params, limit),
         limits=list(LIMITS),
     )
+
+
+def _gaps(con: duckdb.DuckDBPyConnection, subject: str, params: EngineParams, limit: int) -> Gaps:
+    built = build_gap_report(con, subject, None, replace(params, group_by=()), limit)
+    return Gaps.model_validate(gaps_dict(built))
 
 
 def _sessions(

@@ -214,6 +214,44 @@ class Sessions(Model):
     longest: list[SessionRow]  # the most credited by Hackatime first, at most the report's limit
 
 
+class Bin(Model):
+    low_s: float | None  # exclusive; None for the first bin, which is exactly 0 s
+    high_s: float | None  # inclusive; None for the last, which is everything above
+    gaps: int
+    seconds: float  # the gaps' own total
+    share: float  # of all gaps
+
+
+class LongGap(Model):
+    start: float  # the heartbeat before the gap
+    end: float  # the heartbeat that ends it
+    gap_s: float
+    project_before: str | None
+    project_after: str | None
+
+
+class EngineGaps(Model):
+    engine: str
+    fidelity: str
+    timeout_s: float
+    gaps: int  # in this engine's chain
+    at_or_above: int  # gaps of at least the timeout
+    at_or_above_share: float | None
+    short_of_full: int  # gaps the engine credits less than all of
+    lost_s: float  # what those gaps are short by, together
+
+
+class Gaps(Model):
+    """The JSON of `heartline gaps`: every gap between heartbeats, binned, and what each engine
+    does with the long ones."""
+
+    subject: str
+    gaps: int
+    bins: list[Bin]
+    longest: list[LongGap]  # longest first, at most the report's limit
+    engines: list[EngineGaps]
+
+
 class Report(Model):
     schema_: str = Field(SCHEMA, alias="schema")
     subject: str
@@ -223,6 +261,7 @@ class Report(Model):
     days: Days
     projects: Projects
     sessions: Sessions
+    gaps: Gaps
     limits: list[str]  # what this report cannot tell you
 
 
