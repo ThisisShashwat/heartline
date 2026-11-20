@@ -153,6 +153,8 @@ src/heartline/
   flags/             {evaluate, registry, report, thresholds}  rules/
   flags/rules/       {activity, clock, timing}
   privacy/           {export, fields, pseudonymize, salt, scan, sessions, tables, useragent}
+  report/            {build, limits, model}
+                     the reviewer's report as one typed object, built from the builders below it (T069)
   web/               {app, deps, frontend, models, params}  routes/  static/ (built frontend, not committed)
   web/routes/        {database, durations, features, flags, heartbeats, runs, sessions}
 web/                 frontend source (Vite, React, TypeScript), repo root, outside the Python package
@@ -163,7 +165,7 @@ docs/
 **Layering.** Dependencies point down this list and never up or sideways, so every file reads top to bottom and there are no cycles:
 
 ```
-cli > commands > web > { transcripts | features | flags | privacy } > sessions > durations > { ingest | synth } > store > model
+cli > commands > web > report > { transcripts | features | flags | privacy } > sessions > durations > { ingest | synth } > store > model
 ```
 
 The four packages in the first braces are siblings and do not import each other. `privacy` may import only `model` and `store` (it is the security-critical path, so its import surface stays small and auditable). `synth` (T059) sits beside `ingest` and may import only `model`: it makes files and reads nothing stored, and the reader that gives its files their own format, `ingest/formats/synthetic.py`, lives in `ingest`, so the generator and the reader share only a field list that a test compares. The contract is enforced, not hoped for: `import-linter` runs a `layers` contract plus a `forbidden` contract each for `privacy` and `synth`, configured in `pyproject.toml`, and runs as a pytest test. T002 sets it up on the packages that exist, and every item that adds a package adds it to the contract in the same commit, so each later item is checked from the start.
