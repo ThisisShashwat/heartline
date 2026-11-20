@@ -21,6 +21,7 @@ def test_the_page_has_the_examples_it_shows():
         "/api/summary?subject=demo",
         "/api/heartbeats?subject=demo&limit=4",
         "/api/durations?subject=demo&engine=hackatime&group_by=day&tz=Asia/Kolkata",
+        "/api/cohort/flags?flag=future_time",
     ]
 
 

@@ -1,6 +1,6 @@
 # The web API
 
-`heartline serve` runs a local HTTP API over the database, read-only. It is the back end of the dashboard (`web/`, T048 on). This page is the API as it stands: T046 wrote the skeleton and the database endpoints, T047 the heartbeats, sessions and durations, T047a the flags and the runs, run 012 the runs validation report, run 014 the features of a session.
+`heartline serve` runs a local HTTP API over the database, read-only. It is the back end of the dashboard (`web/`, T048 on). This page is the API as it stands: T046 wrote the skeleton and the database endpoints, T047 the heartbeats, sessions and durations, T047a the flags and the runs, run 012 the runs validation report, run 014 the features of a session, T082 the three cohort endpoints.
 
 ## Running it
 
@@ -29,6 +29,9 @@ Times are epoch seconds, as a float, as in the `--json` output of the commands. 
 | `GET /api/flags` | what `heartline flags --json` prints, as the same mapping (a test compares the two): the fixed sentence that flags are evidence and not verdicts, and each flag asked for with its description, what else could explain it, the settings it used, how much evidence it found and the first `limit` rows of it. A flag with nothing is listed too. The API has no `heartline.toml`, so the thresholds are the flags' own defaults. With `session` only the evidence that starts inside that session is counted and shown, and `evidence_span` says which time that is (null otherwise): the flags are still judged over the whole window, since a flag can judge a source by its share over all its rows (docs/flags.md). Asking for a window instead would not do that, and the `limit` would hide a late session's rows behind earlier ones |
 | `GET /api/runs` | what `heartline runs --json` prints: each saved run (`heartline runs load`) with its label, task, model, status and the window it owns, and, for an `observed` and a `predicted` subject named, the heartbeats in the window and the time each engine credits there. No saved runs is `{"runs": []}`. A run with no end event has the status `incomplete`: it owns the time until the next run starts unless its end came from its transcript (`end_source` is `transcript`, `end` that transcript's last line; `heartline runs load --transcripts`), and the last such run with no end at all has a `window_end` of null |
 | `GET /api/runs/validation` | what `heartline runs validate --json` prints, as the same mapping (a test compares the two): for each saved run, the predicted heartbeats against the observed `ai coding` ones of its window (`matching`: `predicted`, `observed`, `matched`, `precision`, `recall`), what `ai_session` says about the window's heartbeats (`session`: how many have the run's session id, another or none, the unattributed share and whether the key `holds`), and per engine the credit of each side with `lost_s`, the seconds of gaps it did not credit, by outcome (`capped` for Hackatime, `dropped` for WakaTime and so on, `first` and `joined` with nothing lost). `precision` and `recall` are null for an empty side, `session` is null for a run with no session id (no end event and no transcript to name it), `end_source` says where the run's end came from (`event`, `transcript` or null), `holds` is null when no heartbeat has an `ai_session` at all, which is no evidence either way. `observed` and `predicted` are both required. No saved runs is `{"runs": []}` |
+| `GET /api/cohort` | the cohort table: **a row for every subject that has heartbeats**, in name order or the order of `sort`. `columns` lists each column with its type and one-sentence definition and `rows` has an object per subject keyed by column name: `subject`, `label` (null when no file said what labels it), `heartbeats`, `first_time`, `last_time`, `active_days`, `sessions`, each engine's credit (`credited_s_hackatime` and so on) and, for every flag, `flag_<id>_sessions` (the sessions that hold at least one piece of its evidence) and `flag_<id>_credited_s` (the Hackatime credit inside them). **It is `heartline cohort table --json` without the features' medians and 90th percentiles**: they are most of what a subject costs and the dashboard shows none of them. A subject the scope and window leave nothing of is a row of zeros and nulls, not a missing row. `note` is the fixed sentence that a flag is evidence for a reviewer and never a verdict, and no column combines two flags (docs/cohort.md). The API has no `heartline.toml`, so the flags have their default settings. Each subject costs about half a second the first time a window is asked for (T083 measures it at scale); the app keeps the last four tables, so `sort` and `/api/cohort/outliers` over the same window cost nothing more |
+| `GET /api/cohort/outliers` | what `heartline cohort outliers --json` prints, over the same table: for each numeric column asked for (all of them when `column` is left out) the number of subjects with a value, the median, the 10th and 90th percentile and the median absolute deviation, and its `outliers` (subject, value and robust z, the most distant first). A column says in `note` why it has none to report: fewer than 8 subjects have a value, which says nothing about what is usual, or its MAD is 0. `note` at the top is the fixed sentence that an outlier is unusual compared with this cohort and says nothing about why. `z_limit` (default 3.5) is how far from the median, in robust z, a subject has to be. A database of none or one subject is a 400 that says why: a cohort of one has no rest |
+| `GET /api/cohort/flags` | what `heartline cohort flags --json` prints, as the same mapping (a test compares the two): each flag asked for with its description, what else could explain it and the settings it used, and for every subject and flag the pieces of evidence, the sessions that hold some and the Hackatime credit inside them. `sort` is exactly one flag id (the subjects with the most sessions of its evidence first) or exactly one column of this answer; by subject name when left out. There is no rank and no column that combines two flags |
 
 ### The query parameters
 
@@ -43,6 +46,8 @@ The three heartbeat endpoints share these, as in the commands:
 
 `/api/heartbeats` adds `limit` (4 to 100,000, default 5,000). `/api/sessions` adds `engine` (repeatable, every engine when left out), `timeout` and `threshold` (seconds, default 900). `/api/durations` adds `engine`, `timeout` and `group_by` (repeatable: a heartbeat column or `day`). `/api/features` adds `session` (required, from 0: the number `/api/sessions` gives the session at the same `threshold`, `scope` and window) and `threshold` (seconds, default 900); `tz` is what the time-of-day features are read in. `/api/flags` adds `flag` (repeatable id, every flag when left out), `threshold` (the session threshold, seconds, default 900), `limit` (evidence rows per flag, 1 to 1,000, default 5) and `session` (a session's number, from 0, as `/api/sessions` numbers it at the same `threshold`, `scope` and window; a session the subject lacks is a 400). `/api/runs` does not take the window parameters, since a run decides its own: it has `observed` and `predicted` (subject names), `engine` (repeatable, **Hackatime alone when left out**), `timeout`, `tz` and `scope`. `/api/runs/validation` has `observed` and `predicted` (both required), `tolerance` (seconds, above 0, default 60: how far apart in time a predicted and an observed heartbeat may be to pair), `engine` (repeatable, Hackatime alone when left out) and `tz`, which changes nothing in the answer, since every time in it is epoch seconds (the command's `--tz` only picks the zone its table prints in), but is checked, so an unknown zone is a 400 here as it is there. A parameter an endpoint does not have is a 422, not ignored: a misspelt `since` that was dropped would look exactly like a window that was applied.
 
+The three cohort endpoints read every subject, so they have **no `subject`** (giving one is a 422) and take the window, the zone (what an active day is counted in), the `scope` and the session `threshold` (seconds, default 900) of the other endpoints. `/api/cohort` adds `sort` (one column of the table, largest first with a subject that has no value last, or one flag id; by subject name when left out; the table has no feature columns, so a feature is not a sort and is a 400 that lists what can be given). `/api/cohort/outliers` adds `column` (repeatable numeric column, every one when left out) and `z_limit` (default 3.5). `/api/cohort/flags` adds `flag` (repeatable id, every flag when left out) and `sort`.
+
 ### Downsampling
 
 A dashboard cannot draw a million points, so `/api/heartbeats` thins a big window. With at most `limit` heartbeats in it they are all in `points` and `bucket_s` is null. With more, `points` is empty and `buckets` has the non-empty time buckets in time order, each with `start`, `end` (not included), `heartbeats`, `ai_coding` (how many have the category `ai coding`) and `writes`, and **never more than `limit`** of them (a Hypothesis test holds it). The width `bucket_s` is the smallest 1, 2 or 5 times a power of ten that fits (at least a microsecond), and the buckets start at multiples of it, so zooming or panning does not move a boundary that is still in view. `total`, `first` and `last` describe the whole window either way.
@@ -51,7 +56,7 @@ A dashboard cannot draw a million points, so `/api/heartbeats` thins a big windo
 
 | status | when |
 |---|---|
-| 400 | a value that is wrong by what the data holds: an unknown engine, zone, scope or subject, a `group_by` column that cannot be grouped, two subjects stored and none named. `detail` is the sentence the command line prints after `error:` |
+| 400 | a value that is wrong by what the data holds: an unknown engine, zone, scope or subject, a `group_by` column that cannot be grouped, two subjects stored and none named, a `sort` or `column` the cohort table does not have, an outlier `z_limit` that is not a positive number, `/api/cohort/outliers` over a database of none or one subject. `detail` is the sentence the command line prints after `error:` |
 | 404 | `/api/summary` for a subject with no heartbeats; any path that does not exist |
 | 422 | a value of the wrong kind or range: `limit` outside 4 to 100,000, a threshold or timeout that is not positive, a parameter the endpoint does not have |
 
@@ -177,6 +182,66 @@ GET /api/durations?subject=demo&engine=hackatime&group_by=day&tz=Asia/Kolkata
 }
 ```
 
+Where each flag found evidence, over a cohort of the one subject `demo` and one flag (the synthetic day has no heartbeat ahead of its `created_at`, so every count is 0; a cohort of more subjects is `tests/web/test_cohort.py`, whose figures are worked out by hand in its docstring):
+
+```text
+GET /api/cohort/flags?flag=future_time
+{
+  "note": "Flags are evidence for a human reviewer, not verdicts.",
+  "sort": null,
+  "flags": [
+    {
+      "id": "future_time",
+      "description": "Heartbeats whose time is later than the moment they were received: created_at when the row has one, else the moment the file that holds it was imported.",
+      "caveat": "A device clock set ahead, or a local time sent as if it were UTC, does the same, so look at whether the excess is a round number of hours (a zone) or arbitrary.",
+      "settings": {
+        "tolerance_s": 300.0
+      }
+    }
+  ],
+  "columns": [
+    {
+      "name": "subject",
+      "dtype": "VARCHAR",
+      "definition": "The subject, as it was imported."
+    },
+    {
+      "name": "label",
+      "dtype": "VARCHAR",
+      "definition": "What labels the subject (CSV or file header), NULL when nothing does."
+    },
+    {
+      "name": "flag_future_time_rows",
+      "dtype": "BIGINT",
+      "definition": "The pieces of evidence of future_time."
+    },
+    {
+      "name": "flag_future_time_sessions",
+      "dtype": "BIGINT",
+      "definition": "The sessions that have at least one piece of evidence of future_time."
+    },
+    {
+      "name": "flag_future_time_credited_s",
+      "dtype": "DOUBLE",
+      "definition": "The seconds the hackatime engine credits inside those sessions."
+    }
+  ],
+  "subjects": [
+    {
+      "subject": "demo",
+      "label": null,
+      "flags": {
+        "future_time": {
+          "rows": 0,
+          "sessions": 0,
+          "credited_s": 0.0
+        }
+      }
+    }
+  ]
+}
+```
+
 The examples are the synthetic day of [durations.md](durations.md), and `tests/web/test_doc.py` compares them with what the API answers. `counts` has a list per column, the most common value first, and a `value` of `null` is the heartbeats that have none (the synthetic day has no editor).
 
 `heartbeats` is what the sessions, gaps and durations output call them. `heartline inspect stats --json` calls the same number `rows`, because `inspect` talks about stored rows; the API follows the dashboard's word.
@@ -223,6 +288,7 @@ npm run e2e          # the browser tests: needs `npm run build` first; `-- --pro
 - `deps.py` `Cursor`: a route takes a DuckDB cursor on the app's one connection. FastAPI runs a plain `def` route in a thread pool, a connection object is not safe to share between threads and a cursor on it is. A cursor also has temporary views of its own, which the engines make for a subject.
 - `models.py`: the pydantic models of the answers, which are the OpenAPI schema.
 - `routes/database.py`: the three endpoints above, each calling a function in `store`.
+- `routes/cohort.py` and `tables.py` (T082): the three cohort endpoints over `cohort/`, and `TableCache`, the last four cohort tables the app built, by window, zone, scope and threshold. A table is kept because the app's read-only connection means no one can change what it was built from, and the dashboard asks for one table three times. One lock covers a build, so the requests of a page load that arrive together share it; a build that raises keeps nothing.
 
 ## Testing it
 
