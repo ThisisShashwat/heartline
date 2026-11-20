@@ -9,7 +9,7 @@ what `heartline durations`, `heartline sessions`, the feature table and `heartli
 that subject alone, and a test holds each one to that.
 
 The code is `heartline.cohort` (`build_cohort_table`, `render_json`, `write_parquet`,
-`find_outliers`, `build_evidence_table`). The command that prints them comes with T080a.
+`find_outliers`, `build_evidence_table`), and `heartline cohort` ([below](#the-command)) prints them.
 
 ## What is in a row
 
@@ -115,6 +115,106 @@ nothing about why." A subject far from the others in `sessions` may have worked 
 others for a week; one far in `night_share` may live in another time zone. The list says where to
 look, and nothing about what is there.
 
+## The command
+
+`heartline cohort` has three subcommands. Each reads **every subject** in the database, so none takes
+`--subject` (a `--subject` before the command name is ignored by them), and each narrows the
+heartbeats with `--scope`, `--since` and `--until` and reads a date or a time with no offset in
+`--tz`, as the other commands do. `--threshold` and `--config` are `heartline flags`' (the config's
+`[sessions] threshold_s` and its `[flags.<id>]` tables), `--labels FILE` is a CSV `subject,label`
+that adds to the labels in the files' headers, and `--json` prints one JSON document with every
+subject.
+
+**It takes time and prints nothing while it works.** A subject costs about 1.2 s however small it is
+(the engines, the sessionizer and the features are each built once per subject), so a database of
+200 subjects takes minutes before volume counts. T083 measures it, and there is no progress bar that
+would make it look faster.
+
+The examples below are run by `tests/test_docs.py` on three subjects of one day each, made by
+`heartline synth` (the profiles `autonomous`, `human` and `prompted`, seed 1) and stored by
+`heartline import`.
+
+### `cohort table`
+
+The columns a reviewer reads first: the subject, its label, the heartbeats, the active days, the
+sessions and what each engine credits. `--limit N` shows the first N subjects. Every column of the
+table above, the feature percentiles and the flag columns included, is in `--json` and in `--out
+FILE`, which writes JSON for a name that ends in `.json` and Parquet for `.parquet`. Any other name
+is refused, and so is a file that exists unless `--overwrite` says to replace it, **before** any
+subject is read. The file is raw, and the command says so after writing it, like a feature export
+without `--redact`.
+
+```text
+$ heartline cohort table
+3 subjects, a session ends after 900 s without a heartbeat, days in UTC
+┌──────────────┬────────────────┬────────────┬─────────────┬──────────┬─────────────┬────────────┬──────────┐
+│ subject      │ label          │ heartbeats │ active days │ sessions │ hackatime s │ wakatime s │ wakapi s │
+├──────────────┼────────────────┼────────────┼─────────────┼──────────┼─────────────┼────────────┼──────────┤
+│ autonomous-1 │ autonomous     │ 5540       │ 1           │ 5        │ 74725.0     │ 74245.0    │ 74245.0  │
+│ human-1      │ human          │ 138        │ 1           │ 3        │ 13767.0     │ 17326.0    │ 16656.0  │
+│ prompted-1   │ human-prompted │ 615        │ 1           │ 2        │ 13546.0     │ 19346.0    │ 19346.0  │
+└──────────────┴────────────────┴────────────┴─────────────┴──────────┴─────────────┴────────────┴──────────┘
+active days: days with a heartbeat. hackatime s, wakatime s and wakapi s: what the engine credits
+for all of the subject's heartbeats, the gaps between sessions included.
+96 columns in all: --json or --out FILE has them.
+```
+
+### `cohort outliers`
+
+Each numeric column's outliers, most distant first, with the median beside the value. `--column
+NAME` (repeatable) looks at those columns only and shows how each is spread (the median, the 10th
+and 90th percentile and the MAD); `--z-limit` replaces 3.5. With fewer than 8 subjects nothing can
+be reported, so the command says so and shows the spread of every column, which is all a handful of
+subjects can tell. With 8 or more it says how many columns could not be tested (fewer than 8
+subjects with a value, or a MAD of 0) and `--json` says which.
+
+**A database with one subject is refused**: an outlier is unusual compared with the rest of a
+cohort, and one subject has no rest. A database with none is refused too. A `--z-limit` that is not
+a positive number and a `--column` that is not a numeric column of the table are refused before any
+subject is read.
+
+```text
+$ heartline cohort outliers --column sessions --column heartbeats
+3 subjects, outliers beyond a robust z of 3.5
+An outlier is unusual compared with this cohort and says nothing about why.
+Fewer than 8 subjects say nothing about what is usual, so no outlier is reported. How each column is
+spread:
+┌────────────┬──────────┬────────┬───────┬──────┬─────┐
+│ column     │ subjects │ median │ p10   │ p90  │ mad │
+├────────────┼──────────┼────────┼───────┼──────┼─────┤
+│ sessions   │ 3        │ 3      │ 2.2   │ 4.6  │ 1   │
+│ heartbeats │ 3        │ 615    │ 233.4 │ 4555 │ 477 │
+└────────────┴──────────┴────────┴───────┴──────┴─────┘
+```
+
+### `cohort flags`
+
+Where each flag found evidence, one line per subject and flag with evidence (the pieces of
+evidence, the sessions that hold some and the seconds Hackatime credits inside them), then what else
+could explain each flag that appears. `--flag ID` (repeatable) picks flags. `--sort` takes exactly
+one flag id or exactly one column: anything else is refused, before any subject is read, with the
+choices listed. **There is no rank**: the first line says what the order is, and no number combines
+two flags. `--limit N` shows the first N subjects that have evidence.
+
+```text
+$ heartline cohort flags
+3 subjects, 10 flags checked, in order of subject
+Flags are evidence for a human reviewer, not verdicts.
+┌──────────────┬────────────┬─────────────────────┬──────────┬──────────┬────────────┐
+│ subject      │ label      │ flag                │ evidence │ sessions │ credited s │
+├──────────────┼────────────┼─────────────────────┼──────────┼──────────┼────────────┤
+│ autonomous-1 │ autonomous │ ai_coding_only_time │ 5        │ 5        │ 74245.0    │
+└──────────────┴────────────┴─────────────────────┴──────────┴──────────┴────────────┘
+2 subjects have no evidence of these flags.
+evidence: the pieces of evidence. sessions: the sessions that hold some. credited s: what Hackatime
+credits inside those sessions.
+ai_coding_only_time: could also be: An agent run is ai coding whether or not a person was prompting,
+watching or reviewing it, so this says only that no editor heartbeat carries the session's time.
+```
+
+The listing is for reading. The numbers of every subject and flag, with each flag's settings and
+caveat, are in `--json`.
+
 ## Decisions
 
 - **`active_days` is the number of local calendar days with at least one heartbeat**, in the zone
@@ -134,6 +234,19 @@ look, and nothing about what is there.
   (`sessions.metrics.session_credit`, the same number `heartline sessions` shows). Hackatime is the
   engine whose hours are paid in the program heartline was built for; the other two engines'
   totals are in their own columns.
+- **`--limit` counts subjects and `--out` belongs to `table`.** The listing of `table` and `flags`
+  can be cut to the first N subjects (the ones with evidence, for `flags`), and says how many are
+  left; `--json` and `--out` always hold all of them. Only the table has a file writer, so
+  `outliers` and `flags` are saved with `--json` and a redirect.
+- **`cohort flags` prints one line per subject and flag with evidence, not a column per flag.** Ten
+  flag ids make ten column headers that a terminal folds in the middle of a word, and a row of ten
+  counts invites the reader to add them up. A subject is shown once, with the flags it has evidence
+  of under it, and the subjects with none are counted in one line.
+- **The commands refuse before they compute.** The checks that need no subject (the output name, a
+  limit, a column, a sort, a flag id, a zone, a threshold, a config, a labels file) run first,
+  because the table takes about a second a subject and a typo should not cost minutes. The one
+  refusal that needs the database, a cohort of fewer than two subjects for `outliers`, reads only
+  the list of subjects.
 - **Every registered feature is a column pair.** The table has about 95 columns by default and a
   caller can pass fewer features. Dropping a feature is a decision a reader of the table cannot
   see, so none is dropped by default. The detector's smaller default set (T085) is its own.

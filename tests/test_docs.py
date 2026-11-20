@@ -7,6 +7,7 @@ import pytest
 from typer.testing import CliRunner
 
 from heartline.cli import app
+from synthetic_cohort import import_synthetic
 
 ROOT = Path(__file__).parents[1]
 DOCS = ROOT / "docs"
@@ -15,7 +16,9 @@ BLOCK = re.compile(r"```text\n(\$ heartline [^\n]*)\n(.*?)```", re.DOTALL)
 # The width the example output in the docs was captured at.
 runner = CliRunner(env={"COLUMNS": "130"})
 
-# Each page's commands run against one imported example file under docs/examples/.
+# The cohort page's commands run against three synthetic subjects (`tests/synthetic_cohort.py`),
+# the others' against one imported example file under docs/examples/.
+COHORT = "three synthetic subjects"
 PAGES = {
     "durations.md": "synthetic-day.json",
     "sessions.md": "synthetic-day.json",
@@ -23,6 +26,7 @@ PAGES = {
     "gaps.md": "synthetic-day.json",
     "flags.md": "synthetic-flags.json",
     "cli.md": "synthetic-day.json",
+    "cohort.md": COHORT,
 }
 
 # An example that shows an error ends with a non-zero exit status, which the page says.
@@ -41,6 +45,8 @@ def database(tmp_path_factory):
     made = {}
 
     def imported(name: str) -> Path:
+        if name == COHORT and name not in made:
+            made[name] = import_synthetic(folder / "cohort.duckdb")
         if name not in made:
             db = folder / f"{name}.duckdb"
             source = DOCS / "examples" / name
@@ -62,6 +68,7 @@ def test_the_pages_have_the_examples_they_show():
         "gaps.md": 1,
         "flags.md": 2,
         "cli.md": 3,
+        "cohort.md": 3,
     }
 
 
