@@ -106,13 +106,36 @@ def build_flag_report(
     subject = resolve_subject(con, subject)
     with (
         subject_relation(con, subject) as relation,
-        _inputs(con, relation, flags, params, threshold_s) as rows_of,
+        flag_evidence(con, relation, flags, settings, params, threshold_s) as found,
     ):
         results = [
-            _evaluate(con, flag, rows_of(flag), used, limit, span)
-            for flag, used in zip(flags, settings, strict=True)
+            _summarise(flag, used, evidence, limit, span)
+            for flag, used, evidence in zip(flags, settings, found, strict=True)
         ]
     return FlagReport(subject, results, params.scope, params.window, params.tz, threshold_s, span)
+
+
+@contextmanager
+def flag_evidence(
+    con: duckdb.DuckDBPyConnection,
+    relation: str,
+    flags: list[Flag],
+    settings: list[dict[str, float]],
+    params: EngineParams,
+    threshold_s: float = DEFAULT_THRESHOLD_S,
+) -> Iterator[list[duckdb.DuckDBPyRelation]]:
+    """Each flag's evidence as a lazy relation with `EVIDENCE_COLUMNS`, in the order of `flags`
+    (`settings[i]` is `flags[i].settings(...)`), over `relation`, a view of one subject's
+    heartbeats (`durations.report.subject_relation`). Nothing is fetched, so a caller can count or
+    join the evidence in SQL instead of holding every row. Read the relations while the block is
+    open: flags that share a table of rows drop it when it ends. Raises ValueError for a flag whose
+    SQL returns other columns."""
+    check_threshold(threshold_s)
+    with _inputs(con, relation, flags, params, threshold_s) as rows_of:
+        yield [
+            _found(con, flag, rows_of(flag), used)
+            for flag, used in zip(flags, settings, strict=True)
+        ]
 
 
 @contextmanager
@@ -148,17 +171,22 @@ def stored_columns_named(flags: list[Flag], stored: list[str]) -> list[str]:
     return [column for column in stored if column in words or column in ("seq", "time")]
 
 
-def _evaluate(
-    con: duckdb.DuckDBPyConnection,
-    flag: Flag,
-    rows: str,
-    settings: dict[str, float],
-    limit: int,
-    span: tuple[float, float] | None,
-) -> FlagResult:
+def _found(
+    con: duckdb.DuckDBPyConnection, flag: Flag, rows: str, settings: dict[str, float]
+) -> duckdb.DuckDBPyRelation:
     found = con.sql(flag.query(rows, settings))
     if tuple(found.columns) != EVIDENCE_COLUMNS:
         raise ValueError(f"flag {flag.id} returns {found.columns}, not {EVIDENCE_COLUMNS}")
+    return found
+
+
+def _summarise(
+    flag: Flag,
+    settings: dict[str, float],
+    found: duckdb.DuckDBPyRelation,
+    limit: int,
+    span: tuple[float, float] | None,
+) -> FlagResult:
     if span is not None:
         found = found.filter(f"start_time >= {span[0]!r} AND start_time <= {span[1]!r}")
     ((count,),) = found.aggregate("count(*)").fetchall()
