@@ -35,7 +35,7 @@ Read these in order to get caught up:
 
 27. [robustness.md](robustness.md): every place the code reads bytes or text that somebody else wrote, with the test that holds each and the property it holds (a corrupt zip, a value nested a thousand levels deep, a file cut at any byte), what the audit found and fixed, and the known limits. Its table is checked against the source and the tests by `tests/robustness/test_table.py`. Written by T074.
 
-28. [cohort.md](cohort.md): the cohort table, one row per subject: its columns (the facts, each engine's total, the median and 90th percentile of every feature over the subject's sessions, and per flag the sessions with evidence and the credit inside them), what `active_days` counts, why no column combines two flags and why the table is raw. Its column tables are checked against the code by `tests/cohort/test_doc.py`. Written by T078, extended by T079 and T080.
+28. [cohort.md](cohort.md): the cohort table, one row per subject: its columns (the facts, each engine's total, the median and 90th percentile of every feature over the subject's sessions, and per flag the sessions with evidence and the credit inside them), what `active_days` counts, why no column combines two flags and why the table is raw. Its column tables are checked against the code by `tests/cohort/test_doc.py`. Written by T078, extended by T079, T080 and T080a (the `heartline cohort` commands, with three examples run by `tests/test_docs.py`).
 
 The documentation site is built from this folder with `uv run sphinx-build -W --keep-going -b html docs site` (T063, decisions.md). `index.md` is its home page and holds the table of contents; this file is the same list in reading order, for GitHub, and a test fails when a page is in neither.
 
