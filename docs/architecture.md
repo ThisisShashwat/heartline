@@ -153,7 +153,7 @@ src/heartline/
   flags/             {evaluate, registry, report, thresholds}  rules/
   flags/rules/       {activity, clock, timing}
   privacy/           {export, fields, pseudonymize, salt, scan, sessions, tables, useragent}
-  cohort/            {columns, subject, table}
+  cohort/            {columns, subject, table, write}
                      one row per subject (T078): its facts, each engine's total, the median and 90th percentile of each feature over its sessions and, per flag, the sessions with evidence and the credit inside them
   report/            {build, document, format, html, limits, markdown, markup, model, prose, redact, style, svg}
                      the reviewer's report as one typed object, built from the builders below it (T069), written once as a document of sentences and tables (prose, document) that two renderers format: Markdown, and one HTML file with inline SVG figures and a policy that forbids everything but its own style (html, svg, style, markup; T071)
