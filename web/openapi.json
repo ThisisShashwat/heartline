@@ -1089,10 +1089,729 @@
           }
         }
       }
+    },
+    "/api/cohort": {
+      "get": {
+        "summary": "Cohort",
+        "description": "What `heartline cohort table --json` prints without the feature columns, with the thresholds\nand flag settings the flags have by default (the API has no `heartline.toml`). Each subject\ncosts about half a second.",
+        "operationId": "cohort",
+        "parameters": [
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Start of the window, epoch seconds, included.",
+              "title": "Since"
+            },
+            "description": "Start of the window, epoch seconds, included."
+          },
+          {
+            "name": "until",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "End of the window, epoch seconds, not included.",
+              "title": "Until"
+            },
+            "description": "End of the window, epoch seconds, not included."
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "IANA zone the active days are counted in.",
+              "default": "UTC",
+              "title": "Tz"
+            },
+            "description": "IANA zone the active days are counted in."
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Which heartbeats count: all, coding_only, ...",
+              "default": "all",
+              "title": "Scope"
+            },
+            "description": "Which heartbeats count: all, coding_only, ..."
+          },
+          {
+            "name": "threshold",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Seconds without a heartbeat that end a session.",
+              "default": 900.0,
+              "title": "Threshold"
+            },
+            "description": "Seconds without a heartbeat that end a session."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "One column of the table, largest first (a subject with no value last), or one flag id, the subject with the most sessions of its evidence first. By subject name when left out. There is no rank.",
+              "title": "Sort"
+            },
+            "description": "One column of the table, largest first (a subject with no value last), or one flag id, the subject with the most sessions of its evidence first. By subject name when left out. There is no rank."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cohort"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cohort/outliers": {
+      "get": {
+        "summary": "Cohort Outliers",
+        "description": "What `heartline cohort outliers --json` prints, over the table `/api/cohort` has (no\nfeature columns). A cohort of none or one subject is a 400, and fewer than 8 subjects with a\nvalue say nothing about what is usual, so the answer gives each column's spread and no outlier\n(`note` says so).",
+        "operationId": "cohort_outliers",
+        "parameters": [
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Start of the window, epoch seconds, included.",
+              "title": "Since"
+            },
+            "description": "Start of the window, epoch seconds, included."
+          },
+          {
+            "name": "until",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "End of the window, epoch seconds, not included.",
+              "title": "Until"
+            },
+            "description": "End of the window, epoch seconds, not included."
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "IANA zone the active days are counted in.",
+              "default": "UTC",
+              "title": "Tz"
+            },
+            "description": "IANA zone the active days are counted in."
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Which heartbeats count: all, coding_only, ...",
+              "default": "all",
+              "title": "Scope"
+            },
+            "description": "Which heartbeats count: all, coding_only, ..."
+          },
+          {
+            "name": "threshold",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Seconds without a heartbeat that end a session.",
+              "default": 900.0,
+              "title": "Threshold"
+            },
+            "description": "Seconds without a heartbeat that end a session."
+          },
+          {
+            "name": "column",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Repeatable numeric column. Every numeric column when left out.",
+              "title": "Column"
+            },
+            "description": "Repeatable numeric column. Every numeric column when left out."
+          },
+          {
+            "name": "z_limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "description": "How far from the median, in robust z, is an outlier.",
+              "default": 3.5,
+              "title": "Z Limit"
+            },
+            "description": "How far from the median, in robust z, is an outlier."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CohortOutliers"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cohort/flags": {
+      "get": {
+        "summary": "Cohort Flags",
+        "description": "What `heartline cohort flags --json` prints: for every subject and flag the pieces of\nevidence, the sessions that hold some and the Hackatime credit inside them, with each flag's\ncaveat. Each subject costs about half a second.",
+        "operationId": "cohort_flags",
+        "parameters": [
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Start of the window, epoch seconds, included.",
+              "title": "Since"
+            },
+            "description": "Start of the window, epoch seconds, included."
+          },
+          {
+            "name": "until",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "End of the window, epoch seconds, not included.",
+              "title": "Until"
+            },
+            "description": "End of the window, epoch seconds, not included."
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "IANA zone the active days are counted in.",
+              "default": "UTC",
+              "title": "Tz"
+            },
+            "description": "IANA zone the active days are counted in."
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Which heartbeats count: all, coding_only, ...",
+              "default": "all",
+              "title": "Scope"
+            },
+            "description": "Which heartbeats count: all, coding_only, ..."
+          },
+          {
+            "name": "threshold",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Seconds without a heartbeat that end a session.",
+              "default": 900.0,
+              "title": "Threshold"
+            },
+            "description": "Seconds without a heartbeat that end a session."
+          },
+          {
+            "name": "flag",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Repeatable flag id. Every flag when left out.",
+              "title": "Flag"
+            },
+            "description": "Repeatable flag id. Every flag when left out."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Exactly one flag id (the most sessions of its evidence first) or exactly one column of the answer. By subject name when left out. There is no rank.",
+              "title": "Sort"
+            },
+            "description": "Exactly one flag id (the most sessions of its evidence first) or exactly one column of the answer. By subject name when left out. There is no rank."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CohortFlags"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "Cohort": {
+        "properties": {
+          "note": {
+            "type": "string",
+            "title": "Note"
+          },
+          "session_threshold_s": {
+            "type": "number",
+            "title": "Session Threshold S"
+          },
+          "tz": {
+            "type": "string",
+            "title": "Tz"
+          },
+          "scope": {
+            "type": "string",
+            "title": "Scope"
+          },
+          "window": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window"
+          },
+          "sort": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sort"
+          },
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/CohortColumn"
+            },
+            "type": "array",
+            "title": "Columns"
+          },
+          "rows": {
+            "items": {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "note",
+          "session_threshold_s",
+          "tz",
+          "scope",
+          "window",
+          "sort",
+          "columns",
+          "rows"
+        ],
+        "title": "Cohort",
+        "description": "The cohort table without its feature columns: a row for every subject that has heartbeats.\nThe columns are `heartline cohort table --json`'s, the facts, each engine's credit and, per\nflag, the sessions with evidence and the credit inside them. A flag is evidence for a reviewer,\nnever a verdict, and no column combines two of them."
+      },
+      "CohortColumn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "dtype": {
+            "type": "string",
+            "title": "Dtype"
+          },
+          "definition": {
+            "type": "string",
+            "title": "Definition"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "dtype",
+          "definition"
+        ],
+        "title": "CohortColumn"
+      },
+      "CohortFlagInfo": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "caveat": {
+            "type": "string",
+            "title": "Caveat"
+          },
+          "settings": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Settings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "description",
+          "caveat",
+          "settings"
+        ],
+        "title": "CohortFlagInfo"
+      },
+      "CohortFlags": {
+        "properties": {
+          "note": {
+            "type": "string",
+            "title": "Note"
+          },
+          "sort": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sort"
+          },
+          "flags": {
+            "items": {
+              "$ref": "#/components/schemas/CohortFlagInfo"
+            },
+            "type": "array",
+            "title": "Flags"
+          },
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/CohortColumn"
+            },
+            "type": "array",
+            "title": "Columns"
+          },
+          "subjects": {
+            "items": {
+              "$ref": "#/components/schemas/SubjectFlags"
+            },
+            "type": "array",
+            "title": "Subjects"
+          }
+        },
+        "type": "object",
+        "required": [
+          "note",
+          "sort",
+          "flags",
+          "columns",
+          "subjects"
+        ],
+        "title": "CohortFlags",
+        "description": "What `heartline cohort flags --json` prints. A flag is evidence for a reviewer with an\ninnocent explanation beside it, never a verdict; no column combines two flags."
+      },
+      "CohortOutliers": {
+        "properties": {
+          "note": {
+            "type": "string",
+            "title": "Note"
+          },
+          "limit": {
+            "type": "number",
+            "title": "Limit"
+          },
+          "min_subjects": {
+            "type": "integer",
+            "title": "Min Subjects"
+          },
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/ColumnSpread"
+            },
+            "type": "array",
+            "title": "Columns"
+          }
+        },
+        "type": "object",
+        "required": [
+          "note",
+          "limit",
+          "min_subjects",
+          "columns"
+        ],
+        "title": "CohortOutliers",
+        "description": "What `heartline cohort outliers --json` prints. An outlier is unusual compared with this\ncohort and says nothing about why."
+      },
+      "ColumnSpread": {
+        "properties": {
+          "column": {
+            "type": "string",
+            "title": "Column"
+          },
+          "subjects": {
+            "type": "integer",
+            "title": "Subjects"
+          },
+          "median": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median"
+          },
+          "p10": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P10"
+          },
+          "p90": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P90"
+          },
+          "mad": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mad"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "outliers": {
+            "items": {
+              "$ref": "#/components/schemas/OutlierRow"
+            },
+            "type": "array",
+            "title": "Outliers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "column",
+          "subjects",
+          "median",
+          "p10",
+          "p90",
+          "mad",
+          "note",
+          "outliers"
+        ],
+        "title": "ColumnSpread"
+      },
       "Count": {
         "properties": {
           "value": {
@@ -1274,6 +1993,29 @@
           "value"
         ],
         "title": "FeatureValue"
+      },
+      "FlagCount": {
+        "properties": {
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          },
+          "sessions": {
+            "type": "integer",
+            "title": "Sessions"
+          },
+          "credited_s": {
+            "type": "number",
+            "title": "Credited S"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rows",
+          "sessions",
+          "credited_s"
+        ],
+        "title": "FlagCount"
       },
       "FlagEvidence": {
         "properties": {
@@ -1769,6 +2511,29 @@
         ],
         "title": "Matching",
         "description": "Predicted heartbeats against the observed `ai coding` ones of the window, paired one to one\nby type and entity and by time within the tolerance."
+      },
+      "OutlierRow": {
+        "properties": {
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "z": {
+            "type": "number",
+            "title": "Z"
+          }
+        },
+        "type": "object",
+        "required": [
+          "subject",
+          "value",
+          "z"
+        ],
+        "title": "OutlierRow"
       },
       "Run": {
         "properties": {
@@ -2424,6 +3189,39 @@
           "last"
         ],
         "title": "Subject"
+      },
+      "SubjectFlags": {
+        "properties": {
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "flags": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FlagCount"
+            },
+            "type": "object",
+            "title": "Flags"
+          }
+        },
+        "type": "object",
+        "required": [
+          "subject",
+          "label",
+          "flags"
+        ],
+        "title": "SubjectFlags"
       },
       "Summary": {
         "properties": {

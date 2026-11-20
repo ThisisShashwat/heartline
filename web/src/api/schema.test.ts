@@ -24,5 +24,8 @@ it("has a path for every endpoint the API serves", () => {
     "/api/flags",
     "/api/runs",
     "/api/runs/validation",
+    "/api/cohort",
+    "/api/cohort/outliers",
+    "/api/cohort/flags",
   ]);
 });

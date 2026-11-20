@@ -15,6 +15,7 @@ import duckdb
 import pytest
 from typer.testing import CliRunner
 
+from closeness import close
 from heartline.cli import app
 from heartline.cohort.columns import cohort_columns
 from heartline.cohort.evidence import EvidenceTable, FlagInfo, SubjectEvidence, build_evidence_table
@@ -59,21 +60,6 @@ def library(small):
     """The cohort table and the evidence table of the same database, default options."""
     with connect(small, read_only=True) as con:
         return build_cohort_table(con, EngineParams()), build_evidence_table(con, EngineParams())
-
-
-def close(actual, expected) -> bool:
-    """`actual` is `expected` with every float equal to a billionth. Two runs over one database add
-    a session's floats in the order the join gives them, which can differ in the last bits (run 025
-    found the same in the feature table), so JSON text of two runs is not compared as text."""
-    if isinstance(expected, dict):
-        same = actual.keys() == expected.keys()
-        return same and all(close(actual[key], expected[key]) for key in expected)
-    if isinstance(expected, list):
-        pairs = zip(actual, expected, strict=True) if len(actual) == len(expected) else None
-        return pairs is not None and all(close(a, e) for a, e in pairs)
-    if isinstance(expected, float):
-        return actual == pytest.approx(expected, rel=1e-9, abs=1e-9)
-    return actual == expected
 
 
 def cells(output: str, name: str) -> list[str]:

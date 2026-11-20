@@ -20,26 +20,25 @@ TABLE = "cohort"
 FORMATS = (".json", ".parquet")
 
 
-def render_json(table: CohortTable) -> str:
-    """The table as JSON: the columns with their definitions, what it was made with and the rows
-    as objects keyed by column name. A NULL is `null`."""
+def as_dict(table: CohortTable) -> dict:
+    """The table as plain data for JSON: the columns with their definitions, what it was made with
+    and the rows as objects keyed by column name. A NULL is `None`."""
     names = [column.name for column in table.columns]
-    return json.dumps(
-        {
-            "heartline_version": __version__,
-            "feature_version": table.feature_version,
-            "session_threshold_s": table.threshold_s,
-            "tz": table.params.tz,
-            "scope": table.params.scope,
-            "window": None
-            if table.params.window is None
-            else [_bound(e) for e in table.params.window],
-            "columns": _columns(table),
-            "rows": [dict(zip(names, row, strict=True)) for row in table.rows],
-        },
-        indent=2,
-        allow_nan=False,
-    )
+    return {
+        "heartline_version": __version__,
+        "feature_version": table.feature_version,
+        "session_threshold_s": table.threshold_s,
+        "tz": table.params.tz,
+        "scope": table.params.scope,
+        "window": None if table.params.window is None else [_bound(e) for e in table.params.window],
+        "columns": _columns(table),
+        "rows": [dict(zip(names, row, strict=True)) for row in table.rows],
+    }
+
+
+def render_json(table: CohortTable) -> str:
+    """`as_dict(table)` as JSON text, indented."""
+    return json.dumps(as_dict(table), indent=2, allow_nan=False)
 
 
 def check_target(path: Path, overwrite: bool = False) -> None:

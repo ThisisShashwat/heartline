@@ -7,6 +7,7 @@ from typing import Annotated
 from fastapi import Query
 from pydantic import BaseModel, ConfigDict, Field
 
+from heartline.cohort.outliers import DEFAULT_LIMIT as DEFAULT_Z_LIMIT
 from heartline.durations.base import EngineParams, check_zone
 from heartline.flags.evaluate import DEFAULT_LIMIT
 from heartline.sessions.sessionize import DEFAULT_THRESHOLD_S
@@ -30,13 +31,16 @@ class Selection(BaseModel):
     ) -> EngineParams:
         """Raises ValueError for a zone or a scope that does not exist."""
         check_zone(self.tz)
-        window = None
-        if self.since is not None or self.until is not None:
-            window = (
-                -math.inf if self.since is None else self.since,
-                math.inf if self.until is None else self.until,
-            )
-        return EngineParams(timeout_s, group_by, self.tz, window, self.scope)
+        return EngineParams(
+            timeout_s, group_by, self.tz, _window(self.since, self.until), self.scope
+        )
+
+
+def _window(since: float | None, until: float | None) -> tuple[float, float] | None:
+    """`[since, until)` with an open side as infinity, None for no window at all."""
+    if since is None and until is None:
+        return None
+    return (-math.inf if since is None else since, math.inf if until is None else until)
 
 
 class HeartbeatsQuery(Selection):
@@ -90,6 +94,55 @@ class FeaturesQuery(Selection):
     )
 
 
+class CohortWindow(BaseModel):
+    """What every subject of a cohort is looked at with. There is no `subject`: the cohort is all
+    of them, and a parameter the endpoint does not have is a 422."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    since: float | None = Field(None, description="Start of the window, epoch seconds, included.")
+    until: float | None = Field(None, description="End of the window, epoch seconds, not included.")
+    tz: str = Field("UTC", description="IANA zone the active days are counted in.")
+    scope: str = Field("all", description="Which heartbeats count: all, coding_only, ...")
+    threshold: float = Field(
+        DEFAULT_THRESHOLD_S, gt=0, description="Seconds without a heartbeat that end a session."
+    )
+
+    def engine_params(self) -> EngineParams:
+        """Raises ValueError for a zone or a scope that does not exist."""
+        check_zone(self.tz)
+        return EngineParams(tz=self.tz, window=_window(self.since, self.until), scope=self.scope)
+
+
+class CohortQuery(CohortWindow):
+    sort: str | None = Field(
+        None,
+        description="One column of the table, largest first (a subject with no value last), or "
+        "one flag id, the subject with the most sessions of its evidence first. By subject name "
+        "when left out. There is no rank.",
+    )
+
+
+class OutliersQuery(CohortWindow):
+    column: list[str] | None = Field(
+        None, description="Repeatable numeric column. Every numeric column when left out."
+    )
+    z_limit: float = Field(
+        DEFAULT_Z_LIMIT, description="How far from the median, in robust z, is an outlier."
+    )
+
+
+class CohortFlagsQuery(CohortWindow):
+    flag: list[str] | None = Field(
+        None, description="Repeatable flag id. Every flag when left out."
+    )
+    sort: str | None = Field(
+        None,
+        description="Exactly one flag id (the most sessions of its evidence first) or exactly one "
+        "column of the answer. By subject name when left out. There is no rank.",
+    )
+
+
 class RunsQuery(BaseModel):
     """Which subjects hold the observed and the predicted heartbeats of the runs, and how to credit
     them. A run decides its own window, so there is no `since` or `until`."""
@@ -135,5 +188,8 @@ SessionsParams = Annotated[SessionsQuery, Query()]
 DurationsParams = Annotated[DurationsQuery, Query()]
 FlagsParams = Annotated[FlagsQuery, Query()]
 FeaturesParams = Annotated[FeaturesQuery, Query()]
+CohortParams = Annotated[CohortQuery, Query()]
+OutliersParams = Annotated[OutliersQuery, Query()]
+CohortFlagsParams = Annotated[CohortFlagsQuery, Query()]
 RunsParams = Annotated[RunsQuery, Query()]
 ValidationParams = Annotated[ValidationQuery, Query()]

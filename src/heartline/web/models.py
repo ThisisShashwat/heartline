@@ -184,6 +184,85 @@ class SessionFeatures(BaseModel):
     features: list[FeatureValue]
 
 
+class CohortColumn(BaseModel):
+    name: str
+    dtype: str  # VARCHAR, BIGINT or DOUBLE
+    definition: str  # one sentence, including what a null means
+
+
+class Cohort(BaseModel):
+    """The cohort table without its feature columns: a row for every subject that has heartbeats.
+    The columns are `heartline cohort table --json`'s, the facts, each engine's credit and, per
+    flag, the sessions with evidence and the credit inside them. A flag is evidence for a reviewer,
+    never a verdict, and no column combines two of them."""
+
+    note: str  # the fixed sentence saying so
+    session_threshold_s: float
+    tz: str  # what the active days were counted in
+    scope: str
+    window: list[float | None] | None  # [since, until), null on an open side, null for no window
+    sort: str | None  # what the rows are in the order of, null for subject name
+    columns: list[CohortColumn]
+    rows: list[dict[str, str | int | float | None]]  # a value per column name, null for none
+
+
+class OutlierRow(BaseModel):
+    subject: str
+    value: float
+    z: float  # the robust z, negative below the median
+
+
+class ColumnSpread(BaseModel):
+    column: str
+    subjects: int  # how many subjects have a value
+    median: float | None  # null when no subject has a value
+    p10: float | None
+    p90: float | None
+    mad: float | None
+    note: str | None  # why no outlier is reported, null when the test was made
+    outliers: list[OutlierRow]  # the most distant first
+
+
+class CohortOutliers(BaseModel):
+    """What `heartline cohort outliers --json` prints. An outlier is unusual compared with this
+    cohort and says nothing about why."""
+
+    note: str  # the fixed sentence saying so
+    limit: float  # the robust z beyond which a subject is an outlier
+    min_subjects: int  # fewer subjects with a value than this say nothing about usual
+    columns: list[ColumnSpread]
+
+
+class CohortFlagInfo(BaseModel):
+    id: str
+    description: str  # what the evidence rows show
+    caveat: str  # what else could explain them
+    settings: dict[str, float]  # every parameter with the value that was used
+
+
+class FlagCount(BaseModel):
+    rows: int  # pieces of evidence
+    sessions: int  # the sessions that hold at least one
+    credited_s: float  # the Hackatime credit inside those sessions
+
+
+class SubjectFlags(BaseModel):
+    subject: str
+    label: str | None
+    flags: dict[str, FlagCount]  # by flag id, in the order of `CohortFlags.flags`
+
+
+class CohortFlags(BaseModel):
+    """What `heartline cohort flags --json` prints. A flag is evidence for a reviewer with an
+    innocent explanation beside it, never a verdict; no column combines two flags."""
+
+    note: str  # the fixed sentence saying so
+    sort: str | None
+    flags: list[CohortFlagInfo]  # every flag asked for, those with no evidence anywhere too
+    columns: list[CohortColumn]
+    subjects: list[SubjectFlags]  # every subject that has heartbeats, in the order of `sort`
+
+
 class RunCredit(BaseModel):
     heartbeats: int  # in the run's window, after the scope
     credited_s: dict[str, float]  # per engine

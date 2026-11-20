@@ -13,6 +13,7 @@ from heartline.store.connect import connect
 from heartline.store.migrate import has_schema_version
 from heartline.web.frontend import BUNDLED, has_frontend, serve_frontend
 from heartline.web.routes import (
+    cohort,
     database,
     durations,
     features,
@@ -58,6 +59,7 @@ def create_app(db: Path, frontend: Path = BUNDLED) -> FastAPI:
         features.router,
         flags.router,
         runs.router,
+        cohort.router,
     ):
         app.include_router(router)
     if has_frontend(frontend):

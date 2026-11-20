@@ -219,10 +219,177 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cohort": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cohort
+         * @description What `heartline cohort table --json` prints without the feature columns, with the thresholds
+         *     and flag settings the flags have by default (the API has no `heartline.toml`). Each subject
+         *     costs about half a second.
+         */
+        get: operations["cohort"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cohort/outliers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cohort Outliers
+         * @description What `heartline cohort outliers --json` prints, over the table `/api/cohort` has (no
+         *     feature columns). A cohort of none or one subject is a 400, and fewer than 8 subjects with a
+         *     value say nothing about what is usual, so the answer gives each column's spread and no outlier
+         *     (`note` says so).
+         */
+        get: operations["cohort_outliers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cohort/flags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cohort Flags
+         * @description What `heartline cohort flags --json` prints: for every subject and flag the pieces of
+         *     evidence, the sessions that hold some and the Hackatime credit inside them, with each flag's
+         *     caveat. Each subject costs about half a second.
+         */
+        get: operations["cohort_flags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * Cohort
+         * @description The cohort table without its feature columns: a row for every subject that has heartbeats.
+         *     The columns are `heartline cohort table --json`'s, the facts, each engine's credit and, per
+         *     flag, the sessions with evidence and the credit inside them. A flag is evidence for a reviewer,
+         *     never a verdict, and no column combines two of them.
+         */
+        Cohort: {
+            /** Note */
+            note: string;
+            /** Session Threshold S */
+            session_threshold_s: number;
+            /** Tz */
+            tz: string;
+            /** Scope */
+            scope: string;
+            /** Window */
+            window: (number | null)[] | null;
+            /** Sort */
+            sort: string | null;
+            /** Columns */
+            columns: components["schemas"]["CohortColumn"][];
+            /** Rows */
+            rows: {
+                [key: string]: string | number | null;
+            }[];
+        };
+        /** CohortColumn */
+        CohortColumn: {
+            /** Name */
+            name: string;
+            /** Dtype */
+            dtype: string;
+            /** Definition */
+            definition: string;
+        };
+        /** CohortFlagInfo */
+        CohortFlagInfo: {
+            /** Id */
+            id: string;
+            /** Description */
+            description: string;
+            /** Caveat */
+            caveat: string;
+            /** Settings */
+            settings: {
+                [key: string]: number;
+            };
+        };
+        /**
+         * CohortFlags
+         * @description What `heartline cohort flags --json` prints. A flag is evidence for a reviewer with an
+         *     innocent explanation beside it, never a verdict; no column combines two flags.
+         */
+        CohortFlags: {
+            /** Note */
+            note: string;
+            /** Sort */
+            sort: string | null;
+            /** Flags */
+            flags: components["schemas"]["CohortFlagInfo"][];
+            /** Columns */
+            columns: components["schemas"]["CohortColumn"][];
+            /** Subjects */
+            subjects: components["schemas"]["SubjectFlags"][];
+        };
+        /**
+         * CohortOutliers
+         * @description What `heartline cohort outliers --json` prints. An outlier is unusual compared with this
+         *     cohort and says nothing about why.
+         */
+        CohortOutliers: {
+            /** Note */
+            note: string;
+            /** Limit */
+            limit: number;
+            /** Min Subjects */
+            min_subjects: number;
+            /** Columns */
+            columns: components["schemas"]["ColumnSpread"][];
+        };
+        /** ColumnSpread */
+        ColumnSpread: {
+            /** Column */
+            column: string;
+            /** Subjects */
+            subjects: number;
+            /** Median */
+            median: number | null;
+            /** P10 */
+            p10: number | null;
+            /** P90 */
+            p90: number | null;
+            /** Mad */
+            mad: number | null;
+            /** Note */
+            note: string | null;
+            /** Outliers */
+            outliers: components["schemas"]["OutlierRow"][];
+        };
         /** Count */
         Count: {
             /** Value */
@@ -284,6 +451,15 @@ export interface components {
             definition: string;
             /** Value */
             value: number | null;
+        };
+        /** FlagCount */
+        FlagCount: {
+            /** Rows */
+            rows: number;
+            /** Sessions */
+            sessions: number;
+            /** Credited S */
+            credited_s: number;
         };
         /** FlagEvidence */
         FlagEvidence: {
@@ -441,6 +617,15 @@ export interface components {
             precision: number | null;
             /** Recall */
             recall: number | null;
+        };
+        /** OutlierRow */
+        OutlierRow: {
+            /** Subject */
+            subject: string;
+            /** Value */
+            value: number;
+            /** Z */
+            z: number;
         };
         /** Run */
         Run: {
@@ -638,6 +823,17 @@ export interface components {
             first: number;
             /** Last */
             last: number;
+        };
+        /** SubjectFlags */
+        SubjectFlags: {
+            /** Subject */
+            subject: string;
+            /** Label */
+            label: string | null;
+            /** Flags */
+            flags: {
+                [key: string]: components["schemas"]["FlagCount"];
+            };
         };
         /** Summary */
         Summary: {
@@ -1057,6 +1253,136 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunsValidation"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cohort: {
+        parameters: {
+            query?: {
+                /** @description Start of the window, epoch seconds, included. */
+                since?: number | null;
+                /** @description End of the window, epoch seconds, not included. */
+                until?: number | null;
+                /** @description IANA zone the active days are counted in. */
+                tz?: string;
+                /** @description Which heartbeats count: all, coding_only, ... */
+                scope?: string;
+                /** @description Seconds without a heartbeat that end a session. */
+                threshold?: number;
+                /** @description One column of the table, largest first (a subject with no value last), or one flag id, the subject with the most sessions of its evidence first. By subject name when left out. There is no rank. */
+                sort?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cohort"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cohort_outliers: {
+        parameters: {
+            query?: {
+                /** @description Start of the window, epoch seconds, included. */
+                since?: number | null;
+                /** @description End of the window, epoch seconds, not included. */
+                until?: number | null;
+                /** @description IANA zone the active days are counted in. */
+                tz?: string;
+                /** @description Which heartbeats count: all, coding_only, ... */
+                scope?: string;
+                /** @description Seconds without a heartbeat that end a session. */
+                threshold?: number;
+                /** @description Repeatable numeric column. Every numeric column when left out. */
+                column?: string[] | null;
+                /** @description How far from the median, in robust z, is an outlier. */
+                z_limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CohortOutliers"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cohort_flags: {
+        parameters: {
+            query?: {
+                /** @description Start of the window, epoch seconds, included. */
+                since?: number | null;
+                /** @description End of the window, epoch seconds, not included. */
+                until?: number | null;
+                /** @description IANA zone the active days are counted in. */
+                tz?: string;
+                /** @description Which heartbeats count: all, coding_only, ... */
+                scope?: string;
+                /** @description Seconds without a heartbeat that end a session. */
+                threshold?: number;
+                /** @description Repeatable flag id. Every flag when left out. */
+                flag?: string[] | null;
+                /** @description Exactly one flag id (the most sessions of its evidence first) or exactly one column of the answer. By subject name when left out. There is no rank. */
+                sort?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CohortFlags"];
                 };
             };
             /** @description Validation Error */
