@@ -45,6 +45,7 @@ PAGES = [
     "flags",
     "features",
     "privacy",
+    "report",
     "dashboard",
 ]
 
@@ -76,10 +77,23 @@ MANUAL = {
     "uv run ruff check .": "a gate of the standing rules, run before every commit",
     "uv run ruff format --check .": "a gate of the standing rules, run before every commit",
     "npm --prefix web test": "the frontend suite, a gate of the standing rules",
+    # The steps of docs/reviewing.md that need a real export of the runs' window (T034b).
+    "heartline import run-window.json --subject observed --db real.duckdb": "needs a real export",
+    "heartline transcripts predict ~/.claude/projects --subject predicted --db real.duckdb": (
+        "reads the transcripts under the author's own ~/.claude"
+    ),
+    "heartline runs load runs.jsonl --db real.duckdb": "needs the real export loaded first",
+    "heartline runs validate --observed observed --predicted predicted --db real.duckdb": (
+        "needs the real export and the predicted transcripts; tests/commands/test_runs.py runs it "
+        "on the fixture runs"
+    ),
 }
 
 # An example that shows an error ends with a non-zero status, which its page says.
-STATUS = {}
+STATUS = {
+    # The guide's small export has five rows that do not import, so its total is not the file's.
+    "heartline verify export.json": 1,
+}
 
 # The width the output on the pages was captured at.
 runner = CliRunner(env={"COLUMNS": "130"})
@@ -135,6 +149,8 @@ def collect() -> list[Item]:
     items = []
     for page in PAGES:
         items += items_of(f"guide/{page}.md", (GUIDE / f"{page}.md").read_text(encoding="utf-8"))
+    # The reviewer's page is outside the guide and works in the guide's folder, on its data.
+    items += items_of("reviewing.md", (DOCS / "reviewing.md").read_text(encoding="utf-8"))
     return items + items_of("README.md", (ROOT / "README.md").read_text(encoding="utf-8"))
 
 
@@ -234,7 +250,25 @@ def test_the_wheel_the_install_page_names_is_this_version():
     assert f"heartline-{VERSION}-py3-none-any.whl" in text
 
 
-@pytest.mark.parametrize("document", ["README.md", *(f"guide/{p}.md" for p in PAGES)])
+def test_the_first_screen_the_report_page_shows_is_the_one_a_report_opens_with(tmp_path):
+    """The page quotes the top of the report of the guide's `demo` data, up to the first section.
+    Made here the way the guide makes it, so that the quotation cannot drift from the report."""
+    shown = re.search(r"```markdown\n(.*?)```", (GUIDE / "report.md").read_text("utf-8"), re.S)[1]
+    made, db, out = tmp_path / "demo.json", tmp_path / "demo.duckdb", tmp_path / "report.md"
+    steps = [
+        ["synth", "--out", str(made), "--days", "14"],
+        ["import", str(made), "--subject", "demo", "--db", str(db)],
+        ["report", "--subject", "demo", "--db", str(db), "--out", str(out), "--format", "md"],
+    ]
+    for step in steps:
+        result = runner.invoke(app, step)
+        assert result.exit_code == 0, result.output
+    assert shown.rstrip() == out.read_text(encoding="utf-8").split("\n## ")[0].rstrip()
+
+
+@pytest.mark.parametrize(
+    "document", ["README.md", "reviewing.md", *(f"guide/{p}.md" for p in PAGES)]
+)
 def test_every_relative_link_names_a_file_that_exists(document):
     path = (ROOT if document == "README.md" else DOCS) / document
     text = path.read_text(encoding="utf-8")

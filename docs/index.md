@@ -21,7 +21,9 @@ guide/sessions
 guide/flags
 guide/features
 guide/privacy
+guide/report
 guide/dashboard
+reviewing
 ```
 
 ```{toctree}

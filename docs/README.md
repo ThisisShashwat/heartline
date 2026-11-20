@@ -31,6 +31,8 @@ Read these in order to get caught up:
 
 25. [transcript-check.md](transcript-check.md): the scheduler's first run of heartline on this repository's own transcripts (2026-11-20): the predicted Hackatime credit of each run, 82 percent of 21 hours, and how to read it. A prediction, not a comparison with observed data. Added by the scheduler; indexed by run 021.
 
+26. [reviewing.md](reviewing.md): for the person who reviews hours and the person who holds a real export for the first time: which part of the report answers which question, the order to run `import`, `inspect rejects`, `report` and `verify` on a first export, what to write down for every surprise and how to add a synthetic fixture for it, and the T034b steps. Its commands are run by `tests/test_guide.py`. Written by T073, with the guide page [guide/report.md](guide/report.md).
+
 The documentation site is built from this folder with `uv run sphinx-build -W --keep-going -b html docs site` (T063, decisions.md). `index.md` is its home page and holds the table of contents; this file is the same list in reading order, for GitHub, and a test fails when a page is in neither.
 
 Ground truth for the dataset:

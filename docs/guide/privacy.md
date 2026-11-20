@@ -66,4 +66,4 @@ pseudonyms in place of the names, and the times shifted if you asked for that.
 all stay, and someone who knows you can recognise the pattern. [privacy.md](../privacy.md) lists what
 stays identifying.
 
-Next: [the dashboard and the API](dashboard.md).
+Next: [the reviewer's report](report.md), which can be redacted the same way.

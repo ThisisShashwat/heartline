@@ -44,7 +44,9 @@ says which and when.
 5. [Flags](flags.md): evidence for a reviewer, with the innocent explanations beside it.
 6. [Features for a detector](features.md): per-session features and labels, as Parquet.
 7. [Sharing data safely](privacy.md): redacted exports and the leak scan.
-8. [The dashboard and the API](dashboard.md): `heartline serve`.
+8. [The reviewer's report](report.md): one page to read about one person, as HTML and Markdown, redacted when it has to be sent.
+9. [The dashboard and the API](dashboard.md): `heartline serve`.
 
-Beyond the guide, [the command reference](../cli.md) says how the options behave, and
+If you review hours, or hold a real export for the first time, [reviewing.md](../reviewing.md) is the
+page for you. Beyond the guide, [the command reference](../cli.md) says how the options behave, and
 [the documentation index](../README.md) lists everything, including how heartline is built and why.

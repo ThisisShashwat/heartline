@@ -33,6 +33,15 @@ interop. Each item lands here as it is built.
   files open with a notice that names the salt's id and the options, never the salt or the number of
   weeks. Someone who is given only the export and imports it makes the same report, and every number
   is the raw report's. `docs/privacy.md` has a "Reports" section held by a test.
+- A guide page for the report (`docs/guide/report.md`: what each part says, how to read the
+  differences between engines, `--project`, `--redact`) and `docs/reviewing.md`, for the person who
+  reviews hours and the person who holds a real export for the first time: the reviewer's questions and
+  where the report answers each, the order to run `import`, `inspect rejects`, `report` and `verify`,
+  what to write down for every surprise and how to add a synthetic fixture for it, and the steps that
+  measure the transcript predictor. Every command on both is run by a test, and the first screen the
+  guide quotes is checked against the report. A test holds the proxies of "understand it in two
+  minutes" (summary at most 120 words, headline at most 400, the headline numbers before the first
+  heading of detail); whether a reviewer does is an open row in `architecture.md` section 11.
 
 ### Runs
 
