@@ -15,7 +15,6 @@ from heartline.durations.base import EngineParams
 from heartline.features.groups import all_features
 from heartline.flags.rules import all_flags
 from heartline.sessions.sessionize import DEFAULT_THRESHOLD_S
-from heartline.store.connect import connect
 
 SUBJECT = "autonomous-2"
 ONE_DAY = 86_400
@@ -28,13 +27,6 @@ CASES = {
     "threshold": (EngineParams(), 120.0),
     "grouped": (EngineParams(group_by=("project",)), DEFAULT_THRESHOLD_S),
 }
-
-
-@pytest.fixture(scope="module")
-def big(cohort):
-    connection = connect(cohort.path, read_only=True)
-    yield connection
-    connection.close()
 
 
 def values(con, params, threshold_s):

@@ -6,8 +6,6 @@ columns are checked as a whole: their order, their types and the rule that no co
 flags. A subject the window leaves nothing of has a row of zeros and NULLs and not a missing one.
 """
 
-import pytest
-
 from cohort.oracle import assert_row, expected_values
 from factories import heartbeat
 from heartline.cohort.columns import FLAG_CREDIT_ENGINE, cohort_columns
@@ -17,25 +15,11 @@ from heartline.durations.registry import ENGINES
 from heartline.features.groups import all_features
 from heartline.flags.rules import all_flags
 from heartline.sessions.sessionize import DEFAULT_THRESHOLD_S
-from heartline.store.connect import connect
 from heartline.store.imports import create_import
 from heartline.store.insert import insert_batch
 
 PARAMS = EngineParams()
 START = 1_700_000_000.0
-
-
-@pytest.fixture(scope="module")
-def big(cohort):
-    """The twelve subjects of the cohort fixture, read only."""
-    connection = connect(cohort.path, read_only=True)
-    yield connection
-    connection.close()
-
-
-@pytest.fixture(scope="module")
-def table(big):
-    return build_cohort_table(big, PARAMS)
 
 
 def as_dicts(table):
