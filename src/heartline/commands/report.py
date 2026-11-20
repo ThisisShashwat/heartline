@@ -1,8 +1,8 @@
-"""`heartline report`: a reviewer's report of one subject, as Markdown (backlog T070).
+"""`heartline report`: a reviewer's report of one subject, as HTML and Markdown (T070, T071).
 
 The report is built by `heartline.report` and only printed or written here. It is raw: it names
-projects, files and machines, and says so in its first lines. Nothing is written on an error: the
-destination is checked first, the report is built, and the file is written last.
+projects, files and machines, and says so in its first lines. Nothing is written on an error: every
+destination is checked first, the report is built, and the files are written last.
 """
 
 from pathlib import Path
@@ -27,21 +27,28 @@ from heartline.commands.render import console, plain, print_json
 from heartline.durations.base import EngineParams, check_zone
 from heartline.flags.thresholds import thresholds_for
 from heartline.report.build import DEFAULT_LIMIT, build_report
+from heartline.report.html import render_html
 from heartline.report.markdown import render_markdown
 from heartline.report.model import as_dict
 from heartline.sessions.sessionize import DEFAULT_THRESHOLD_S
 
-FILE_NAME = "report.md"
+FORMATS = ("html", "md", "both")
+STEM = "report"
+SUFFIXES = {"md": ".md", "html": ".html"}
+RENDERERS = {"md": render_markdown, "html": render_html}
 
 
 def report(
     out: Annotated[
         Path | None,
         typer.Option(
-            help=f"Where to write the Markdown: a .md file, or an existing folder ({FILE_NAME} "
-            "goes in it). Needed unless --json is given."
+            help=f"Where to write the report: an existing folder ({STEM}.md and {STEM}.html go "
+            "in it) or a file, whose name the other file shares. Needed unless --json is given."
         ),
     ] = None,
+    fmt: Annotated[
+        str, typer.Option("--format", help="What to write: html, md or both, side by side.")
+    ] = "both",
     subject: SubjectOption = None,
     tz: Annotated[str, typer.Option(help="Time zone the times and days are shown in.")] = "UTC",
     scope: ScopeOption = "all",
@@ -77,8 +84,11 @@ def report(
     db: DbOption = DEFAULT_DB,
 ) -> None:
     """A report of one subject: hours per engine and why they differ, days, projects, sessions,
-    gaps, flags with their evidence, the rhythm of the day and what the report cannot tell you.
-    The Markdown names projects and files: do not forward it."""
+    gaps, flags with their evidence, the rhythm of the day and what the report cannot tell you,
+    as one HTML page (no script, nothing fetched) and as Markdown. Both name projects and files:
+    do not forward them."""
+    if fmt not in FORMATS:
+        raise ValueError(f"unknown format '{fmt}': choose html, md or both")
     if out is None and not as_json:
         raise ValueError("pass --out PATH to write the report, or --json to print it")
     check_zone(tz)
@@ -86,7 +96,7 @@ def report(
     if threshold is None:
         configured = settings.session_threshold_s
         threshold = DEFAULT_THRESHOLD_S if configured is None else configured
-    target = None if out is None else destination(out, overwrite)
+    targets = {} if out is None else destinations(out, fmt, overwrite)
     params = EngineParams(tz=tz, window=window(since, until, tz), scope=scope)
     moment = None if as_of is None else bound(as_of, tz, "--as-of")
     with open_readonly(db) as con:
@@ -95,19 +105,28 @@ def report(
         )
     if as_json:
         print_json(as_dict(built))
-    if target is not None:
-        target.write_text(render_markdown(built), encoding="utf-8", newline="\n")
+    for kind, target in targets.items():
+        target.write_text(RENDERERS[kind](built), encoding="utf-8", newline="\n")
         console().print(plain(f"wrote {target}"))
 
 
-def destination(out: Path, overwrite: bool) -> Path:
-    """The file to write for `--out`. Raises ValueError for anything that would write nowhere
-    useful or over something the user did not agree to replace."""
-    target = out / FILE_NAME if out.is_dir() else out
-    if target.suffix != ".md":
-        raise ValueError(f"--out must be a .md file or an existing folder, got {out}")
-    if not target.parent.is_dir():
-        raise ValueError(f"the folder {target.parent} does not exist")
-    if target.exists() and not overwrite:
-        raise ValueError(f"{target} exists; pass --overwrite to replace it")
-    return target
+def destinations(out: Path, fmt: str, overwrite: bool) -> dict[str, Path]:
+    """The file to write for each format asked for, by format. A folder gets `report.md` and
+    `report.html`; a file names the stem that both share. Raises ValueError for anything that would
+    write nowhere useful or over something the user did not agree to replace, before any file is
+    written."""
+    kinds = ("md", "html") if fmt == "both" else (fmt,)
+    if out.is_dir():
+        stem = out / STEM
+    elif out.suffix in {SUFFIXES[kind] for kind in kinds}:
+        stem = out.with_name(out.stem)
+    else:
+        names = " or ".join(SUFFIXES[kind] for kind in kinds)
+        raise ValueError(f"--out must be a {names} file or an existing folder, got {out}")
+    if not stem.parent.is_dir():
+        raise ValueError(f"the folder {stem.parent} does not exist")
+    targets = {kind: stem.with_name(stem.name + SUFFIXES[kind]) for kind in kinds}
+    for target in targets.values():
+        if target.exists() and not overwrite:
+            raise ValueError(f"{target} exists; pass --overwrite to replace it")
+    return targets

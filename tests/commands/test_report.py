@@ -15,6 +15,7 @@ from typer.testing import CliRunner
 from heartline.cli import app
 from heartline.durations.base import EngineParams
 from heartline.report.build import build_report
+from heartline.report.html import render_html
 from heartline.report.markdown import render_markdown
 from heartline.report.model import as_dict
 from heartline.store.connect import connect
@@ -40,38 +41,71 @@ def library(db, params=None, **options):
         return build_report(con, None, params or EngineParams(), **options)
 
 
-def test_it_writes_the_markdown_of_the_report_into_a_folder_as_report_md(db, tmp_path):
+def test_it_writes_both_files_of_the_report_into_a_folder_as_report_md_and_report_html(
+    db, tmp_path
+):
     result = report(db, "--out", str(tmp_path))
     assert result.exit_code == 0, result.output
-    assert f"wrote {tmp_path / 'report.md'}" in result.output.replace("\n", "")
+    shown = result.output.replace("\n", "")
+    assert f"wrote {tmp_path / 'report.md'}" in shown
+    assert f"wrote {tmp_path / 'report.html'}" in shown
     written = (tmp_path / "report.md").read_text(encoding="utf-8")
     assert written == render_markdown(library(db))
     assert written.startswith("# Report for me\n\n> **Raw report.**")
+    page = (tmp_path / "report.html").read_text(encoding="utf-8")
+    assert page == render_html(library(db))
+    assert page.startswith("<!doctype html>\n<html lang=")
 
 
-def test_it_writes_to_the_md_file_named_with_unix_line_ends(db, tmp_path):
-    target = tmp_path / "mine.md"
-    assert report(db, "--out", str(target)).exit_code == 0
-    assert b"\r" not in target.read_bytes()
+@pytest.mark.parametrize("name", ["mine.md", "mine.html"])
+def test_a_file_named_gives_both_files_the_same_stem(db, tmp_path, name):
+    assert report(db, "--out", str(tmp_path / name)).exit_code == 0
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["mine.html", "mine.md"]
+
+
+def test_a_stem_with_a_dot_in_it_keeps_it(db, tmp_path):
+    assert report(db, "--out", str(tmp_path / "my.report.md")).exit_code == 0
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["my.report.html", "my.report.md"]
+
+
+def test_one_format_writes_one_file(db, tmp_path):
+    assert report(db, "--out", str(tmp_path), "--format", "html").exit_code == 0
+    assert [p.name for p in tmp_path.iterdir()] == ["report.html"]
+    assert report(db, "--out", str(tmp_path / "x.md"), "--format", "md").exit_code == 0
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["report.html", "x.md"]
+
+
+def test_it_writes_with_unix_line_ends(db, tmp_path):
+    assert report(db, "--out", str(tmp_path)).exit_code == 0
+    for name in ("report.md", "report.html"):
+        assert b"\r" not in (tmp_path / name).read_bytes()
 
 
 def test_a_second_run_gives_the_same_bytes(db, tmp_path):
-    target = tmp_path / "r.md"
-    report(db, "--out", str(target))
-    first = target.read_bytes()
-    assert report(db, "--out", str(target), "--overwrite").exit_code == 0
-    assert target.read_bytes() == first
+    report(db, "--out", str(tmp_path / "r.md"))
+    first = [(tmp_path / name).read_bytes() for name in ("r.md", "r.html")]
+    assert report(db, "--out", str(tmp_path / "r.md"), "--overwrite").exit_code == 0
+    assert [(tmp_path / name).read_bytes() for name in ("r.md", "r.html")] == first
 
 
 def test_an_existing_file_is_refused_without_overwrite_and_left_alone(db, tmp_path):
     target = tmp_path / "r.md"
     target.write_text("mine", encoding="utf-8")
-    result = report(db, "--out", str(target))
+    result = report(db, "--out", str(target), "--format", "md")
     assert result.exit_code == 1
     assert f"error: {target} exists; pass --overwrite to replace it" in result.output
     assert target.read_text(encoding="utf-8") == "mine"
-    assert report(db, "--out", str(target), "--overwrite").exit_code == 0
+    assert report(db, "--out", str(target), "--format", "md", "--overwrite").exit_code == 0
     assert target.read_text(encoding="utf-8").startswith("# Report")
+
+
+def test_one_file_that_exists_stops_both_from_being_written(db, tmp_path):
+    (tmp_path / "r.html").write_text("mine", encoding="utf-8")
+    result = report(db, "--out", str(tmp_path / "r.md"))
+    assert result.exit_code == 1
+    assert f"{tmp_path / 'r.html'} exists; pass --overwrite" in result.output
+    assert [p.name for p in tmp_path.iterdir()] == ["r.html"]
+    assert (tmp_path / "r.html").read_text(encoding="utf-8") == "mine"
 
 
 def test_a_report_md_already_in_the_folder_counts_as_an_existing_file(db, tmp_path):
@@ -79,19 +113,23 @@ def test_a_report_md_already_in_the_folder_counts_as_an_existing_file(db, tmp_pa
     result = report(db, "--out", str(tmp_path))
     assert result.exit_code == 1
     assert "exists; pass --overwrite" in result.output
+    assert [p.name for p in tmp_path.iterdir()] == ["report.md"]
 
 
 @pytest.mark.parametrize(
-    ("name", "message"),
+    ("name", "options", "message"),
     [
-        ("report.txt", "--out must be a .md file or an existing folder"),
-        ("missing/report.md", "does not exist"),
+        ("report.txt", [], "--out must be a .md or .html file or an existing folder"),
+        ("report.html", ["--format", "md"], "--out must be a .md file or an existing folder"),
+        ("report.md", ["--format", "html"], "--out must be a .html file or an existing folder"),
+        ("missing/report.md", [], "does not exist"),
+        ("report.md", ["--format", "pdf"], "unknown format 'pdf': choose html, md or both"),
     ],
 )
 def test_a_destination_that_makes_no_sense_is_one_error_line_and_nothing_is_written(
-    db, tmp_path, name, message
+    db, tmp_path, name, options, message
 ):
-    result = report(db, "--out", str(tmp_path / name))
+    result = report(db, "--out", str(tmp_path / name), *options)
     assert result.exit_code == 1
     assert [line for line in result.output.splitlines() if line.startswith("error:")]
     assert message in result.output
@@ -134,7 +172,7 @@ def test_json_prints_the_report_and_writes_no_file(db, tmp_path, monkeypatch):
 def test_json_and_out_together_do_both(db, tmp_path):
     result = report(db, "--json", "--out", str(tmp_path))
     assert json.loads(result.output.split("wrote ")[0])["schema"] == "heartline.report/1"
-    assert (tmp_path / "report.md").exists()
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["report.html", "report.md"]
 
 
 def test_a_project_named_goes_first_and_one_with_no_heartbeat_is_said_so(db, tmp_path):
@@ -156,6 +194,7 @@ def test_the_options_reach_the_report(db, tmp_path):
     )
     expected = library(db, params, threshold=120.0, limit=3, as_of=1700418600.0)
     assert target.read_text(encoding="utf-8") == render_markdown(expected)
+    assert (tmp_path / "r.html").read_text(encoding="utf-8") == render_html(expected)
 
 
 def test_a_config_file_gives_the_flag_thresholds_and_the_session_threshold(db, tmp_path):
