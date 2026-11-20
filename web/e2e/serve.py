@@ -1,6 +1,7 @@
 """The server the browser tests run against: the real app and its packaged dashboard, over a
-synthetic database built in a temporary directory of the repository's `.tmp/` that is gone when
-the server stops.
+synthetic database built in a temporary directory of the repository's `.tmp/`. The directory is
+removed when the server exits cleanly; Playwright kills it on Windows, which leaves about 6 MB
+(`main.duckdb` and `perf.duckdb`) in `.tmp/tmp*` after each run, there and never on C:.
 
     uv run python web/e2e/serve.py main 8765   # four subjects, for the page tests
     uv run python web/e2e/serve.py perf 8766   # 100,000 heartbeats, for the paint timing
