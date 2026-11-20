@@ -248,12 +248,7 @@ def _host_names() -> set[str]:
 
 def _load_values(cursor: duckdb.DuckDBPyConnection, relation: str) -> int:
     """`VALUES(col, text, lowered)`: the distinct texts of the text columns of `relation`, with
-    the pseudonyms cut out. Returns how many there are.
-
-    The pseudonyms are cut out of each column's distinct values and not of its rows: the same set
-    comes out, and a column of 10 million rows holds a few hundred distinct values (the cut was
-    half of the redacted export's time at 10 million heartbeats, T076).
-    """
+    the pseudonyms cut out. Returns how many there are."""
     columns = [
         name
         for name, kind, *_ in cursor.execute(f"DESCRIBE {relation}").fetchall()
@@ -265,9 +260,8 @@ def _load_values(cursor: duckdb.DuckDBPyConnection, relation: str) -> int:
     for column in columns:
         cursor.execute(
             f"INSERT INTO {VALUES} SELECT DISTINCT CAST(? AS VARCHAR), text, lower(text) FROM "
-            f"(SELECT regexp_replace(value, ?, '', 'g') AS text FROM "
-            f'(SELECT DISTINCT CAST("{column}" AS VARCHAR) AS value FROM {relation} '
-            f"WHERE \"{column}\" IS NOT NULL)) WHERE text <> ''",
+            f"(SELECT regexp_replace(CAST(\"{column}\" AS VARCHAR), ?, '', 'g') AS text "
+            f"FROM {relation} WHERE \"{column}\" IS NOT NULL) WHERE text <> ''",
             [column, PSEUDONYM],
         )
     ((count,),) = cursor.execute(f"SELECT count(*) FROM {VALUES}").fetchall()

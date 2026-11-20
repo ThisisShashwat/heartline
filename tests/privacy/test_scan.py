@@ -121,9 +121,9 @@ class TestPseudonymsAreCutOutFirst:
         assert result.hits == (Hit("entity", "a stored value", 1),)
 
     def test_values_that_are_the_same_once_cut_are_one_value_however_many_rows(self, con):
-        # The cut is made on each column's distinct values (T076), so two values that only differ
-        # by a pseudonym are two before it and one after, and a repeated row is not a value. Each
-        # value is in 500 rows and the count stays at what is left: "main" and "x".
+        # Two values that only differ by a pseudonym are two before the cut and one after, and a
+        # repeated row is not a value. Each value is in 500 rows and the count stays at what is
+        # left: "main" and "x".
         rows = 500
         column = ["proj-0123456789abcdefmain", "main", "x"] * rows
         assert scanned(con, {"c": column}).values == 2
