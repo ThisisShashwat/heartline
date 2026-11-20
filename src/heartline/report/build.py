@@ -21,6 +21,7 @@ from heartline.report.limits import LIMITS
 from heartline.report.model import (
     Comparison,
     Count,
+    Days,
     EngineHours,
     Hours,
     Rejection,
@@ -28,6 +29,8 @@ from heartline.report.model import (
     Source,
     Window,
 )
+from heartline.sessions.days import as_dict as days_dict
+from heartline.sessions.days import build_streak
 from heartline.store import queries
 
 DEFAULT_LIMIT = 10  # the most items of a list a report keeps
@@ -37,10 +40,13 @@ def build_report(
     con: duckdb.DuckDBPyConnection,
     subject: str | None,
     params: EngineParams,
+    as_of: float | None = None,
     limit: int = DEFAULT_LIMIT,
 ) -> Report:
-    """The report of one subject. Raises ValueError for anything the user chose wrongly: an
-    unknown subject, a zone, a scope."""
+    """The report of one subject. `as_of` (epoch seconds) is the moment the streak is counted at,
+    and is the subject's last heartbeat when left out, so an old export has a streak that means
+    something and the same data gives the same report on any day. Raises ValueError for anything
+    the user chose wrongly: an unknown subject, a zone, a scope."""
     subject = queries.resolve_subject(con, subject)
     found = queries.stats(con, subject)
     return Report(
@@ -48,8 +54,15 @@ def build_report(
         source=_source(con, subject, found, limit),
         window=_window(found, params),
         hours=_hours(con, subject, params),
+        days=_days(con, subject, params.tz, found.last if as_of is None else as_of),
         limits=list(LIMITS),
     )
+
+
+def _days(con: duckdb.DuckDBPyConnection, subject: str, tz: str, as_of: float) -> Days:
+    data = days_dict(build_streak(con, subject, tz, as_of=as_of))
+    active = sum(day["counts"] for day in data["days"])
+    return Days.model_validate({**data, "active_days": active})
 
 
 def _hours(con: duckdb.DuckDBPyConnection, subject: str, params: EngineParams) -> Hours:

@@ -108,12 +108,32 @@ class Hours(Model):
     comparisons: list[Comparison]  # every pair of engines, in the engines' order
 
 
+class Day(Model):
+    day: str  # a local calendar day, YYYY-MM-DD
+    heartbeats: int
+    credited_s: float  # capped gaps inside the day; the first heartbeat of the day earns 0
+    counts: bool  # whether the day reaches the streak's 900 s
+
+
+class Days(Model):
+    """The JSON of `heartline days`, with the days that count tallied. Hackatime's own streak
+    rule: the report's scope and window do not narrow it."""
+
+    subject: str
+    tz: str
+    as_of_day: str  # the local day the streak is counted at
+    streak: int  # counting days in a row ending that day or the day before
+    active_days: int  # days that count, which is not every day with a heartbeat
+    days: list[Day]  # every local day with a heartbeat the streak looks at, oldest first
+
+
 class Report(Model):
     schema_: str = Field(SCHEMA, alias="schema")
     subject: str
     source: Source
     window: Window
     hours: Hours
+    days: Days
     limits: list[str]  # what this report cannot tell you
 
 
