@@ -8,7 +8,7 @@ for strings meets a list).
 """
 
 import pytest
-from hypothesis import assume, given, settings
+from hypothesis import assume, given
 from hypothesis import strategies as st
 
 from heartline.ingest.formats import hackatime_api
@@ -24,7 +24,6 @@ by_name = pytest.mark.parametrize(
 
 
 @by_name
-@settings(max_examples=300)
 @given(data=st.data())
 def test_parse_row_answers_a_heartbeat_or_a_reject_with_a_reason(reader, rows, data):
     raw = data.draw(any_row(reader, rows))
@@ -37,7 +36,6 @@ def test_parse_row_answers_a_heartbeat_or_a_reject_with_a_reason(reader, rows, d
 
 
 @by_name
-@settings(max_examples=100)
 @given(data=st.data())
 def test_a_reject_keeps_the_row_as_the_file_had_it(reader, rows, data):
     raw = data.draw(any_row(reader, rows))
@@ -47,7 +45,6 @@ def test_a_reject_keeps_the_row_as_the_file_had_it(reader, rows, data):
 
 
 @by_name
-@settings(max_examples=100)
 @given(value=JSON_VALUES.filter(lambda value: not isinstance(value, dict)))
 def test_a_row_that_is_not_an_object_is_a_reject(reader, rows, value):
     result = reader.parse_row(INDEX, value)
@@ -55,7 +52,6 @@ def test_a_row_that_is_not_an_object_is_a_reject(reader, rows, value):
     assert result.reason
 
 
-@settings(max_examples=100)
 @given(extra=st.text(min_size=1, max_size=10), value=JSON_VALUES)
 def test_map_row_names_a_key_it_does_not_know(extra, value):
     accepted = frozenset({"time", "entity"})

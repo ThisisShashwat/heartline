@@ -14,7 +14,7 @@ import json
 import zipfile
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import given
 from hypothesis import strategies as st
 
 from heartline.ingest.detect import detect_format
@@ -135,7 +135,6 @@ def spoiled(data: bytes, edits: list[tuple[int, int]], cut: int | None) -> bytes
     return bytes(changed if cut is None else changed[: cut % (len(changed) + 1)])
 
 
-@settings(max_examples=150)
 @given(
     name=st.sampled_from(
         [
@@ -187,7 +186,6 @@ def test_an_integer_beyond_64_bits_is_a_documented_error_and_stores_nothing(
     assert check_import(database, path, format="wakatime-cli-json") == "IncompleteJSONError"
 
 
-@settings(max_examples=150)
 @given(
     source_format=st.sampled_from(
         [

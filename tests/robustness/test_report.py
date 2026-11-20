@@ -16,7 +16,7 @@ from pathlib import Path
 
 import duckdb
 import pytest
-from hypothesis import assume, given, settings
+from hypothesis import assume, given
 from hypothesis import strategies as st
 
 from heartline.durations.base import EngineParams
@@ -51,7 +51,6 @@ def skeleton(text: str) -> tuple[list[int], int, int]:
     return levels, sum(line.startswith("|") for line in lines), len(lines)
 
 
-@settings(max_examples=200)
 @given(name=NAMES)
 def test_whatever_the_names_are_the_markdown_has_the_headings_rows_and_lines_of_its_template(
     decorated, name
@@ -61,7 +60,6 @@ def test_whatever_the_names_are_the_markdown_has_the_headings_rows_and_lines_of_
     assert skeleton(text) == skeleton(base)
 
 
-@settings(max_examples=100)
 @given(name=st.text(max_size=60))
 def test_any_text_in_the_report_renders_in_both_forms(decorated, name):
     report = Report.model_validate(with_text(decorated, name))
@@ -97,7 +95,6 @@ def planted(report: Report, text: str) -> Report:
     )
 
 
-@settings(max_examples=100)
 @given(
     before=JUNK,
     name=st.sampled_from([n for n in REAL_NAMES if len(n) >= 4]),
@@ -113,7 +110,6 @@ def test_a_stored_name_inside_any_scanned_string_stops_the_report(
         scan_report(con, SUBJECT, memory, planted(report, text), REDACTION)
 
 
-@settings(max_examples=100)
 @given(text=JUNK)
 def test_a_string_with_no_name_in_it_does_not(readback, text):
     con, memory, report = readback

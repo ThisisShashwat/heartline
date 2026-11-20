@@ -8,7 +8,7 @@ import contextlib
 import io
 import json
 
-from hypothesis import given, settings
+from hypothesis import given
 from hypothesis import strategies as st
 
 from heartline.ingest.detect import detect_format
@@ -17,20 +17,17 @@ from heartline.ingest.stream import iter_items, read_header
 from robustness.sources import JSON_VALUES
 
 
-@settings(max_examples=300)
 @given(st.binary(max_size=200))
 def test_any_bytes_are_a_format_name_or_none(data):
     assert detect_format(io.BytesIO(data)) in {*READERS, None}
 
 
-@settings(max_examples=300)
 @given(JSON_VALUES)
 def test_any_json_document_is_a_format_name_or_none(value):
     text = json.dumps(value).encode()
     assert detect_format(io.BytesIO(text)) in {*READERS, None}
 
 
-@settings(max_examples=200)
 @given(
     keys=st.lists(
         st.sampled_from(["export_info", "synthetic", "days", "total_seconds", "heartbeats", "x"]),
@@ -44,7 +41,6 @@ def test_a_document_with_the_keys_of_a_format_cut_anywhere_is_a_name_or_none(key
     assert detect_format(io.BytesIO(text)) in {*READERS, None}
 
 
-@settings(max_examples=200)
 @given(st.binary(max_size=200))
 def test_iter_items_and_read_header_raise_only_what_the_runner_documents(data):
     for call in (

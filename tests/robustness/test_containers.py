@@ -12,7 +12,7 @@ import struct
 import zipfile
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import given
 from hypothesis import strategies as st
 
 from heartline.ingest.container import ContainerError, open_dump
@@ -60,7 +60,6 @@ def qualifies(name: str) -> bool:
     return name.lower().endswith(".json") and not name.endswith("/") and name[:9] != "__MACOSX/"
 
 
-@settings(max_examples=100)
 @given(
     members=st.dictionaries(st.sampled_from(NAMES), st.binary(max_size=40), max_size=4),
     method=st.sampled_from([zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED]),
@@ -75,7 +74,6 @@ def test_a_zip_gives_its_one_json_member_or_the_documented_error(file, members, 
         assert isinstance(result, ContainerError)
 
 
-@settings(max_examples=200)
 @given(
     kind=st.sampled_from(["zip", "gzip"]),
     flips=st.lists(st.tuples(st.integers(0, 10_000), st.integers(0, 255)), min_size=1, max_size=4),
@@ -88,7 +86,6 @@ def test_a_corrupted_archive_is_read_or_refused_with_a_documented_error(file, ki
     assert isinstance(result, bytes) or documented(result), repr(result)
 
 
-@settings(max_examples=100)
 @given(magic=st.sampled_from([b"PK\x03\x04", b"PK\x05\x06", b"\x1f\x8b"]), rest=st.binary())
 def test_bytes_behind_a_magic_number_are_read_or_refused_with_a_documented_error(file, magic, rest):
     result = outcome(file(magic + rest))

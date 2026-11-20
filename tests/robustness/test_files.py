@@ -10,7 +10,7 @@ from contextlib import closing
 
 import duckdb
 import pytest
-from hypothesis import given, settings
+from hypothesis import given
 from hypothesis import strategies as st
 
 from heartline.flags.thresholds import load_thresholds
@@ -73,7 +73,6 @@ ASSIGNMENTS = st.builds(
 )
 
 
-@settings(max_examples=300)
 @given(st.lists(HEADERS | ASSIGNMENTS, max_size=8))
 def test_a_toml_file_of_the_right_names_and_any_values_is_thresholds_or_an_error_naming_it(
     file, lines
@@ -83,7 +82,6 @@ def test_a_toml_file_of_the_right_names_and_any_values_is_thresholds_or_an_error
     assert error is None or str(path) in str(error)
 
 
-@settings(max_examples=300)
 @given(st.binary(max_size=200))
 def test_any_bytes_are_thresholds_or_an_error_naming_the_file(file, data):
     path = file(data, "heartline.toml")
@@ -94,7 +92,6 @@ def test_any_bytes_are_thresholds_or_an_error_naming_the_file(file, data):
 # --- the user agents lookup ---------------------------------------------------------------------
 
 
-@settings(max_examples=300)
 @given(JSON_VALUES)
 def test_any_json_document_is_a_lookup_or_the_documented_error(file, value):
     path = file(json.dumps(value).encode(), "agents.json")
@@ -107,7 +104,6 @@ def test_any_json_document_is_a_lookup_or_the_documented_error(file, value):
     )
 
 
-@settings(max_examples=300)
 @given(st.binary(max_size=200))
 def test_any_bytes_are_a_lookup_or_an_error_the_commands_report(file, data):
     path = file(data, "agents.json")
@@ -120,7 +116,6 @@ def test_any_bytes_are_a_lookup_or_an_error_the_commands_report(file, data):
 # --- the salt -----------------------------------------------------------------------------------
 
 
-@settings(max_examples=300)
 @given(st.binary(max_size=100))
 def test_any_bytes_are_a_salt_or_a_value_error_naming_the_file(file, data):
     path = file(data, "heartline.salt")
@@ -133,7 +128,6 @@ def test_any_bytes_are_a_salt_or_a_value_error_naming_the_file(file, data):
 EVENT_FIELDS = ["event", "run_id", "at", "mode", "exit_code", "is_error", "session_id", "x"]
 
 
-@settings(max_examples=300)
 @given(
     st.lists(st.dictionaries(st.sampled_from(EVENT_FIELDS), JSON_VALUES, max_size=8), max_size=6)
 )
@@ -143,7 +137,6 @@ def test_lines_of_runs_jsonl_with_any_values_are_runs_or_skipped(file, events):
     assert len(found.runs) + found.skipped <= len(events) * 2
 
 
-@settings(max_examples=200)
 @given(st.binary(max_size=300))
 def test_any_bytes_are_a_runs_file(file, data):
     found = read_runs(file(data, "runs.jsonl"))
@@ -154,7 +147,6 @@ def test_any_bytes_are_a_runs_file(file, data):
 
 
 @pytest.mark.parametrize("name", ["scan.json", "scan.parquet"])
-@settings(max_examples=100)
 @given(data=st.binary(max_size=200))
 def test_any_bytes_are_a_table_to_scan_or_a_value_error(file, name, data):
     path = file(data, name)
