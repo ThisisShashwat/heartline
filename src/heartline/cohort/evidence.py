@@ -24,6 +24,7 @@ from heartline.cohort.columns import (
     flag_rows_name,
     flag_sessions_name,
 )
+from heartline.cohort.order import check_sort
 from heartline.cohort.subject import FlagCount, Overrides, subject_flag_counts
 from heartline.cohort.table import resolve_labels
 from heartline.durations.base import EngineParams, check_zone
@@ -96,7 +97,7 @@ def build_evidence_table(
         for f in flags
     )
     columns = evidence_columns(flags)
-    _check_sort(sort, flags, columns)
+    check_sort(sort, flags, columns)
     stored = subjects(con)
     labelled = resolve_labels(con, labels, stored)
     found = [
@@ -109,16 +110,6 @@ def build_evidence_table(
     ]
     ordered = _ordered(found, sort, {flag.id for flag in flags})
     return EvidenceTable(infos, tuple(columns), tuple(ordered), sort)
-
-
-def _check_sort(sort: str | None, flags: list[Flag], columns: list[Column]) -> None:
-    if sort is None or sort in {f.id for f in flags} or sort in {c.name for c in columns}:
-        return
-    flag_ids = ", ".join(f.id for f in flags)
-    names = ", ".join(c.name for c in columns)
-    raise ValueError(
-        f"cannot sort by {sort!r}: give one flag id ({flag_ids}) or one column ({names})"
-    )
 
 
 def _ordered(
