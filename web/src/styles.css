@@ -143,3 +143,15 @@ button[aria-pressed="true"] { outline: 2px solid var(--series-1); outline-offset
 .meter-cell { width: 40%; }
 .meter { display: block; height: 10px; background: var(--track); border-radius: 4px; }
 .meter > span { display: block; height: 100%; background: var(--series-1); border-radius: 4px; }
+
+/* The cohort table: the button in each head puts the rows in the order of that column, and the one
+   head that says so has an arrow. The subject stays in view while the other columns scroll. */
+th button.sort, button.link { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; }
+th button.sort { text-decoration: underline dotted; }
+th[aria-sort="descending"] button.sort::after { content: " \25BC"; }
+th[aria-sort="ascending"] button.sort::after { content: " \25B2"; }
+button.link { color: var(--series-1); text-decoration: underline; font-weight: 600; }
+.table-scroll[aria-busy="true"] { opacity: 0.6; }
+.table-scroll th:first-child { position: sticky; left: 0; background: var(--surface); }
+.flag-finding h4 { margin: 1rem 0 0.25rem; font-size: 0.95rem; }
+.flag-finding p { margin: 0.25rem 0; }

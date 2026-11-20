@@ -160,16 +160,25 @@ describe("outlierLines", () => {
 });
 
 describe("untested", () => {
-  it("lists the columns with no outlier test, each with the reason", () => {
+  const mad = "the median absolute deviation is 0";
+  const few = "4 subjects have a value, and fewer than 8 say nothing about usual";
+
+  it("groups the columns with no outlier test by the reason, in the order the reasons appear", () => {
     const answer = outliers([
       spread({ column: "heartbeats" }),
-      spread({ column: "sessions", mad: 0, note: "the median absolute deviation is 0" }),
-      spread({ column: "first_time", note: "4 subjects have a value, and fewer than 8 say nothing about usual" }),
+      spread({ column: "sessions", mad: 0, note: mad }),
+      spread({ column: "first_time", note: few }),
+      spread({ column: "active_days", mad: 0, note: mad }),
+      spread({ column: "last_time", note: few }),
     ]);
     expect(untested(answer)).toEqual([
-      { column: "sessions", note: "the median absolute deviation is 0" },
-      { column: "first_time", note: "4 subjects have a value, and fewer than 8 say nothing about usual" },
+      { note: mad, columns: ["sessions", "active_days"] },
+      { note: few, columns: ["first_time", "last_time"] },
     ]);
+  });
+
+  it("is nothing when every column was tested", () => {
+    expect(untested(outliers([spread({ column: "heartbeats" })]))).toEqual([]);
   });
 });
 

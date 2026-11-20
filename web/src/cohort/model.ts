@@ -78,10 +78,15 @@ export function outlierLines(answer: CohortOutliers, tz: string): OutlierLine[] 
   );
 }
 
-/** The columns the outlier test was not made for, each with the API's reason (fewer than 8
- * subjects have a value, or the median absolute deviation is 0). */
-export function untested(answer: CohortOutliers): { column: string; note: string }[] {
-  return answer.columns.flatMap((s) => (s.note === null ? [] : [{ column: s.column, note: s.note }]));
+/** The columns the outlier test was not made for, grouped by the API's reason (fewer than 8
+ * subjects have a value, or the median absolute deviation is 0) in the order the reasons first
+ * appear, so a cohort of four says its one sentence once and not once per column. */
+export function untested(answer: CohortOutliers): { note: string; columns: string[] }[] {
+  const groups = new Map<string, string[]>();
+  for (const spread of answer.columns) {
+    if (spread.note !== null) groups.set(spread.note, [...(groups.get(spread.note) ?? []), spread.column]);
+  }
+  return [...groups].map(([note, columns]) => ({ note, columns }));
 }
 
 export interface FlagFinding {

@@ -1,6 +1,7 @@
 import { Suspense, lazy, useState } from "react";
 import type { Api } from "./api/client";
 import { ApiStatus } from "./ApiStatus";
+import { Cohort } from "./cohort/Cohort";
 import { Overview } from "./overview/Overview";
 import { Runs } from "./runs/Runs";
 
@@ -11,12 +12,27 @@ const Timeline = lazy(() => import("./timeline/Timeline").then((m) => ({ default
 const VIEWS = [
   { id: "overview", label: "Overview" },
   { id: "runs", label: "Runs" },
+  { id: "cohort", label: "Cohort" },
 ] as const;
 
 type ViewId = (typeof VIEWS)[number]["id"];
 
 export function App({ api, tz }: { api: Api; tz: string }) {
   const [view, setView] = useState<ViewId>("overview");
+  // The cohort view reads every subject, about half a second each, so it is not asked for until
+  // the viewer first opens it. From then on it stays mounted like the others.
+  const [cohortOpened, setCohortOpened] = useState(false);
+  // The subject a row of the cohort asked the overview to show. A new object each time, so asking
+  // for the subject the overview already shows, after the viewer picked another, still counts.
+  const [requested, setRequested] = useState<{ subject: string } | null>(null);
+  const show = (id: ViewId) => {
+    if (id === "cohort") setCohortOpened(true);
+    setView(id);
+  };
+  const open = (subject: string) => {
+    setRequested({ subject });
+    setView("overview");
+  };
   return (
     <main>
       <h1>heartline</h1>
@@ -26,7 +42,7 @@ export function App({ api, tz }: { api: Api; tz: string }) {
             key={v.id}
             type="button"
             aria-current={v.id === view ? "page" : undefined}
-            onClick={() => setView(v.id)}
+            onClick={() => show(v.id)}
           >
             {v.label}
           </button>
@@ -38,6 +54,7 @@ export function App({ api, tz }: { api: Api; tz: string }) {
         <Overview
           api={api}
           tz={tz}
+          requested={requested}
           sections={({ subject, engine, onEngine }) => (
             <Suspense fallback={<p className="muted">Loading the timeline…</p>}>
               <Timeline
@@ -56,6 +73,11 @@ export function App({ api, tz }: { api: Api; tz: string }) {
       <div hidden={view !== "runs"}>
         <Runs api={api} tz={tz} />
       </div>
+      {cohortOpened && (
+        <div hidden={view !== "cohort"}>
+          <Cohort api={api} tz={tz} onOpen={open} />
+        </div>
+      )}
       <footer>
         <ApiStatus api={api} />
       </footer>

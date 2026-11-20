@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import type { Api } from "../api/client";
 import { unwrap } from "../api/errors";
 import type { components } from "../api/schema";
@@ -26,12 +26,18 @@ interface OverviewProps {
   tz: string;
   /** More sections for the chosen subject, shown under the days and before the split. */
   sections?: (focus: Focus) => ReactNode;
+  /** A subject another view asked to be shown. Each ask is a new object, so asking again for the
+   * subject shown before the viewer picked another still changes it back. */
+  requested?: { subject: string } | null;
 }
 
 /** The first page: pick a subject, see what each engine credits it, per day and per project. */
-export function Overview({ api, tz, sections }: OverviewProps) {
+export function Overview({ api, tz, sections, requested }: OverviewProps) {
   const subjects = useLoad(() => unwrap(api.GET("/api/subjects")), [api]);
-  const [chosen, setChosen] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<string | null>(requested?.subject ?? null);
+  useEffect(() => {
+    if (requested) setChosen(requested.subject);
+  }, [requested]);
   return (
     <Async state={subjects}>
       {(list) => {

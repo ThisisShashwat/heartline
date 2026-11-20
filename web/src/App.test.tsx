@@ -79,3 +79,88 @@ it("shows the timeline of the chosen subject, with its first and last heartbeat 
     await screen.findByText("timeline of demo from 1699952400 to 1699966050 on hackatime in Asia/Kolkata"),
   ).toBeTruthy();
 });
+
+const COHORT = {
+  note: "Flags are evidence for a human reviewer, not verdicts.",
+  session_threshold_s: 900,
+  tz: "UTC",
+  scope: "all",
+  window: null,
+  sort: null,
+  columns: [
+    { name: "subject", dtype: "VARCHAR", definition: "The subject." },
+    { name: "heartbeats", dtype: "BIGINT", definition: "The heartbeats." },
+  ],
+  rows: [
+    { subject: "alpha", heartbeats: 3 },
+    { subject: "beta", heartbeats: 5 },
+  ],
+};
+
+function cohortAppApi() {
+  const seen: string[] = [];
+  const api = fakeApi((url) => {
+    seen.push(url.pathname);
+    if (url.pathname === "/api/subjects")
+      return json([
+        { subject: "alpha", heartbeats: 3, first: 1699952400, last: 1699966050 },
+        { subject: "beta", heartbeats: 5, first: 1699952400, last: 1699966050 },
+      ]);
+    if (url.pathname === "/api/summary") {
+      const subject = url.searchParams.get("subject") ?? "";
+      return json({ subject, heartbeats: 3, first: 1699952400, last: 1699966050, imports: 1, rejects: 0, counts: {} });
+    }
+    if (url.pathname === "/api/durations") return json({ subject: "alpha", tz: "UTC", engines: [] });
+    if (url.pathname === "/api/cohort") return json(COHORT);
+    if (url.pathname === "/api/cohort/outliers")
+      return json({ note: "An outlier is unusual.", limit: 3.5, min_subjects: 8, columns: [] });
+    return json(HEALTH);
+  });
+  return { api, seen };
+}
+
+const cohortRequests = (seen: string[]) => seen.filter((path) => path.startsWith("/api/cohort"));
+
+it("does not ask for the cohort until the viewer opens it, and not again when they come back", async () => {
+  const { api, seen } = cohortAppApi();
+  render(<App api={api} tz="UTC" />);
+  await screen.findByText(/timeline of alpha/);
+  expect(cohortRequests(seen)).toEqual([]);
+  expect(screen.queryByRole("heading", { name: "Cohort" })).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "Cohort" }));
+  expect(screen.getByRole("button", { name: "Cohort" }).getAttribute("aria-current")).toBe("page");
+  // `beta` is also an option of the overview's picker, so the row is found by its button.
+  await screen.findByRole("button", { name: "Open the overview of beta" });
+  const asked = cohortRequests(seen).length;
+  expect(asked).toBeGreaterThan(0);
+
+  // Away and back: still mounted and out of sight in between, and nothing is asked for again.
+  fireEvent.click(screen.getByRole("button", { name: "Overview" }));
+  expect(screen.getByRole("heading", { name: "Cohort", hidden: true }).closest("[hidden]")).not.toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Cohort" }));
+  expect(screen.getByRole("heading", { name: "Cohort" }).closest("[hidden]")).toBeNull();
+  expect(cohortRequests(seen)).toHaveLength(asked);
+});
+
+it("shows the overview of the subject a row of the cohort opens, and again after the viewer picked another", async () => {
+  const { api } = cohortAppApi();
+  render(<App api={api} tz="UTC" />);
+  await screen.findByText(/timeline of alpha/);
+  const picker = () => screen.getByRole("combobox", { name: "Subject" }) as HTMLSelectElement;
+  expect(picker().value).toBe("alpha");
+
+  fireEvent.click(screen.getByRole("button", { name: "Cohort" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Open the overview of beta" }));
+  expect(screen.getByRole("button", { name: "Overview" }).getAttribute("aria-current")).toBe("page");
+  expect(picker().closest("[hidden]")).toBeNull();
+  expect(picker().value).toBe("beta");
+  expect(await screen.findByText(/timeline of beta/)).toBeTruthy();
+
+  // The viewer picks alpha by hand and asks the cohort for beta once more: beta it is.
+  fireEvent.change(picker(), { target: { value: "alpha" } });
+  expect(picker().value).toBe("alpha");
+  fireEvent.click(screen.getByRole("button", { name: "Cohort" }));
+  fireEvent.click(screen.getByRole("button", { name: "Open the overview of beta" }));
+  expect(picker().value).toBe("beta");
+});
