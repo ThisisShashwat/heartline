@@ -23,7 +23,7 @@ from heartline.report.document import (
 )
 from heartline.report.format import text
 from heartline.report.model import Report
-from heartline.report.prose import SUMMARY_WORDS, build_document
+from heartline.report.prose import RAW, SUMMARY_WORDS, build_document
 from heartline.report.prose import summary as summary_runs
 
 __all__ = ["SUMMARY_WORDS", "render_markdown", "summary"]
@@ -31,9 +31,9 @@ __all__ = ["SUMMARY_WORDS", "render_markdown", "summary"]
 _ESCAPED = "\\`*_[]<>|&"
 
 
-def render_markdown(report: Report, raw: bool = True) -> str:
-    """The whole report. `raw` puts the banner in front: a report that is not redacted."""
-    document = build_document(report, raw)
+def render_markdown(report: Report, banner: Banner | None = RAW) -> str:
+    """The whole report, with `banner` in front (`prose.build_document`)."""
+    document = build_document(report, banner)
     parts = [
         f"# Report for {_cell(document.subject)}",
         *map(_banner, document.banners),

@@ -19,6 +19,7 @@ from heartline.cli import app
 from heartline.durations.base import EngineParams
 from heartline.report.build import build_report
 from heartline.report.markdown import SUMMARY_WORDS, render_markdown, summary
+from heartline.report.prose import redacted_banner
 from heartline.store.connect import connect
 from report.building import beat, imported, report_of
 
@@ -82,11 +83,40 @@ def test_no_version_and_no_path_are_in_the_body(day):
 
 def test_a_raw_report_opens_with_the_banner_and_a_redacted_one_does_not(day):
     report = report_of(day)
-    lines = render_markdown(report, raw=True).split("\n\n")
+    lines = render_markdown(report).split("\n\n")
     assert lines[0] == "# Report for me"
     assert lines[1].startswith("> **Raw report.**")
     assert "Do not forward" in lines[1]
-    assert "Raw report" not in render_markdown(report, raw=False)
+    assert "Raw report" not in render_markdown(report, None)
+
+
+def test_a_redacted_banner_names_the_salt_id_and_each_option_and_replaces_the_raw_one(day):
+    banner = redacted_banner("0a1b2c3d", {"release", "main"}, True, True, True)
+    lines = render_markdown(report_of(day), banner).split("\n\n")
+    assert lines[1] == (
+        "> **Redacted report.** Project, file, branch and machine names are pseudonyms made with "
+        "salt `0a1b2c3d`, which is the salt's id and not the salt. Branches kept as they are: "
+        "main, release. The subject is a label its author chose. Every time was moved by whole "
+        "weeks: the dates are not the real ones. Every time was cut to a whole second. Hours, "
+        "gaps and the rhythm of the day are as they were, and can still identify a person to "
+        "someone who knows their habits."
+    )
+    assert "Raw report" not in "\n\n".join(lines)
+
+
+def test_a_redacted_banner_says_only_what_was_done_and_never_how_much(day):
+    banner = redacted_banner("0a1b2c3d", {"main"}, False, False, False)
+    text = render_markdown(report_of(day), banner).split("\n\n")[1]
+    assert "label" not in text
+    assert "moved" not in text
+    assert "whole second" not in text
+    assert "weeks" not in text
+
+
+def test_a_branch_the_author_kept_is_escaped_like_any_name_from_the_data(day):
+    banner = redacted_banner("0a1b2c3d", {"a|b", "<script>"}, False, False, False)
+    text = render_markdown(report_of(day), banner).split("\n\n")[1]
+    assert "\\<script\\>, a\\|b" in text
 
 
 @pytest.mark.parametrize("name", ["day", "hostile", "single"])

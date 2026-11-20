@@ -24,6 +24,7 @@ from heartline.durations.base import EngineParams
 from heartline.report.html import POLICY, render_html
 from heartline.report.markdown import render_markdown
 from heartline.report.model import Report, as_dict
+from heartline.report.prose import redacted_banner
 from report.building import beat, imported, report_of
 from report.htmltree import parse, tables
 
@@ -251,11 +252,30 @@ def test_the_same_data_gives_the_same_bytes_whatever_the_clock_says(day, page, m
 
 
 def test_a_raw_report_opens_with_a_note_and_a_redacted_one_does_not(day):
-    raw, redacted = parse(render_html(day, raw=True)), parse(render_html(day, raw=False))
+    raw, redacted = parse(render_html(day)), parse(render_html(day, None))
     banners = [n for n in raw.walk() if n.attrs.get("class") == "banner"]
     assert [b.attrs["role"] for b in banners] == ["note"]
     assert banners[0].text().startswith("Raw report. It names the projects")
     assert not [n for n in redacted.walk() if n.attrs.get("class") == "banner"]
+
+
+def test_a_redacted_report_opens_with_its_own_note_in_place_of_the_raw_one(day):
+    banner = redacted_banner("0a1b2c3d", {"main"}, False, True, False)
+    root = parse(render_html(day, banner))
+    notes = [n for n in root.walk() if n.attrs.get("class") == "banner"]
+    assert [n.attrs["role"] for n in notes] == ["note"]
+    assert notes[0].text().startswith("Redacted report. Project, file, branch and machine names")
+    assert "salt 0a1b2c3d, which is the salt's id and not the salt" in notes[0].text()
+    assert "Raw report" not in "".join(n.text() for n in root.walk())
+
+
+@given(branch=NAMES)
+@settings(max_examples=100, deadline=None)
+def test_whatever_a_kept_branch_is_called_the_redacted_note_adds_no_tag_or_attribute(day, branch):
+    base = parse(render_html(day, redacted_banner("0a1b2c3d", {"main"}, False, False, False)))
+    root = parse(render_html(day, redacted_banner("0a1b2c3d", {branch}, False, False, False)))
+    assert [n.tag for n in root.walk()] == [n.tag for n in base.walk()]
+    assert attribute_names(root) == attribute_names(base)
 
 
 def test_a_report_about_generated_data_says_so_in_a_second_note(decorated):

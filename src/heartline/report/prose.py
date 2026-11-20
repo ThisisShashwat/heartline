@@ -40,9 +40,40 @@ RAW = Banner(
 SYNTHETIC = Banner("Generated data.", ("Nothing in this report is a person's time.",))
 
 
-def build_document(report: Report, raw: bool = True) -> Document:
-    """The whole report. `raw` puts the banner in front: a report that is not redacted."""
-    banners = [RAW] if raw else []
+def redacted_banner(
+    salt_id: str,
+    branches: Iterable[str],
+    labelled: bool,
+    shifted: bool,
+    whole_seconds: bool,
+) -> Banner:
+    """The notice of a report built from a redacted export: the id of the salt (never the salt) and
+    each option that changes what the reader sees. Whether the times were shifted is said, and by
+    how many weeks never is, since the number would let a reader undo it."""
+    runs: list[Run] = [
+        "Project, file, branch and machine names are pseudonyms made with salt ",
+        Code(salt_id),
+        ", which is the salt's id and not the salt. Branches kept as they are: ",
+        *_join(map(Data, sorted(branches))),
+        ". ",
+    ]
+    if labelled:
+        runs.append("The subject is a label its author chose. ")
+    if shifted:
+        runs.append("Every time was moved by whole weeks: the dates are not the real ones. ")
+    if whole_seconds:
+        runs.append("Every time was cut to a whole second. ")
+    runs.append(
+        "Hours, gaps and the rhythm of the day are as they were, and can still identify a person "
+        "to someone who knows their habits."
+    )
+    return Banner("Redacted report.", tuple(runs))
+
+
+def build_document(report: Report, banner: Banner | None = RAW) -> Document:
+    """The whole report, with `banner` in front: what kind of report it is and what to do with it.
+    `RAW` by default, the notice of a report that names what it is about."""
+    banners = [] if banner is None else [banner]
     if report.source.synthetic:
         banners.append(SYNTHETIC)
     builders = [_source, _window, _hours, _days, _projects, _sessions, _gaps, _flags, _rhythm]

@@ -30,7 +30,7 @@ from heartline.report.document import (
 from heartline.report.format import text
 from heartline.report.markup import data, el, esc
 from heartline.report.model import Report
-from heartline.report.prose import build_document
+from heartline.report.prose import RAW, build_document
 from heartline.report.style import CSS
 from heartline.report.svg import Figure, day_hour_grid, engine_bars, gap_histogram
 
@@ -38,9 +38,9 @@ POLICY = "default-src 'none'; style-src 'unsafe-inline'"
 NUMBER = re.compile(r"^(\d+h )?(\d+m )?\d+s$|^[+-]?\d[\d,]*(\.\d+)?(%| s)?$")
 
 
-def render_html(report: Report, raw: bool = True) -> str:
-    """The whole report as a page. `raw` puts the banner in front: a report that is not redacted."""
-    document = build_document(report, raw)
+def render_html(report: Report, banner: Banner | None = RAW) -> str:
+    """The whole report as a page, with `banner` in front (`prose.build_document`)."""
+    document = build_document(report, banner)
     figures = {
         "hours": engine_bars(report),
         "gaps": gap_histogram(report),
