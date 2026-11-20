@@ -49,11 +49,71 @@ class Window(Model):
     scope: str  # the scope of the credit (`all`, `coding_only`...)
 
 
+class Total(Model):
+    heartbeats: int
+    credited_s: float
+    server_s: int  # what a server reports for `credited_s`
+    lost_s: float  # seconds of gaps the engine did not credit
+
+
+class Group(Total):
+    group: dict[str, str | int | float | bool | None]
+
+
+class EngineHours(Model):
+    """What one engine credits (the JSON of `heartline durations --engine NAME`)."""
+
+    subject: str
+    engine: str
+    fidelity: str  # how the engine was checked: reference-sql, reference-code or documented
+    description: str
+    timeout_s: float
+    total: Total
+    group_by: list[str]
+    tz: str
+    groups: list[Group]
+
+
+class Side(Model):
+    engine: str
+    fidelity: str
+    timeout_s: float
+    credited_s: float
+    server_s: int
+
+
+class Pair(Model):
+    """What two engines did with the same heartbeats, and the sentence that says why."""
+
+    outcome_a: str | None
+    outcome_b: str | None
+    heartbeats: int
+    credit_a_s: float
+    credit_b_s: float
+    difference_s: float  # B minus A
+    explanation: str
+
+
+class Comparison(Model):
+    """The JSON of `heartline durations compare A B`."""
+
+    subject: str
+    a: Side
+    b: Side
+    pairs: list[Pair]
+
+
+class Hours(Model):
+    engines: list[EngineHours]  # every engine, ungrouped
+    comparisons: list[Comparison]  # every pair of engines, in the engines' order
+
+
 class Report(Model):
     schema_: str = Field(SCHEMA, alias="schema")
     subject: str
     source: Source
     window: Window
+    hours: Hours
     limits: list[str]  # what this report cannot tell you
 
 

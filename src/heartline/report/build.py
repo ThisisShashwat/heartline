@@ -6,12 +6,28 @@ gives the scope, the window and the zone) and the fixed text of `limits`.
 """
 
 import math
+from dataclasses import replace
+from itertools import combinations
 
 import duckdb
 
 from heartline.durations.base import EngineParams
+from heartline.durations.compare import comparison_dict
+from heartline.durations.registry import ENGINES
+from heartline.durations.report import as_dict as engine_dict
+from heartline.durations.report import build_comparison
+from heartline.durations.report import build_report as build_engine_report
 from heartline.report.limits import LIMITS
-from heartline.report.model import Count, Rejection, Report, Source, Window
+from heartline.report.model import (
+    Comparison,
+    Count,
+    EngineHours,
+    Hours,
+    Rejection,
+    Report,
+    Source,
+    Window,
+)
 from heartline.store import queries
 
 DEFAULT_LIMIT = 10  # the most items of a list a report keeps
@@ -31,7 +47,22 @@ def build_report(
         subject=subject,
         source=_source(con, subject, found, limit),
         window=_window(found, params),
+        hours=_hours(con, subject, params),
         limits=list(LIMITS),
+    )
+
+
+def _hours(con: duckdb.DuckDBPyConnection, subject: str, params: EngineParams) -> Hours:
+    """Every engine's total, and every pair of engines compared, over the same heartbeats."""
+    ungrouped = replace(params, group_by=())
+    names = list(ENGINES)
+    engines = [build_engine_report(con, subject, name, ungrouped) for name in names]
+    comparisons = [
+        build_comparison(con, subject, a, b, ungrouped) for a, b in combinations(names, 2)
+    ]
+    return Hours(
+        engines=[EngineHours.model_validate(engine_dict(engine)) for engine in engines],
+        comparisons=[Comparison.model_validate(comparison_dict(*pair)) for pair in comparisons],
     )
 
 
