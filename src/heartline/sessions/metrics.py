@@ -98,7 +98,9 @@ def build_session_report(
         core = _core(con, members, relation)
         mixes = [_mix(con, members, relation, column) for column in MIX_COLUMNS]
         table = con.table(members)
-        credits = {e.name: _credit(table, e.credits(con, relation, ungrouped)) for e in engines}
+        credits = {
+            e.name: session_credit(table, e.credits(con, relation, ungrouped)) for e in engines
+        }
     sessions = [
         SessionMetrics(
             session,
@@ -155,12 +157,14 @@ def _shares(values: list[tuple[str | None, int]]) -> list[Share]:
     return [Share(value, count, count / total) for value, count in ranked]
 
 
-def _credit(
+def session_credit(
     members: duckdb.DuckDBPyRelation, credits: duckdb.DuckDBPyRelation
 ) -> dict[int, tuple[float, float]]:
     """Per session: the credit inside it and the credit of the gap into its first heartbeat.
 
-    A heartbeat the engine has no row for (Wakapi drops some) earns nothing here.
+    `members` is the sessionizer's rows (`seq`, `starts`, `session`) and `credits` an engine's
+    credit table over the same heartbeats. A heartbeat the engine has no row for (Wakapi drops
+    some) earns nothing here.
     """
     joined = members.set_alias("m").join(credits.set_alias("c"), "m.seq = c.seq", how="left")
     rows = joined.aggregate(
