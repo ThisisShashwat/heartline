@@ -2,6 +2,7 @@ import os
 import shutil
 import socket
 import subprocess
+import tempfile
 from pathlib import Path
 
 import duckdb
@@ -16,6 +17,15 @@ from heartline.store.migrate import migrate
 from heartline.web.frontend import BUNDLED, has_frontend
 
 ROOT = Path(__file__).parents[1]
+
+# Every temp file of a test run (pytest's tmp_path directories, `tempfile.TemporaryDirectory`, the
+# e2e server's database, and the children that inherit the environment) goes to the gitignored
+# `.tmp/` beside the checkout and never to C:, whether or not scripts/agent.sh set TMP first.
+TMP_ROOT = ROOT / ".tmp"
+TMP_ROOT.mkdir(exist_ok=True)
+for variable in ("TMP", "TEMP", "TMPDIR"):
+    os.environ[variable] = str(TMP_ROOT)
+tempfile.tempdir = None  # drop a cached value so that gettempdir reads the variables again
 
 # No wall-clock deadline in either profile. Hypothesis's default is 200 ms an example. Run 013
 # measured the slowest example of the tests that had no deadline of their own at 20 to 40 ms on a

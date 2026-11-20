@@ -1,4 +1,6 @@
 import socket
+import tempfile
+from pathlib import Path
 
 import pytest
 from hypothesis import settings
@@ -28,6 +30,20 @@ def test_ci_hypothesis_profile_is_deterministic_with_200_examples():
 
 def test_default_hypothesis_profile_runs_100_examples():
     assert settings.get_profile("default").max_examples == 100
+
+
+def test_temp_files_land_in_the_repository_tmp_folder(tmp_path):
+    root = Path(__file__).parents[1] / ".tmp"
+    assert Path(tempfile.gettempdir()) == root
+    assert root in tmp_path.parents
+    with tempfile.TemporaryDirectory() as folder:
+        assert root in Path(folder).parents
+
+
+def test_pytest_keeps_a_temp_directory_only_for_a_failed_test(request):
+    config = request.config
+    assert config.getini("tmp_path_retention_policy") == "failed"
+    assert config.getini("tmp_path_retention_count") == 1
 
 
 def test_slow_marker_is_registered_and_excluded_by_default(request):

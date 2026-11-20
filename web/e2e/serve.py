@@ -1,5 +1,6 @@
 """The server the browser tests run against: the real app and its packaged dashboard, over a
-synthetic database built in a temporary directory that is gone when the server stops.
+synthetic database built in a temporary directory of the repository's `.tmp/` that is gone when
+the server stops.
 
     uv run python web/e2e/serve.py main 8765   # four subjects, for the page tests
     uv run python web/e2e/serve.py perf 8766   # 100,000 heartbeats, for the paint timing
@@ -32,6 +33,7 @@ from heartline.store.migrate import migrate  # noqa: E402
 from heartline.transcripts.runs import read_runs, save_runs  # noqa: E402
 from heartline.web.app import create_app  # noqa: E402
 
+TMP = ROOT / ".tmp"  # gitignored, on the checkout's drive: the database never lands on C:
 DAY = ROOT / "docs" / "examples" / "synthetic-day.json"
 RUNS = ROOT / "tests" / "fixtures" / "runs" / "runs.jsonl"
 FIRST_DAY = datetime(2026, 10, 1, tzinfo=UTC)
@@ -117,7 +119,8 @@ def build(kind: str, path: Path) -> None:
 
 
 def main(kind: str, port: int) -> None:
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+    TMP.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=TMP, ignore_cleanup_errors=True) as tmp:
         path = Path(tmp) / f"{kind}.duckdb"
         build(kind, path)
         uvicorn.run(create_app(path), host="127.0.0.1", port=port, log_level="warning")

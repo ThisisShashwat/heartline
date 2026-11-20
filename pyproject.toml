@@ -69,6 +69,11 @@ testpaths = ["tests"]
 addopts = "-ra --strict-markers --strict-config --import-mode=importlib -m 'not slow'"
 pythonpath = ["tests"]
 markers = ["slow: benchmarks and other long tests, excluded by default (run with -m slow)"]
+# Disk is tight (C: and F: both filled up on 2026-11-20): the benchmarks and e2e tests write
+# DuckDB files and Parquet exports into `tmp_path`, and pytest's default keeps the last three
+# runs' directories. Keep a test's directory only when it failed, and only the latest run's.
+tmp_path_retention_policy = "failed"
+tmp_path_retention_count = 1
 
 [tool.importlinter]
 root_package = "heartline"
