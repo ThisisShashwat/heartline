@@ -32,9 +32,11 @@ from heartline.cohort.outliers import (
     as_dict,
     check_request,
     find_outliers,
+    refuse_a_cohort_of_fewer_than_two,
 )
 from heartline.cohort.table import CohortTable
 from heartline.durations.base import EngineParams
+from heartline.features.groups import all_features
 
 SUBJECT = Column("subject", "VARCHAR", "The subject.")
 X = Column("x", "DOUBLE", "A number.")
@@ -188,6 +190,30 @@ def test_the_request_is_checked_before_any_table_exists():
         check_request(0.0, None)
     with pytest.raises(ValueError, match="not numeric columns of the cohort table: label"):
         check_request(DEFAULT_LIMIT, ["sessions", "label"])
+
+
+def test_a_table_without_features_has_no_feature_column_to_ask_for():
+    asked = [f"{all_features()[0].name}_p50"]
+    check_request(DEFAULT_LIMIT, asked)
+    with pytest.raises(ValueError, match="not numeric columns of the cohort table: "):
+        check_request(DEFAULT_LIMIT, asked, features=[])
+    check_request(DEFAULT_LIMIT, ["sessions", "credited_s_hackatime"], features=[])
+
+
+@pytest.mark.parametrize(
+    ("stored", "reason"),
+    [
+        ([], "no subject has heartbeats in this database, so there is no cohort"),
+        (["only"], "this database has one subject, 'only', so it has no rest. Import more"),
+    ],
+)
+def test_a_cohort_of_none_or_one_is_refused_with_the_reason(stored, reason):
+    with pytest.raises(ValueError, match=reason):
+        refuse_a_cohort_of_fewer_than_two(stored)
+
+
+def test_a_cohort_of_two_is_not_refused():
+    refuse_a_cohort_of_fewer_than_two(["a", "b"])
 
 
 def test_the_columns_checked_early_are_the_numeric_ones_of_a_table_with_every_feature(table):

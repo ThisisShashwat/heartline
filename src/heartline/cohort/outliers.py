@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from heartline.cohort.columns import cohort_columns
 from heartline.cohort.table import CohortTable
 from heartline.features.groups import all_features
+from heartline.features.registry import Feature
 from heartline.flags.rules import all_flags
 
 NOT_A_VERDICT = "An outlier is unusual compared with this cohort and says nothing about why."
@@ -72,12 +73,28 @@ def find_outliers(
     return Outliers(limit, tuple(_spread(table, name, subjects, limit) for name in names))
 
 
-def check_request(limit: float, columns: list[str] | None) -> None:
-    """The refusals of `find_outliers` for a table with every feature and every flag, before it is
-    built (building it takes about a second a subject, so a typo should not cost minutes)."""
+def refuse_a_cohort_of_fewer_than_two(stored: list[str]) -> None:
+    """Raises ValueError, saying why, for no subject at all and for one: an outlier is unusual
+    compared with the rest of a cohort, and a cohort of one has no rest."""
+    if not stored:
+        raise ValueError("no subject has heartbeats in this database, so there is no cohort")
+    if len(stored) == 1:
+        raise ValueError(
+            "an outlier is unusual compared with the rest of a cohort, and this database has one "
+            f"subject, {stored[0]!r}, so it has no rest. Import more subjects."
+        )
+
+
+def check_request(
+    limit: float, columns: list[str] | None, features: list[Feature] | None = None
+) -> None:
+    """The refusals of `find_outliers` for a table of `features` (every registered one when None)
+    and every flag, before it is built (building it takes about a second a subject, so a typo
+    should not cost minutes)."""
     _check_limit(limit)
     if columns is not None:
-        numeric = [c.name for c in cohort_columns(all_features(), all_flags()) if c.numeric]
+        chosen = all_features() if features is None else features
+        numeric = [c.name for c in cohort_columns(chosen, all_flags()) if c.numeric]
         _checked(columns, numeric)
 
 

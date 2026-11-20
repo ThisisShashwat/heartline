@@ -22,6 +22,7 @@ from heartline.cohort.outliers import (
     Spread,
     check_request,
     find_outliers,
+    refuse_a_cohort_of_fewer_than_two,
 )
 from heartline.cohort.outliers import as_dict as outliers_as_dict
 from heartline.cohort.table import CohortTable, build_cohort_table
@@ -249,7 +250,7 @@ def outliers_command(
     check_request(z_limit, column)
     setup = _setup(tz, scope, since, until, threshold, config)
     with open_readonly(db) as con:
-        _refuse_a_cohort_of_fewer_than_two(subjects(con))
+        refuse_a_cohort_of_fewer_than_two(subjects(con))
         result = build_cohort_table(
             con, setup.params, None, _labels(con, labels), setup.threshold_s, setup.overrides
         )
@@ -259,16 +260,6 @@ def outliers_command(
     else:
         labelled = zip(result.values("subject"), result.values("label"), strict=True)
         _print_outliers(found, dict(labelled), column)
-
-
-def _refuse_a_cohort_of_fewer_than_two(stored: list[str]) -> None:
-    if not stored:
-        raise ValueError("no subject has heartbeats in this database, so there is no cohort")
-    if len(stored) == 1:
-        raise ValueError(
-            "an outlier is unusual compared with the rest of a cohort, and this database has one "
-            f"subject, {stored[0]!r}, so it has no rest. Import more subjects."
-        )
 
 
 def _print_outliers(found: Outliers, labels: dict, asked: list[str] | None) -> None:
