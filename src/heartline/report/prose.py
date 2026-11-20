@@ -262,10 +262,6 @@ def _gaps(report: Report) -> Section:
     g = report.gaps
     if not g.gaps:
         return Section("gaps", "Gaps", (Paragraph(("There are no gaps.",)),))
-    bins = tuple(
-        (edge(b.low_s, b.high_s), f"{b.gaps:,}", duration(b.seconds), share(b.share))
-        for b in g.bins
-    )
     engines = tuple(
         (
             *(e.engine, f"{e.timeout_s:g} s", f"{e.at_or_above:,}", share(e.at_or_above_share)),
@@ -279,7 +275,7 @@ def _gaps(report: Report) -> Section:
     )
     blocks = (
         Paragraph((f"{count(g.gaps, 'gap')} between heartbeats, by length:",)),
-        Table("Gaps by length", ("gap", "gaps", "time", "share"), bins),
+        gap_bins(report),
         Paragraph(("What each engine does with the long ones:",)),
         Table(
             "What each engine does with long gaps",
@@ -294,6 +290,15 @@ def _gaps(report: Report) -> Section:
         ),
     )
     return Section("gaps", "Gaps", blocks)
+
+
+def gap_bins(report: Report) -> Table:
+    """The histogram of gaps as a table: the HTML draws it and keeps this table beside it."""
+    bins = tuple(
+        (edge(b.low_s, b.high_s), f"{b.gaps:,}", duration(b.seconds), share(b.share))
+        for b in report.gaps.bins
+    )
+    return Table("Gaps by length", ("gap", "gaps", "time", "share"), bins)
 
 
 def _flags(report: Report) -> Section:

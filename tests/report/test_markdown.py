@@ -20,6 +20,7 @@ from heartline.durations.base import EngineParams
 from heartline.report.build import build_report
 from heartline.report.markdown import SUMMARY_WORDS, render_markdown, summary
 from heartline.store.connect import connect
+from report.building import beat, imported, report_of
 
 DAY = Path(__file__).parents[2] / "docs" / "examples" / "synthetic-day.json"
 HEADINGS = [
@@ -27,25 +28,6 @@ HEADINGS = [
     "What this report cannot tell you",
 ]
 runner = CliRunner(env={"COLUMNS": "200"})
-
-
-def imported(folder, name, rows):
-    export = folder / f"{name}.json"
-    export.write_text(json.dumps(rows), encoding="utf-8")
-    path = folder / f"{name}.duckdb"
-    result = runner.invoke(app, ["import", str(export), "--subject", "me", "--db", str(path)])
-    assert result.exit_code == 0, result.output
-    return path
-
-
-def beat(time_s, project="demo", entity="/src/app.py"):
-    row = {"time": time_s, "entity": entity, "type": "file", "category": "coding"}
-    return {**row, "project": project, "language": "Python"}
-
-
-def report_of(db, params=None, **options):
-    with connect(db, read_only=True) as con:
-        return build_report(con, None, params or EngineParams(), **options)
 
 
 @pytest.fixture(scope="module")
