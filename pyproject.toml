@@ -45,11 +45,13 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "check-jsonschema>=0.39.0",
+    "filelock>=4.2.12",
     "httpx2>=2.16.2",
     "hypothesis>=6.170.15",
     "import-linter>=2.16",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
+    "pytest-xdist>=3.8.0",
     "pyyaml>=6.0.3",
     "ruff>=0.17.5",
     "syrupy>=7.0.2",
