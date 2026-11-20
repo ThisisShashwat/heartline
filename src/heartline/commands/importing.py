@@ -7,7 +7,7 @@ import typer
 
 from heartline.commands.opening import open_writable
 from heartline.commands.options import DEFAULT_DB, DbOption, JsonOption
-from heartline.commands.render import console, fail, plain, print_json, span, table
+from heartline.commands.render import console, fail, plain, print_json, reason, span, table
 from heartline.ingest.formats.wakatime_dump import UserAgentFileError, load_user_agents
 from heartline.ingest.runner import IMPORT_ERRORS, READERS, ImportSummary, import_file
 
@@ -69,8 +69,8 @@ def _load_user_agents(path: Path | None):
         return None
     try:
         return load_user_agents(path)
-    except UserAgentFileError as error:
-        fail(f"{path}: {error}")
+    except (UserAgentFileError, *IMPORT_ERRORS) as error:
+        fail(f"{path}: {reason(error)}")
 
 
 def _import_one(con, path: Path, subject: str, format, allow_overlap: bool, agents) -> Outcome:
@@ -78,7 +78,7 @@ def _import_one(con, path: Path, subject: str, format, allow_overlap: bool, agen
         with console().status(f"importing {path.name}"):
             summary = import_file(con, path, subject, format, allow_overlap, agents)
     except IMPORT_ERRORS as error:
-        return Outcome(path, None, str(error))
+        return Outcome(path, None, reason(error))
     if summary.rows_read and summary.rejected == summary.rows_read:
         hint = f"see `heartline inspect rejects --import-id {summary.import_id}`"
         return Outcome(

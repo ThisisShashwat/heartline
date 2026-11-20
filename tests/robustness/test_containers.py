@@ -8,7 +8,6 @@ compression method this Python does not have are the usual way for a library to 
 """
 
 import gzip
-import io
 import struct
 import zipfile
 
@@ -18,6 +17,7 @@ from hypothesis import strategies as st
 
 from heartline.ingest.container import ContainerError, open_dump
 from heartline.ingest.runner import IMPORT_ERRORS
+from robustness.archives import central_directory, encrypted, with_method, zipped
 
 PAYLOAD = b'[{"time": 1700000000, "entity": "a", "type": "file"}]'
 
@@ -36,14 +36,6 @@ def outcome(path):
         return read_all(path)
     except Exception as error:
         return error
-
-
-def zipped(members: dict[str, bytes], method=zipfile.ZIP_DEFLATED) -> bytes:
-    buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w", method) as archive:
-        for name, content in members.items():
-            archive.writestr(name, content)
-    return buffer.getvalue()
 
 
 def documented(error: object) -> bool:
@@ -113,19 +105,13 @@ def test_a_file_cut_at_every_byte_is_read_or_refused_with_a_documented_error(fil
 
 
 def test_an_encrypted_member_is_refused_by_name(file):
-    data = bytearray(zipped({"x.json": PAYLOAD}))
-    data[6] |= 1  # the flag of the local header
-    data[data.rfind(b"PK\x01\x02") + 8] |= 1  # and of the central directory
-    result = outcome(file(bytes(data)))
+    result = outcome(file(encrypted(zipped({"x.json": PAYLOAD}))))
     assert isinstance(result, ContainerError)
     assert "encrypted" in str(result)
 
 
 def test_a_compression_method_this_python_lacks_is_refused_by_name(file):
-    data = bytearray(zipped({"x.json": PAYLOAD}))
-    struct.pack_into("<H", data, 8, 99)  # the method of the local header, 99 is AES
-    struct.pack_into("<H", data, data.rfind(b"PK\x01\x02") + 10, 99)
-    result = outcome(file(bytes(data)))
+    result = outcome(file(with_method(zipped({"x.json": PAYLOAD}), 99)))  # 99 is AES
     assert isinstance(result, ContainerError)
     assert "compression method" in str(result)
 
@@ -138,5 +124,5 @@ def test_a_zip_with_a_name_that_is_not_utf8_is_refused(file):
 
 def test_a_zip_whose_header_points_outside_the_file_is_refused(file):
     data = bytearray(zipped({"x.json": PAYLOAD}))
-    struct.pack_into("<I", data, data.rfind(b"PK\x01\x02") + 42, 0xFFFFFF00)  # header offset
+    struct.pack_into("<I", data, central_directory(data) + 42, 0xFFFFFF00)  # header offset
     assert isinstance(outcome(file(bytes(data))), ContainerError | zipfile.BadZipFile)

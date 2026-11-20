@@ -20,11 +20,11 @@ class ContainerError(ValueError):
     message says why."""
 
 
-# What `zipfile` raises, besides `BadZipFile`, for an archive it cannot open: an offset out of the
-# file (`OSError`), a name that is not UTF-8 (`UnicodeDecodeError`), a member that is encrypted
-# (`RuntimeError`) and a version, flag or compression method it does not have
-# (`NotImplementedError`).
-UNOPENABLE_ZIP = (OSError, UnicodeDecodeError, RuntimeError, NotImplementedError)
+# What `zipfile` raises, besides `BadZipFile` and `RuntimeError` (an encrypted member, which it asks
+# a password for), for an archive it cannot open: an offset out of the file (`OSError`), a name
+# that is not UTF-8 (`UnicodeDecodeError`) and a version, flag or compression method it does not
+# have (`NotImplementedError`).
+UNOPENABLE_ZIP = (OSError, UnicodeDecodeError, NotImplementedError)
 
 
 @contextmanager
@@ -49,8 +49,12 @@ def _open_json_member(raw: BinaryIO) -> Iterator[BinaryIO]:
         try:
             archive = stack.enter_context(zipfile.ZipFile(raw))
             stream = stack.enter_context(archive.open(_only_json_member(archive)))
-        except UNOPENABLE_ZIP as error:
+        except UNOPENABLE_ZIP as error:  # before `RuntimeError`, which `NotImplementedError` is
             raise ContainerError(f"cannot open the zip: {error}") from None
+        except RuntimeError:
+            raise ContainerError(
+                "cannot open the zip: it is encrypted and needs a password"
+            ) from None
         yield stream
 
 

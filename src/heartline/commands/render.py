@@ -51,6 +51,13 @@ def print_json(data: object) -> None:
     typer.echo(json.dumps(data, indent=2, default=str))
 
 
+def reason(error: BaseException) -> str:
+    """The first line of an error's text, for a library whose message goes on for several lines
+    (a JSON parser quotes the text around the error under it)."""
+    lines = str(error).strip().splitlines()
+    return lines[0].strip() if lines else type(error).__name__
+
+
 def fail(message: str) -> NoReturn:
     typer.echo(f"error: {message}", err=True)
     raise typer.Exit(1)
