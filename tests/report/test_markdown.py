@@ -115,6 +115,23 @@ def test_the_summary_is_at_most_120_words_and_comes_before_the_first_section(nam
     assert text.index(summary(report)) < text.index("## Source")
 
 
+def test_the_summary_is_short_for_every_example_file_of_the_repository(tmp_path):
+    """Each file in docs/examples is imported under its own name and every report is held to the
+    limit, whatever the format (a listing, an export, a wakatime-cli array)."""
+    path = tmp_path / "examples.duckdb"
+    examples = sorted(DAY.parent.glob("synthetic-*.json"))
+    assert len(examples) >= 4
+    for example in examples:
+        args = ["import", str(example), "--subject", example.stem, "--db", str(path)]
+        result = runner.invoke(app, args)
+        assert result.exit_code == 0, (example.name, result.output)
+    with connect(path, read_only=True) as con:
+        for example in examples:
+            report = build_report(con, example.stem, EngineParams())
+            assert len(summary(report).split()) <= SUMMARY_WORDS, example.name
+            assert render_markdown(report).count("\n## ") == len(HEADINGS), example.name
+
+
 def test_the_summary_says_what_the_engines_credit_and_how_many_flags_have_evidence(day):
     assert summary(report_of(day)) == (
         "11 heartbeats, 2023-11-14 to 2023-11-14 (UTC). "

@@ -64,6 +64,7 @@ The root reads `HEARTLINE_DB`, not the commands, so that `heartline --db a.duckd
 | `privacy export` | yes | yes |  |  |
 | `privacy init` | yes |  |  |  |
 | `privacy scan` | yes | yes |  | yes |
+| `report` | yes | yes | yes | yes |
 | `runs` | yes |  | yes | yes |
 | `runs load` | yes |  |  |  |
 | `runs validate` | yes |  | yes | yes |
