@@ -74,6 +74,19 @@ interop. Each item lands here as it is built.
 - Known limits: ijson refuses an integer beyond 2^63 - 1 (the file is refused whole), and a file nested
   100,000 levels deep is not refused quickly (`docs/robustness.md`, backlog T074b).
 
+### Performance
+
+- A subject of 10,000,000 heartbeats now goes through every command and endpoint that reads it
+  (`docs/architecture.md` section 5 has the machine, the three shapes of data and each time).
+  `heartline features export` computes the sessions a slice at a time, where one query ran out of
+  memory after five minutes (38 s now), and `/api/features` computes only the session it is asked for
+  (10 s). The session report and `/api/sessions` take half the time (28 s to 14 s), all the flags and
+  `/api/flags` a fifth (67 s and 74 s to 15 s and 12 s), and `heartline report` 189 s to 79 s.
+- Importing a `wakatime-cli` file is six times faster: 1,000,000 rows in 59.5 s (16,800 rows a
+  second) where the user agent was parsed again for every row (365 s).
+- Known limits at that size: the report needs about 5 GB, the feature export 3 to 4 GB and the
+  redacted export 6.4 GB of memory (backlog T076a).
+
 ### Changed
 
 - `heartline days --as-of` reads a date or a time with no offset in `--tz`, as `--since` and `--until`
