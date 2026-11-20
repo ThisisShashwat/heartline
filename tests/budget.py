@@ -14,7 +14,18 @@ FULL = 100
 FLOOR = 5  # fewer would not be a property at all
 
 
+def share() -> float:
+    """The share of the full effort the loaded profile asks for: 1 under `ci`, 1/5 by default."""
+    return min(1.0, settings.default.max_examples / FULL)
+
+
 def examples(count: int, **options) -> settings:
     """`settings` for `count` examples under `ci`, and fewer under a lighter profile."""
-    share = min(1.0, settings.default.max_examples / FULL)
-    return settings(max_examples=max(FLOOR, round(count * share)), **options)
+    return settings(max_examples=max(FLOOR, round(count * share())), **options)
+
+
+def stride(step: int) -> int:
+    """The step of a test that walks a file one `step` at a time (the cuts of an import): `step`
+    under `ci`, and longer under a lighter profile, at most 4 times, so a light run still tries
+    a cut every few dozen bytes."""
+    return round(step / max(share(), 0.25))

@@ -3,18 +3,32 @@
 import pytest
 from hypothesis import HealthCheck, settings
 
-from budget import FLOOR, examples
+from budget import FLOOR, examples, stride
 
 
-def count_under(profile_examples: int, asked: int) -> int:
-    """What `examples(asked)` gives while a profile of `profile_examples` is the loaded one."""
+def under(profile_examples: int, make):
+    """`make()` while a profile of `profile_examples` examples is the loaded one."""
     previous = settings.get_current_profile_name()
     settings.register_profile("budget-probe", max_examples=profile_examples)
     settings.load_profile("budget-probe")
     try:
-        return examples(asked).max_examples
+        return make()
     finally:
         settings.load_profile(previous)
+
+
+def count_under(profile_examples: int, asked: int) -> int:
+    return under(profile_examples, lambda: examples(asked).max_examples)
+
+
+@pytest.mark.parametrize(
+    ("profile_examples", "wanted"),
+    [(200, 37), (100, 37), (50, 74), (25, 148), (20, 148), (5, 148)],
+)
+def test_a_stride_is_longer_under_a_light_profile_by_at_most_four_times(profile_examples, wanted):
+    # share = examples / 100, at most 1: a stride of 37 is divided by it, but not by less than
+    # 1/4. 37 / (1/2) = 74, 37 / (1/4) = 148, and 20 or 5 examples are held at the quarter.
+    assert under(profile_examples, lambda: stride(37)) == wanted
 
 
 @pytest.mark.parametrize(

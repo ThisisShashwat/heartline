@@ -17,6 +17,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from budget import stride
 from heartline.ingest.detect import detect_format
 from heartline.ingest.formats import wakatime_dump
 from heartline.ingest.rows import Rejected
@@ -26,7 +27,7 @@ from robustness.imports import check_import
 from robustness.sources import FINITE_JSON
 
 EDGE = 24  # the offsets at each end of a file that are always tried
-STRIDE = 37  # and every this many between them
+STRIDE = stride(37)  # and every this many between them (budget.py: 37 under `ci`, 148 by default)
 
 CONTAINERS = ["plain", "gzip", "zip"]
 
@@ -94,7 +95,7 @@ def import_flips(con, folder, blob: bytes, stride: int) -> None:
 def test_a_parquet_export_with_a_byte_inverted_along_the_file_is_accounted_for(
     sources, database, tmp_path
 ):
-    import_flips(database, tmp_path, sources["parquet"], 53)  # about 100 ms an import
+    import_flips(database, tmp_path, sources["parquet"], stride(53))  # about 100 ms an import
 
 
 @pytest.mark.slow
