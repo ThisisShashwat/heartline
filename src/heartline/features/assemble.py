@@ -18,6 +18,8 @@ in them is ignored and every engine is credited at its own default, so that a fe
 thing wherever it was computed.
 """
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import replace
 
 import duckdb
@@ -25,10 +27,15 @@ import duckdb
 from heartline import __version__
 from heartline.durations.base import EngineParams, check_zone
 from heartline.durations.registry import ENGINES
+from heartline.durations.report import temp_table
 from heartline.durations.scoped import quote_identifier, text
 from heartline.features.groups import all_columns
 from heartline.features.registry import Feature, check_unique, credit_column, fingerprint
 from heartline.sessions.sessionize import DEFAULT_THRESHOLD_S, sessionize
+
+SLICE_HEARTBEATS = 500_000  # about how many heartbeats `chunked_feature_table` computes at once
+ROWS_TABLE = "heartline_feature_rows"
+RESULT_TABLE = "heartline_feature_table"
 
 # The columns `feature_table` puts in front of the features. None of them is a feature: a model
 # must not be trained on them (architecture.md section 10, leakage guards).
@@ -47,12 +54,24 @@ def feature_rows(
     relation: str,
     params: EngineParams,
     threshold_s: float = DEFAULT_THRESHOLD_S,
+    sessions: tuple[int, int] | None = None,
 ) -> duckdb.DuckDBPyRelation:
     """The input of every feature: a row per heartbeat in `relation`, a table or view of one
-    subject's heartbeats, with the columns listed in the module docstring. Raises ValueError for
-    a zone that does not exist."""
+    subject's heartbeats, with the columns listed in the module docstring. `sessions` keeps only
+    the sessions numbered from the first to the last, both included, before the windows of the
+    input columns look at the rows: a window does not push a filter on its output down, and one
+    session of 10 million heartbeats cost as much as all of them. Raises ValueError for a zone that
+    does not exist."""
     check_zone(params.tz)
-    plain = replace(params, group_by=(), timeout_s=None)
+    rows = _stored_rows(con, relation, replace(params, group_by=(), timeout_s=None), threshold_s)
+    return _with_inputs(_within(rows, sessions), params)
+
+
+def _stored_rows(
+    con: duckdb.DuckDBPyConnection, relation: str, plain: EngineParams, threshold_s: float
+) -> duckdb.DuckDBPyRelation:
+    """A row per heartbeat with `session`, `gap_s`, `starts`, the stored columns and each engine's
+    credit: the columns of `feature_rows` before the ones that look at the neighbours."""
     members = sessionize(con, relation, plain, threshold_s).set_alias("m")
     stored = con.sql(f"SELECT * FROM {quote_identifier(relation)}").set_alias("h")
     rows = members.join(stored, "m.seq = h.seq").project("m.session, m.gap_s, m.starts, h.*")
@@ -65,6 +84,20 @@ def feature_rows(
         rows = joined.project(
             f"* EXCLUDE (credit_seq, {column}), coalesce({column}, 0.0) AS {column}"
         )
+    return rows
+
+
+def _within(
+    rows: duckdb.DuckDBPyRelation, sessions: tuple[int, int] | None
+) -> duckdb.DuckDBPyRelation:
+    if sessions is None:
+        return rows
+    first, last = (int(number) for number in sessions)
+    return rows.filter(f"session BETWEEN {first} AND {last}")
+
+
+def _with_inputs(rows: duckdb.DuckDBPyRelation, params: EngineParams) -> duckdb.DuckDBPyRelation:
+    """`rows` with `local_time` and the `InputColumn`s of the groups."""
     local = f"to_timestamp(time) AT TIME ZONE {text(params.tz)} AS local_time"
     columns = ", ".join(f"{column.sql} AS {column.name}" for column in all_columns())
     return rows.project(f"*, {local}").project(f"*, {columns}")
@@ -76,16 +109,18 @@ def session_features(
     params: EngineParams,
     features: list[Feature],
     threshold_s: float = DEFAULT_THRESHOLD_S,
+    sessions: tuple[int, int] | None = None,
 ) -> duckdb.DuckDBPyRelation:
     """One row per session, in time order: `session` (from 0) and a column for each feature, cast
     to its dtype. The relation is lazy, so fetch it while `relation` (usually a temporary view,
-    `durations.report.subject_relation`) still exists.
+    `durations.report.subject_relation`) still exists. `sessions` is the first and last session
+    wanted (`feature_rows`); the numbers are those of the whole subject.
 
     Raises ValueError for a repeated feature name, a threshold that is not positive or a scope that
     does not exist.
     """
     return (
-        feature_rows(con, relation, params, threshold_s)
+        feature_rows(con, relation, params, threshold_s, sessions)
         .aggregate(f"session, {_columns(features)}", "session")
         .order("session")
     )
@@ -98,13 +133,26 @@ def feature_table(
     params: EngineParams,
     features: list[Feature],
     threshold_s: float = DEFAULT_THRESHOLD_S,
+    sessions: tuple[int, int] | None = None,
 ) -> duckdb.DuckDBPyRelation:
     """`META_COLUMNS` and then a column for each feature, one row per session in time order.
 
     `session_id` is the session's number within the subject, from 0, and `start_time` and
     `end_time` its first and last heartbeat in epoch seconds. `feature_version` is the registry's
-    `fingerprint` and `heartline_version` the package's. Lazy, like `session_features`.
+    `fingerprint` and `heartline_version` the package's. Lazy, like `session_features`: one query
+    over every heartbeat at once, which `chunked_feature_table` computes in slices when there are
+    too many for that.
     """
+    check_zone(params.tz)
+    plain = replace(params, group_by=(), timeout_s=None)
+    rows = _within(_stored_rows(con, relation, plain, threshold_s), sessions)
+    return _table(rows, subject, params, features)
+
+
+def _table(
+    rows: duckdb.DuckDBPyRelation, subject: str, params: EngineParams, features: list[Feature]
+) -> duckdb.DuckDBPyRelation:
+    """The rows of `feature_table` for the whole sessions in `rows` (from `_stored_rows`)."""
     identity = (
         f"{text(subject)} AS subject, session AS session_id, "
         "min(time) AS start_time, max(time) AS end_time, "
@@ -112,10 +160,56 @@ def feature_table(
         f"{text(__version__)} AS heartline_version"
     )
     return (
-        feature_rows(con, relation, params, threshold_s)
+        _with_inputs(rows, params)
         .aggregate(f"{identity}, {_columns(features)}", "session")
         .order("session_id")
     )
+
+
+@contextmanager
+def chunked_feature_table(
+    con: duckdb.DuckDBPyConnection,
+    relation: str,
+    subject: str,
+    params: EngineParams,
+    features: list[Feature],
+    threshold_s: float = DEFAULT_THRESHOLD_S,
+) -> Iterator[duckdb.DuckDBPyRelation]:
+    """The rows of `feature_table`, in the same order, computed a slice of whole sessions at a time
+    into a temporary table that is dropped when the block ends (T076).
+
+    A feature is an aggregate over one session, and every window of the input columns stays inside
+    one, so a slice gives the rows `feature_table` gives for its sessions. The per-heartbeat
+    columns are built once, into a temporary table, and each slice of about `SLICE_HEARTBEATS`
+    heartbeats sorts and windows only its own: memory follows the slice and not the subject, where
+    one query over 10 million heartbeats ran out of memory after five minutes.
+    """
+    check_zone(params.tz)
+    plain = replace(params, group_by=(), timeout_s=None)
+    stored = _stored_rows(con, relation, plain, threshold_s)
+    with temp_table(con, ROWS_TABLE, stored.sql_query()) as rows_name:
+        rows = con.table(rows_name)
+        empty = _table(rows.filter("false"), subject, params, features)
+        with temp_table(con, RESULT_TABLE, empty.sql_query()) as result:
+            for first, last in _slices(con, rows_name, SLICE_HEARTBEATS):
+                part = _table(_within(rows, (first, last)), subject, params, features)
+                con.execute(f"INSERT INTO {quote_identifier(result)} {part.sql_query()}")
+            yield con.table(result).order("session_id")
+
+
+def _slices(con: duckdb.DuckDBPyConnection, rows: str, size: int) -> list[tuple[int, int]]:
+    """Ranges of consecutive sessions, first and last, each holding about `size` heartbeats: a
+    session that is larger than that is a slice of its own."""
+    sql = f"""
+        SELECT min(session), max(session)
+        FROM (
+            SELECT session, (sum(n) OVER (ORDER BY session) - n) // {int(size)} AS slice
+            FROM (SELECT session, count(*) AS n FROM {quote_identifier(rows)} GROUP BY session)
+        )
+        GROUP BY slice
+        ORDER BY min(session)
+    """
+    return [(first, last) for first, last in con.sql(sql).fetchall()]
 
 
 def _columns(features: list[Feature]) -> str:
