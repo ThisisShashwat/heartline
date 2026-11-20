@@ -9,6 +9,15 @@ the checklist and says what is still undecided).
 Phase 2 (docs/phase2.md): a reviewer report, hardening, cohort analysis, a detector baseline and
 interop. Each item lands here as it is built.
 
+### Report
+
+- `heartline.report.build_report` assembles the data of a reviewer's report as one typed object
+  (`heartline.report/1`): source, window, hours per engine with every pair explained, days and the
+  streak, projects under both attributions, sessions, gaps, flags with evidence, the credited time by
+  local day and hour, and the fixed list of what a report cannot tell you. Each part equals the
+  `--json` of the command that shows the same thing. The `heartline report` command and the
+  Markdown and HTML renderings follow.
+
 ### Runs
 
 - A run with no end event (a worker killed before `scripts/agent.sh` wrote its end line) is shown as
