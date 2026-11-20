@@ -9,7 +9,7 @@ what `heartline durations`, `heartline sessions`, the feature table and `heartli
 that subject alone, and a test holds each one to that.
 
 The code is `heartline.cohort` (`build_cohort_table`, `render_json`, `write_parquet`,
-`find_outliers`). The command that prints them and the flag evidence table come with T080.
+`find_outliers`, `build_evidence_table`). The command that prints them comes with T080a.
 
 ## What is in a row
 
@@ -56,6 +56,37 @@ Then, for every flag in [flags.md](flags.md), two columns:
 explanations beside it (see [flags.md](flags.md)), and a sum over flags would turn ten different
 questions into a number that reads like a verdict. A test fails for a column whose name or
 definition names two flags.
+
+## Where each flag found evidence
+
+`heartline.cohort.evidence.build_evidence_table` is the flag half of the table by itself, with what
+the table does not hold: the pieces of evidence. For every subject and every flag asked for (all
+by default) it gives three numbers, and a subject with nothing has zeros, never a missing row:
+
+<!-- evidence:start -->
+| column | type | definition |
+|---|---|---|
+| `flag_<id>_rows` | BIGINT | The pieces of evidence of the flag. |
+| `flag_<id>_sessions` | BIGINT | The sessions that have at least one piece of evidence of the flag. |
+| `flag_<id>_credited_s` | DOUBLE | The seconds the hackatime engine credits inside those sessions. |
+<!-- evidence:end -->
+
+The last two are the cohort table's columns, made by the same function
+(`subject.subject_flag_counts`), and a test holds them to it for all twelve subjects of the fixture.
+The first is what `heartline flags` reports as a flag's evidence count, and a test holds it to
+`build_flag_report`. Each flag comes with its description, **the sentence that says what else could
+explain it**, and the parameters it was run with (`--config` replaces them, as for `heartline
+flags`), and the table carries the sentence "Flags are evidence for a human reviewer, not
+verdicts."
+
+**The order.** By subject name unless a sort is asked for, and a sort is **exactly one flag id**
+(the subjects with the most sessions of that flag's evidence first, then the most pieces of it) **or
+exactly one column** (a column of numbers, largest first; `subject` and `label` in order, the
+subjects with no label last). Ties are broken by subject name. Anything else is refused and the
+message lists what can be given, and so does two names in one value. **There is no rank and no
+column that combines two flags**: a subject with evidence of three flags is not worse than one
+with evidence of two, because the flags ask different questions and each has its own innocent
+explanations. A test checks every column's name and definition for a second flag.
 
 ## Outliers
 
