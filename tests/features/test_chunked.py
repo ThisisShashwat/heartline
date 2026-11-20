@@ -150,5 +150,31 @@ def test_one_session_is_the_row_of_the_whole_table(stored):
     assert_tables_agree((columns, got), (columns, want))
 
 
+def test_the_per_heartbeat_table_keeps_the_stored_columns_the_features_name(stored, monkeypatch):
+    # With all 36 stored columns it made a 10 million heartbeat subject peak at 6 GB, and the
+    # features name 11 (T076). The SQL given to `temp_table` has those and not the rest.
+    queries = []
+    real = assemble.temp_table
+
+    def spy(con, name, query):
+        queries.append(query)
+        return real(con, name, query)
+
+    monkeypatch.setattr(assemble, "temp_table", spy)
+    chunked(stored)
+    rows_query = queries[0]
+    assert 'h."entity"' in rows_query
+    assert 'h."ai_input_tokens"' in rows_query
+    assert 'h."user_agent"' not in rows_query
+    assert 'h."dedupe_key"' not in rows_query
+    assert "h.*" not in rows_query
+
+
+def test_the_columns_named_are_in_the_order_stored_and_always_have_seq_and_time():
+    stored = ["time", "branch", "seq", "entity", "is_write"]
+    named = assemble._columns_named(all_features(), stored)
+    assert named == ["time", "seq", "entity", "is_write"]
+
+
 def test_a_range_with_no_session_is_empty(stored):
     assert lazy(stored, sessions=(50, 60))[1] == []

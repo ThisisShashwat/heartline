@@ -18,6 +18,7 @@ in them is ignored and every engine is credited at its own default, so that a fe
 thing wherever it was computed.
 """
 
+import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import replace
@@ -68,13 +69,19 @@ def feature_rows(
 
 
 def _stored_rows(
-    con: duckdb.DuckDBPyConnection, relation: str, plain: EngineParams, threshold_s: float
+    con: duckdb.DuckDBPyConnection,
+    relation: str,
+    plain: EngineParams,
+    threshold_s: float,
+    only: list[str] | None = None,
 ) -> duckdb.DuckDBPyRelation:
-    """A row per heartbeat with `session`, `gap_s`, `starts`, the stored columns and each engine's
-    credit: the columns of `feature_rows` before the ones that look at the neighbours."""
+    """A row per heartbeat with `session`, `gap_s`, `starts`, the stored columns (those in `only`,
+    all when None) and each engine's credit: the columns of `feature_rows` before the ones that
+    look at the neighbours."""
     members = sessionize(con, relation, plain, threshold_s).set_alias("m")
     stored = con.sql(f"SELECT * FROM {quote_identifier(relation)}").set_alias("h")
-    rows = members.join(stored, "m.seq = h.seq").project("m.session, m.gap_s, m.starts, h.*")
+    kept = "h.*" if only is None else ", ".join(f"h.{quote_identifier(c)}" for c in only)
+    rows = members.join(stored, "m.seq = h.seq").project(f"m.session, m.gap_s, m.starts, {kept}")
     for engine in ENGINES.values():
         column = credit_column(engine.name)
         credit = engine.credits(con, relation, plain).project(
@@ -186,7 +193,8 @@ def chunked_feature_table(
     """
     check_zone(params.tz)
     plain = replace(params, group_by=(), timeout_s=None)
-    stored = _stored_rows(con, relation, plain, threshold_s)
+    named = _columns_named(features, con.table(relation).columns)
+    stored = _stored_rows(con, relation, plain, threshold_s, named)
     with temp_table(con, ROWS_TABLE, stored.sql_query()) as rows_name:
         rows = con.table(rows_name)
         empty = _table(rows.filter("false"), subject, params, features)
@@ -195,6 +203,16 @@ def chunked_feature_table(
                 part = _table(_within(rows, (first, last)), subject, params, features)
                 con.execute(f"INSERT INTO {quote_identifier(result)} {part.sql_query()}")
             yield con.table(result).order("session_id")
+
+
+def _columns_named(features: list[Feature], stored: list[str]) -> list[str]:
+    """The columns in `stored`, in their order, that the SQL of any feature or input column has as
+    a word, and `seq` and `time`, which the credits and the sessions are made of. A column named
+    only in a comment is kept too: a column that is needed and missed is a binder error, never a
+    wrong answer."""
+    sql = " ".join([*(feature.sql for feature in features), *(c.sql for c in all_columns())])
+    words = set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", sql))
+    return [column for column in stored if column in words or column in ("seq", "time")]
 
 
 def _slices(con: duckdb.DuckDBPyConnection, rows: str, size: int) -> list[tuple[int, int]]:
