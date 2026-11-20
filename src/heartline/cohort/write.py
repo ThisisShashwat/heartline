@@ -17,6 +17,7 @@ from heartline.cohort.table import CohortTable
 from heartline.durations.scoped import quote_identifier, text
 
 TABLE = "cohort"
+FORMATS = (".json", ".parquet")
 
 
 def render_json(table: CohortTable) -> str:
@@ -41,22 +42,54 @@ def render_json(table: CohortTable) -> str:
     )
 
 
+def check_target(path: Path, overwrite: bool = False) -> None:
+    """Raises ValueError for a name that does not end in `.json` or `.parquet`, a file that exists
+    (unless `overwrite`) or a missing directory. A command asks before it reads a subject."""
+    if path.suffix.lower() not in FORMATS:
+        raise ValueError(
+            f"cannot tell the format of {path.name}: end its name in .json or .parquet"
+        )
+    _check_free(path, overwrite)
+
+
+def write_file(table: CohortTable, path: Path, overwrite: bool = False) -> None:
+    """Write the table to `path`, as JSON for a name that ends in `.json` and as Parquet for one
+    that ends in `.parquet` (`check_target`'s refusals; nothing is written then)."""
+    check_target(path, overwrite)
+    if path.suffix.lower() == ".json":
+        write_json(table, path, overwrite)
+    else:
+        write_parquet(table, path, overwrite)
+
+
+def write_json(table: CohortTable, path: Path, overwrite: bool = False) -> None:
+    """Write `render_json(table)` and a newline to `path` as UTF-8, whatever the platform's line
+    ends are. Raises ValueError for a file that exists (unless `overwrite`) or a missing
+    directory; nothing is written then."""
+    _check_free(path, overwrite)
+    path.write_bytes((render_json(table) + "\n").encode("utf-8"))
+
+
 def write_parquet(table: CohortTable, path: Path, overwrite: bool = False) -> None:
     """Write the table to the Parquet file `path`, one row per subject.
 
     Raises ValueError for a file that exists (unless `overwrite`) or a missing directory; nothing
     is written then.
     """
-    if path.exists() and not overwrite:
-        raise ValueError(f"{path} exists; pass --overwrite to replace it")
-    if not path.parent.is_dir():
-        raise ValueError(f"no directory {path.parent} to write {path.name} in")
+    _check_free(path, overwrite)
     columns = ", ".join(f"{quote_identifier(c.name)} {c.dtype}" for c in table.columns)
     marks = ", ".join("?" for _ in table.columns)
     with duckdb.connect() as con:
         con.execute(f"CREATE TABLE {TABLE} ({columns})")
         con.executemany(f"INSERT INTO {TABLE} VALUES ({marks})", [list(row) for row in table.rows])
         con.execute(f"COPY {TABLE} TO {text(path.as_posix())} {_options(table)}")
+
+
+def _check_free(path: Path, overwrite: bool) -> None:
+    if path.exists() and not overwrite:
+        raise ValueError(f"{path} exists; pass --overwrite to replace it")
+    if not path.parent.is_dir():
+        raise ValueError(f"no directory {path.parent} to write {path.name} in")
 
 
 def _bound(seconds: float) -> float | None:

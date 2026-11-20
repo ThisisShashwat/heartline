@@ -8,7 +8,13 @@ import pytest
 from factories import heartbeat
 from heartline import __version__
 from heartline.cohort.table import build_cohort_table
-from heartline.cohort.write import render_json, write_parquet
+from heartline.cohort.write import (
+    check_target,
+    render_json,
+    write_file,
+    write_json,
+    write_parquet,
+)
 from heartline.durations.base import EngineParams
 from heartline.store.imports import create_import
 from heartline.store.insert import insert_batch
@@ -110,3 +116,55 @@ def test_a_missing_directory_is_refused_before_anything_is_written(table, tmp_pa
     with pytest.raises(ValueError, match="no directory"):
         write_parquet(table, tmp_path / "nowhere" / "cohort.parquet")
     assert list(tmp_path.iterdir()) == []
+
+
+def test_a_json_file_is_the_rendered_table_and_a_newline_as_utf_8(table, tmp_path):
+    path = tmp_path / "cohort.json"
+    write_json(table, path)
+    assert path.read_bytes() == (render_json(table) + "\n").encode("utf-8")
+
+
+def test_a_json_file_that_exists_is_not_replaced_unless_asked(table, tmp_path):
+    path = tmp_path / "cohort.json"
+    path.write_bytes(b"mine")
+    with pytest.raises(ValueError, match="exists; pass --overwrite"):
+        write_json(table, path)
+    assert path.read_bytes() == b"mine"
+    write_json(table, path, overwrite=True)
+    assert json.loads(path.read_text(encoding="utf-8"))["rows"]
+
+
+def test_a_missing_directory_is_refused_for_json_too(table, tmp_path):
+    with pytest.raises(ValueError, match="no directory"):
+        write_json(table, tmp_path / "nowhere" / "cohort.json")
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("name", ["cohort.json", "cohort.JSON", "cohort.parquet", "c.Parquet"])
+def test_the_name_picks_the_format(table, tmp_path, name):
+    path = tmp_path / name
+    write_file(table, path)
+    if path.suffix.lower() == ".json":
+        assert json.loads(path.read_text(encoding="utf-8"))["rows"]
+    else:
+        assert read_back(path)[1]
+
+
+@pytest.mark.parametrize("name", ["cohort", "cohort.csv", "cohort.json.bak", "json", ".json"])
+def test_a_name_that_is_neither_is_refused_and_nothing_is_written(table, tmp_path, name):
+    with pytest.raises(ValueError, match=r"end its name in \.json or \.parquet"):
+        write_file(table, tmp_path / name)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_check_target_gives_every_refusal_before_a_table_exists(tmp_path):
+    check_target(tmp_path / "a.json")
+    check_target(tmp_path / "a.parquet")
+    (tmp_path / "taken.json").write_bytes(b"mine")
+    with pytest.raises(ValueError, match="exists; pass --overwrite"):
+        check_target(tmp_path / "taken.json")
+    check_target(tmp_path / "taken.json", overwrite=True)
+    with pytest.raises(ValueError, match="no directory"):
+        check_target(tmp_path / "nowhere" / "a.json")
+    with pytest.raises(ValueError, match=r"\.json or \.parquet"):
+        check_target(tmp_path / "a.txt")
