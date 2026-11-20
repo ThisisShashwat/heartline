@@ -17,7 +17,7 @@ from heartline.durations.base import EngineParams, timeout_of
 from heartline.durations.registry import ENGINES, get_engine
 from heartline.durations.report import resolve_subject, subject_relation
 from heartline.durations.scoped import quote_identifier
-from heartline.sessions.sessionize import DEFAULT_THRESHOLD_S, sessionize, sessionize_sql
+from heartline.sessions.sessionize import DEFAULT_THRESHOLD_S, sessionized
 
 MIX_COLUMNS = ("project", "language")
 
@@ -91,12 +91,14 @@ def build_session_report(
     engines = [get_engine(name) for name in dict.fromkeys(engine_names or ENGINES)]
     ungrouped = replace(params, group_by=())
     subject = resolve_subject(con, subject)
-    with subject_relation(con, subject) as relation:
-        members_sql = sessionize_sql(relation, ungrouped, threshold_s)
-        core = _core(con, members_sql, relation)
-        mixes = [_mix(con, members_sql, relation, column) for column in MIX_COLUMNS]
-        members = sessionize(con, relation, ungrouped, threshold_s)
-        credits = {e.name: _credit(members, e.credits(con, relation, ungrouped)) for e in engines}
+    with (
+        subject_relation(con, subject) as relation,
+        sessionized(con, relation, ungrouped, threshold_s) as members,
+    ):
+        core = _core(con, members, relation)
+        mixes = [_mix(con, members, relation, column) for column in MIX_COLUMNS]
+        table = con.table(members)
+        credits = {e.name: _credit(table, e.credits(con, relation, ungrouped)) for e in engines}
     sessions = [
         SessionMetrics(
             session,
@@ -123,22 +125,22 @@ def build_session_report(
     return SessionReport(subject, threshold_s, used, sessions)
 
 
-def _core(con, members_sql: str, relation: str) -> list[tuple]:
+def _core(con, members: str, relation: str) -> list[tuple]:
     """Per session: number, first and last time, heartbeats, writes and heartbeats that know."""
     sql = f"""
         SELECT m.session, min(m.time), max(m.time), count(*),
                count(*) FILTER (WHERE h.is_write), count(h.is_write)
-        FROM ({members_sql}) AS m JOIN {quote_identifier(relation)} AS h USING (seq)
+        FROM {quote_identifier(members)} AS m JOIN {quote_identifier(relation)} AS h USING (seq)
         GROUP BY m.session ORDER BY m.session
     """
     return con.sql(sql).fetchall()
 
 
-def _mix(con, members_sql: str, relation: str, column: str) -> dict[int, list[Share]]:
+def _mix(con, members: str, relation: str, column: str) -> dict[int, list[Share]]:
     """Per session, the values of `column` with their share of the heartbeats, most common first."""
     sql = f"""
         SELECT m.session, h.{quote_identifier(column)}, count(*)
-        FROM ({members_sql}) AS m JOIN {quote_identifier(relation)} AS h USING (seq)
+        FROM {quote_identifier(members)} AS m JOIN {quote_identifier(relation)} AS h USING (seq)
         GROUP BY m.session, h.{quote_identifier(column)}
     """
     counts: dict[int, list[tuple[str | None, int]]] = {}
