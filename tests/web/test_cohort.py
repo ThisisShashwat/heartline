@@ -176,9 +176,11 @@ class TestTheOrder:
         assert get(served, sort="sessions").json()["sort"] == "sessions"
 
     def test_a_column_where_a_subject_has_no_value_puts_it_last(self, served):
-        # gamma has nothing under `coding_only`, so no first time.
-        order = self.names(served, sort="first_time", scope="coding_only")
-        assert order[-1] == "gamma"
+        # From E+90 alpha has only E+120 and beta only E+1,000, while delta (hours before E) and
+        # gamma (at E) have nothing, so no first time. Largest first is beta, alpha; the two
+        # without a value follow, and a plain name order would have put alpha first.
+        order = self.names(served, sort="first_time", since=EPOCH + 90)
+        assert order == ["beta", "alpha", "delta", "gamma"]
 
     def test_a_flag_id_is_a_sort_and_every_tie_falls_back_to_the_name(self, served):
         assert self.names(served, sort="future_time") == ["alpha", "beta", "delta", "gamma"]
