@@ -89,6 +89,13 @@ interop. Each item lands here as it is built.
   could explain each flag. `--sort` takes one flag id or one column; there is no rank and no number
   that combines two flags.
 - Each takes about a second a subject, so 200 subjects take minutes (backlog T083).
+- `heartline report --all --out DIR [--sort KEY]` writes the report of every subject
+  (`report-<name>.html` and `.md`) and an index (`index.html` and `index.md`): the cohort table in the
+  order of one flag id or one column (by name when left out), a link on each subject's name, and each
+  flag with what else could explain it. The file names are made from the name's letters and digits,
+  never the name; the index is the report's page, with no script, the same escaping and policy. With
+  `--redact` one salt makes every pseudonym, the file names and the index are made from them, and one
+  scan hit stops the folder (docs/cohort.md "A folder of reports", docs/guide/cohort.md).
 
 ### Performance
 

@@ -23,6 +23,7 @@ guide/features
 guide/privacy
 guide/report
 guide/dashboard
+guide/cohort
 reviewing
 ```
 

@@ -59,4 +59,4 @@ returns what `heartline durations` prints, as JSON. The other endpoints are `/ap
 `/docs` is an interactive page where you can try every endpoint, and `/openapi.json` is the machine
 readable description of them. [web.md](../web.md) has each endpoint and its parameters, with examples.
 
-Next: [the command reference](../cli.md).
+Next: [many subjects at once](cohort.md), or [the command reference](../cli.md).

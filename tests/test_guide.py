@@ -47,6 +47,7 @@ PAGES = [
     "privacy",
     "report",
     "dashboard",
+    "cohort",  # last: it adds two subjects to the database that the pages before it use
 ]
 
 # The files the pages name, as they appear in a reader's folder: the repository's small synthetic

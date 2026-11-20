@@ -215,6 +215,65 @@ watching or reviewing it, so this says only that no editor heartbeat carries the
 The listing is for reading. The numbers of every subject and flag, with each flag's settings and
 caveat, are in `--json`.
 
+## A folder of reports
+
+`heartline report --all --out DIR` writes the report of **every subject** in the database, each as
+`heartline report --subject NAME` would write it, and an index to start from
+([the guide](guide/cohort.md) runs it). In `DIR`, which is made when it does not exist (its parent
+has to), there are:
+
+- `report-<name>.html` and `report-<name>.md` for each subject, and
+- `index.html` and `index.md`: the cohort table with a link on every subject's name, and under it
+  each flag with what else could explain its evidence. `--format html` or `md` writes one kind of
+  each.
+
+**The file name is not the name.** A subject's name is data: it can hold a path separator, `..`, a
+Windows device name such as `con`, a newline or nothing at all. The name of its file is `report-`
+and the name's letters and digits (lower case, ASCII, anything else turned into one hyphen, 48
+characters at most): `Alice Smith` is `report-alice-smith.html` and `../../etc/passwd` is
+`report-etc-passwd.html`. Two names that come to one stem are told apart by the first 8 hex digits of
+the SHA-256 of the whole name, from the second one in name order on, so the same subjects always get
+the same names. A link is checked as it is made (`document.Link`): lower case letters, digits, `.`
+and `-`, starting with a letter or a digit, never a value from the data. The real name is shown in
+the table, as text.
+
+**The index** has a row for each subject in name order unless `--sort` names another order, and a
+sort is **exactly one flag id** (the subjects with the most sessions of its evidence first, then the
+most credit inside them) **or exactly one column** of the cohort table (numbers largest first, a
+subject with no value last; `label` in order, a subject with none last). Ties are broken by subject
+name, anything else is refused before any subject is read with the choices listed, and there is no
+rank and no column that combines two flags. The columns are the subject (a link), its label, its
+heartbeats, its active days, its sessions, what each engine credits (written as the report writes
+it, `1h 30m 00s`) and, for each flag, the number of sessions that hold at least one piece of its
+evidence. They are the cohort table's, without the feature columns, so a subject costs the table's
+fixed 1.2 s and not the features' time. The index and each report agree on what they share:
+`tests/report/test_index.py` compares heartbeats, sessions, credits and which flags have evidence for
+every subject of a database.
+
+**The page is the report's page.** The index is a `Document` written by the same two renderers, with
+the same escaping (`markup.esc` is the only way text gets in, and a name is only ever the text of a
+table cell), the same `Content-Security-Policy` and nothing that runs or is fetched. The report's
+escaping and no-network tests run on it with hostile subject names, and so does the browser test:
+Chromium opens an index over script payloads in both colour schemes at 1,280 and 390 px.
+
+**`--redact`.** One salt makes every pseudonym, so a subject has the same name in the index, in its
+report and in a `privacy export` with that salt, and a project that two subjects share is one
+pseudonym in both reports. The file names are made from the pseudonyms, never from the names. Each
+report is built from the subject's redacted export read back (as `report --redact` does), and the
+index from the same read-back data: the stored table with its names replaced would show the times
+`--shift-weeks` moves and the labels people wrote. So a redacted index has no labels, and
+`--subject-label` is refused with `--all`, since it would give every subject one name. The index
+adds no string that the data can reach but the subject's pseudonym, which is in its report and
+scanned there. The command prints how many strings and names its scans checked.
+
+**What is checked before anything is written:** the sort, that `--out` is a folder (or can be made),
+every file name against the files that exist (`--overwrite` replaces them) and, redacted, the salt.
+Every report is built before the first file is written, so an error leaves nothing behind, not even
+the folder. `--all` takes no `--subject` and no `--json`, since it writes files for every subject.
+
+**It takes time and prints nothing while it works.** A subject costs what `heartline report` costs
+for it plus about 1.2 s for its row of the table; T083 measures a cohort at scale.
+
 ## Decisions
 
 - **`active_days` is the number of local calendar days with at least one heartbeat**, in the zone
@@ -250,6 +309,24 @@ caveat, are in `--json`.
 - **Every registered feature is a column pair.** The table has about 95 columns by default and a
   caller can pass fewer features. Dropping a feature is a decision a reader of the table cannot
   see, so none is dropped by default. The detector's smaller default set (T085) is its own.
+- **A report's file name is `report-` and the name's letters, with a hash only on a collision
+  (T081).** Rejected: the name with its odd characters escaped (a `..` or a `con` is still a
+  path or a device on Windows), a number in name order (adding a subject would rename the files
+  that follow it and break links people kept), a folder for each subject (`con` is a device as a
+  folder too) and a hash on every name (`report-demo-3f9a1c2e.html` for the common case). The
+  hash is of the whole name, so a name always collides the same way.
+- **The redacted index is read back like each report, and has no labels (T081).** Rejected: the
+  stored table with its subject column replaced, which shows `first_time` and `last_time` as
+  stored whatever `--shift-weeks` did, and the labels a person wrote; a leak scan of that table
+  would have to know every column that can carry a stored fact. Built from the export it is what
+  someone given the exports makes, by construction, and it shares the report's scan.
+- **`--all` makes its folder, `report --out` does not (T081).** One report goes to a file or
+  into a folder that is there, because a name that is neither is most likely a typo. With `--all`
+  the folder is the product, a name that is neither is a new folder, and a parent that does not
+  exist is the typo. A file where the folder should be is refused.
+- **The index has no feature columns and, per flag, one number (T081).** The sessions with
+  evidence are what a reviewer sorts by, and the credit inside them is in `cohort table --out`.
+  A column per flag and per number would be 30 more columns beside a name on a phone.
 
 ## What it is not
 

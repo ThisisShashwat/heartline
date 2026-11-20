@@ -133,7 +133,7 @@ Container is detected by magic bytes (`PK\x03\x04` zip, `1f 8b` gzip), not by fi
 src/heartline/
   __init__.py        __version__, read from package metadata (pyproject.toml is the single source)
   cli.py             Typer root app: global options, registers command groups, no logic
-  commands/          {breakdown, cohort, days, db, durations, features, flags, gaps, globals, group, importing, inspect, opening, options, privacy, redaction, render, report, runs, serve, sessions, synth, transcripts, verify}
+  commands/          {breakdown, cohort, days, db, durations, features, flags, gaps, globals, group, importing, inspect, opening, options, privacy, redaction, render, report, report_all, report_files, runs, serve, sessions, synth, transcripts, verify}
                      thin Typer modules, one per command or group; globals, group, opening, options,
                      redaction and render are the helpers they share
   model/             {heartbeat, time, vocab}
@@ -153,9 +153,9 @@ src/heartline/
   flags/             {evaluate, registry, report, thresholds}  rules/
   flags/rules/       {activity, clock, timing}
   privacy/           {export, fields, pseudonymize, salt, scan, sessions, tables, useragent}
-  cohort/            {columns, evidence, outliers, subject, table, write}
+  cohort/            {columns, evidence, order, outliers, subject, table, write}
                      one row per subject (T078): its facts, each engine's total, the median and 90th percentile of each feature over its sessions and, per flag, the sessions with evidence and the credit inside them; the spread of each column and its outliers by robust z (T079); what each flag found in each subject, sortable by one flag or one column and never ranked (T080)
-  report/            {build, document, format, html, limits, markdown, markup, model, prose, redact, style, svg}
+  report/            {build, document, format, html, index, limits, markdown, markup, model, prose, redact, slugs, style, svg}
                      the reviewer's report as one typed object, built from the builders below it (T069), written once as a document of sentences and tables (prose, document) that two renderers format: Markdown, and one HTML file with inline SVG figures and a policy that forbids everything but its own style (html, svg, style, markup; T071)
   web/               {app, deps, frontend, models, params}  routes/  static/ (built frontend, not committed)
   web/routes/        {database, durations, features, flags, heartbeats, runs, sessions}

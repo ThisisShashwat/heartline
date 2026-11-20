@@ -106,4 +106,5 @@ including the one case where the check refuses a report that holds no name.
 
 For what to do the first time you hold a real export, see [reviewing.md](../reviewing.md).
 
-Next: [the dashboard and the API](dashboard.md).
+To write the report of every subject in a database, with an index to start from, see
+[many subjects at once](cohort.md). Next: [the dashboard and the API](dashboard.md).
