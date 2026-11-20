@@ -127,6 +127,42 @@ class Days(Model):
     days: list[Day]  # every local day with a heartbeat the streak looks at, oldest first
 
 
+class Row(Model):
+    value: str | None  # None is the heartbeats that have no value
+    heartbeats: int
+    credited_s: float
+    server_s: int
+    share: float | None  # of the ungrouped total, None when that is 0
+
+
+class Breakdown(Model):
+    """The JSON of `heartline breakdown --by COLUMN --attribution A --engine hackatime`."""
+
+    subject: str
+    engine: str
+    fidelity: str
+    timeout_s: float
+    by: str
+    attribution: str  # `group` or `owner`: they split a gap between two groups differently
+    attributions: list[str]
+    rule: list[str]  # what a number means under this attribution
+    total_s: float  # the engine's credit over all heartbeats, ungrouped
+    grouped_s: float  # what the rows add up to
+    lost_s: float  # `total_s` less `grouped_s`: what the split lost
+    rows: list[Row]  # most credited first, with the projects the caller named in front
+
+
+class Projects(Model):
+    """Where the time went, by Hackatime's rule: projects under both attributions, then languages
+    and categories."""
+
+    named: list[str]  # the project names the caller asked to see first
+    unmatched: list[str]  # named projects that no heartbeat has
+    project: dict[str, Breakdown]  # keyed by attribution
+    language: Breakdown
+    category: Breakdown
+
+
 class Report(Model):
     schema_: str = Field(SCHEMA, alias="schema")
     subject: str
@@ -134,6 +170,7 @@ class Report(Model):
     window: Window
     hours: Hours
     days: Days
+    projects: Projects
     limits: list[str]  # what this report cannot tell you
 
 

@@ -19,31 +19,39 @@ from heartline.durations.report import build_comparison
 from heartline.durations.report import build_report as build_engine_report
 from heartline.report.limits import LIMITS
 from heartline.report.model import (
+    Breakdown,
     Comparison,
     Count,
     Days,
     EngineHours,
     Hours,
+    Projects,
     Rejection,
     Report,
     Source,
     Window,
 )
+from heartline.sessions.breakdown import ATTRIBUTIONS, GROUP, build_breakdown
+from heartline.sessions.breakdown import as_dict as breakdown_dict
 from heartline.sessions.days import as_dict as days_dict
 from heartline.sessions.days import build_streak
 from heartline.store import queries
 
 DEFAULT_LIMIT = 10  # the most items of a list a report keeps
+BREAKDOWN_ENGINE = "hackatime"  # the engine of the project, language and category tables
 
 
 def build_report(
     con: duckdb.DuckDBPyConnection,
     subject: str | None,
     params: EngineParams,
+    projects: tuple[str, ...] = (),
     as_of: float | None = None,
     limit: int = DEFAULT_LIMIT,
 ) -> Report:
-    """The report of one subject. `as_of` (epoch seconds) is the moment the streak is counted at,
+    """The report of one subject. `projects` are names to put first in the project tables (a name
+    that no heartbeat has is listed as unmatched). `as_of` (epoch seconds) is the moment the
+    streak is counted at,
     and is the subject's last heartbeat when left out, so an old export has a streak that means
     something and the same data gives the same report on any day. Raises ValueError for anything
     the user chose wrongly: an unknown subject, a zone, a scope."""
@@ -55,8 +63,37 @@ def build_report(
         window=_window(found, params),
         hours=_hours(con, subject, params),
         days=_days(con, subject, params.tz, found.last if as_of is None else as_of),
+        projects=_projects(con, subject, params, projects),
         limits=list(LIMITS),
     )
+
+
+def _projects(
+    con: duckdb.DuckDBPyConnection, subject: str, params: EngineParams, names: tuple[str, ...]
+) -> Projects:
+    ungrouped = replace(params, group_by=())
+
+    def breakdown(by: str, attribution: str) -> Breakdown:
+        built = build_breakdown(con, subject, BREAKDOWN_ENGINE, by, attribution, ungrouped)
+        return Breakdown.model_validate(breakdown_dict(built))
+
+    named = list(dict.fromkeys(names))
+    project = {a: _named_first(breakdown("project", a), named) for a in ATTRIBUTIONS}
+    present = {row.value for row in project[GROUP].rows}
+    return Projects(
+        named=named,
+        unmatched=[name for name in named if name not in present],
+        project=project,
+        language=breakdown("language", GROUP),
+        category=breakdown("category", GROUP),
+    )
+
+
+def _named_first(result: Breakdown, names: list[str]) -> Breakdown:
+    """The rows with the named projects in front, in the order named, the rest as they were."""
+    first = [row for name in names for row in result.rows if row.value == name]
+    rest = [row for row in result.rows if row.value not in names]
+    return result.model_copy(update={"rows": first + rest})
 
 
 def _days(con: duckdb.DuckDBPyConnection, subject: str, tz: str, as_of: float) -> Days:
