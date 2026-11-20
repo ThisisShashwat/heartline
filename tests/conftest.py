@@ -10,6 +10,7 @@ import duckdb
 import pytest
 from hypothesis import settings
 
+from dashboard import build_if_stale
 from durations.spec import BARE
 from factories import literal
 from heartline.store.imports import create_import
@@ -42,6 +43,80 @@ tempfile.tempdir = None  # drop a cached value so that gettempdir reads the vari
 settings.register_profile("default", max_examples=20, deadline=None)
 settings.register_profile("ci", max_examples=200, derandomize=True, deadline=None)
 settings.load_profile(os.environ.get("HYPOTHESIS_PROFILE", "default"))
+
+# Running in parallel. pyproject.toml runs `-n auto --dist loadscope` (pytest-xdist): the tests of a
+# group go to one worker, one after another, and the groups go to whichever worker is free. A
+# module is a group, named by its path, so what it builds once for its tests (a module fixture),
+# and what a test leaves for the next (tests/test_guide.py builds a folder up page by page), stay
+# on one worker. GROUPS joins modules that share a session fixture too costly to build on every
+# worker. (`--dist loadgroup` with `@pytest.mark.xdist_group` would do the same, but with pytest
+# 9.2 and pytest-xdist 3.8 the mark had no effect: tests of one group ran on both workers, seen on a
+# two-file project of six tests. So the groups are made by the scheduler below.)
+GROUPS = {
+    # The twelve subject `cohort` fixture takes about 35 s to build and its table about as long.
+    "cohort": ("tests/cohort/", "tests/features/test_subject_labels.py"),
+}
+# The modules that take longest, longest first. The groups are handed out in this order, so the
+# long ones start at once and the run does not end on one of them: measured with `--durations=0`
+# (docs/releasing.md says how to measure it again after the suite changes).
+LONGEST = (
+    "tests/robustness/test_import.py",
+    "cohort",
+    "tests/web/test_browser.py",
+    "tests/test_packaging.py",
+    "tests/test_docs_site.py",
+    "tests/privacy/test_invariance.py",
+    "tests/commands/test_cohort.py",
+    "tests/durations/test_verify.py",
+    "tests/web/test_runs_validation.py",
+    "tests/robustness/test_verify.py",
+)
+
+
+def module_of(nodeid: str) -> str:
+    return nodeid.split("::")[0]
+
+
+def group_of(nodeid: str) -> str:
+    """The group of a test: the name in GROUPS that has its module, else the module's path."""
+    module = module_of(nodeid)
+    for name, places in GROUPS.items():
+        if module.startswith(places):
+            return name
+    return module
+
+
+def pytest_xdist_make_scheduler(config, log):
+    """`loadscope` with the scope of a test being its group (xdist's own documented hook)."""
+    from xdist.scheduler import LoadScopeScheduling
+
+    class ByGroup(LoadScopeScheduling):
+        def _split_scope(self, nodeid):
+            return group_of(nodeid)
+
+    return ByGroup(config, log)
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_collection_modifyitems(items):
+    """The longest groups first (a stable sort: every group keeps its tests in their order)."""
+    rank = {name: place for place, name in enumerate(LONGEST)}
+
+    def place(item) -> int:
+        found = (rank.get(group_of(item.nodeid)), rank.get(module_of(item.nodeid)))
+        return min((n for n in found if n is not None), default=len(rank))
+
+    items.sort(key=place)
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_sessionstart(session):
+    """Build the dashboard before any worker starts (tests/dashboard.py says why)."""
+    config = session.config
+    if hasattr(config, "workerinput") or config.option.collectonly:
+        return
+    if failure := build_if_stale():
+        pytest.exit(f"`npm run build` failed:\n{failure}", returncode=3)
 
 
 LOOPBACK = ("127.0.0.1", "::1", "localhost")

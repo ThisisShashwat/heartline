@@ -1,9 +1,11 @@
 """The dashboard in a real browser: Playwright's Chromium against the real app over a synthetic
 database (`web/e2e/`, which builds it in a temporary directory and serves it).
 
-These run `npm run build` first, so they test the current source and not whatever build was left in
-`src/heartline/web/static`, and they skip, saying why, where there is no `npm`, no Playwright
-install or no Chromium (`npm --prefix web run e2e:install`). Chromium lives in `web/node_modules`
+They test the current source and not whatever build was left in `src/heartline/web/static`: the
+session builds the dashboard before the workers start when it is older than its sources
+(tests/dashboard.py, called from tests/conftest.py), and no test builds it, because another worker
+may be reading the folder. They skip, saying why, where there is no `npm`, no Playwright install
+or no Chromium (`npm --prefix web run e2e:install`). Chromium lives in `web/node_modules`
 (`PLAYWRIGHT_BROWSERS_PATH=0`, set below unless the environment says otherwise): Python from the
 Microsoft Store cannot see the per-user cache that `playwright install` fills by default, so the
 tests would skip on that machine for good. The page tests write screenshots to
@@ -16,6 +18,8 @@ import subprocess
 from pathlib import Path
 
 import pytest
+
+from heartline.web.frontend import BUNDLED, has_frontend
 
 WEB = Path(__file__).parents[2] / "web"
 ENV = {"PLAYWRIGHT_BROWSERS_PATH": "0", **os.environ}
@@ -48,8 +52,8 @@ def npm():
     probe = run([node, "--input-type=module", "-e", LAUNCH], timeout=120)
     if probe.returncode != 0 and NO_BROWSER in probe.stdout + probe.stderr:
         pytest.skip("no Chromium: run `npm --prefix web run e2e:install`")
-    built = run([path, "run", "build"], timeout=300)
-    assert built.returncode == 0, built.stdout[-3000:] + built.stderr[-1000:]
+    if not has_frontend(BUNDLED):
+        pytest.skip("no built dashboard: run `npm --prefix web run build`")
     return path
 
 

@@ -51,7 +51,7 @@ dev = [
     "import-linter>=2.16",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
-    "pytest-xdist>=3.8.0",
+    "pytest-xdist[psutil]>=3.8.0",
     "pyyaml>=6.0.3",
     "ruff>=0.17.5",
     "syrupy>=7.0.2",
@@ -68,7 +68,7 @@ oracle = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra --strict-markers --strict-config --import-mode=importlib -m 'not slow'"
+addopts = "-ra --strict-markers --strict-config --import-mode=importlib -m 'not slow' -n auto --dist loadscope"
 pythonpath = ["tests"]
 markers = ["slow: benchmarks and other long tests, excluded by default (run with -m slow)"]
 # Disk is tight (C: and F: both filled up on 2026-11-20): the benchmarks and e2e tests write
