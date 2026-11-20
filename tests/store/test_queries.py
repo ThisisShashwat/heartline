@@ -168,3 +168,43 @@ class TestRejects:
     def test_an_import_without_rejects(self, with_rejects):
         con, _, _ = with_rejects
         assert rejects(con, 999) == []
+
+
+class TestWhatTheImportsSay:
+    """Two imports of `me` (read 10 and 8: 8 and 5 inserted, 1 and 2 duplicate, 1 rejected each)
+    with the rejects "bad time" twice and "unknown field: x" once, and one import of `other`."""
+
+    @pytest.fixture
+    def imported(self, migrated):
+        from heartline.store.imports import finish_import
+
+        note = {"export_info": {"synthetic": {"note": "generated, not a person's"}}}
+        first = create_import(migrated, "me", "synthetic")
+        record_rejects(migrated, first, [(0, "bad time", [1]), (3, "unknown field: x", [2])])
+        finish_import(migrated, first, 8, 1, 1, note)
+        second = create_import(migrated, "me", "hackatime-export")
+        record_rejects(migrated, second, [(5, "bad time", [3])])
+        finish_import(migrated, second, 5, 2, 1)
+        other = create_import(migrated, "other", "hackatime-export")
+        record_rejects(migrated, other, [(0, "elsewhere", [4])])
+        finish_import(migrated, other, 1, 0, 1)
+        return migrated
+
+    def test_the_totals_are_the_subjects_own(self, imported):
+        from heartline.store.queries import ImportTotals, import_totals
+
+        assert import_totals(imported, "me") == ImportTotals(2, 18, 13, 3, 2)
+        assert import_totals(imported, "nobody") == ImportTotals(0, 0, 0, 0, 0)
+
+    def test_reasons_by_count_then_text_and_only_the_subjects(self, imported):
+        from heartline.store.queries import reject_reasons
+
+        assert reject_reasons(imported, "me", 10) == [("bad time", 2), ("unknown field: x", 1)]
+        assert reject_reasons(imported, "me", 1) == [("bad time", 2)]
+        assert reject_reasons(imported, "other", 10) == [("elsewhere", 1)]
+
+    def test_a_synthetic_note_is_found_in_the_header_of_an_import(self, imported):
+        from heartline.store.queries import synthetic_notes
+
+        assert synthetic_notes(imported, "me") == ["generated, not a person's"]
+        assert synthetic_notes(imported, "other") == []

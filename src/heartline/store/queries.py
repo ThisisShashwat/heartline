@@ -31,6 +31,14 @@ class Intake(NamedTuple):
     rejects: int  # rows those imports could not read
 
 
+class ImportTotals(NamedTuple):
+    imports: int
+    rows_read: int
+    rows_inserted: int
+    rows_duplicate: int
+    rows_rejected: int
+
+
 class Reject(NamedTuple):
     import_id: int
     row_index: int
@@ -122,6 +130,42 @@ def intake(con: duckdb.DuckDBPyConnection, subject: str | None = None) -> Intake
             parameters * 2,
         ).fetchone()
     )
+
+
+def import_totals(con: duckdb.DuckDBPyConnection, subject: str) -> ImportTotals:
+    """What the subject's imports read, kept, found stored already and could not read."""
+    return ImportTotals(
+        *con.execute(
+            "SELECT count(*), coalesce(sum(rows_read), 0), coalesce(sum(rows_inserted), 0), "
+            "coalesce(sum(rows_duplicate), 0), coalesce(sum(rows_rejected), 0) "
+            "FROM imports WHERE subject = ?",
+            [subject],
+        ).fetchone()
+    )
+
+
+def reject_reasons(
+    con: duckdb.DuckDBPyConnection, subject: str, limit: int
+) -> list[tuple[str, int]]:
+    """The reasons the subject's imports gave for rejecting rows, most common first. A reason can
+    quote the value that failed to parse, so it is as identifying as the file."""
+    return con.execute(
+        "SELECT error, count(*) AS n FROM rejects "
+        "WHERE import_id IN (SELECT id FROM imports WHERE subject = ?) "
+        "GROUP BY error ORDER BY n DESC, error LIMIT ?",
+        [subject, limit],
+    ).fetchall()
+
+
+def synthetic_notes(con: duckdb.DuckDBPyConnection, subject: str) -> list[str]:
+    """The sentences the generator wrote in the header of a synthetic file the subject was
+    imported from (`heartline synth`), in name order."""
+    rows = con.execute(
+        "SELECT DISTINCT json_extract_string(meta, '$.export_info.synthetic.note') AS note "
+        "FROM imports WHERE subject = ? AND note IS NOT NULL ORDER BY note",
+        [subject],
+    ).fetchall()
+    return [note for (note,) in rows]
 
 
 def _subject_filter(subject: str | None) -> tuple[str, list]:
