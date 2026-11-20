@@ -9,7 +9,7 @@ from typing import NamedTuple
 
 import duckdb
 
-from heartline.durations.base import EngineParams, server_integer, timeout_of
+from heartline.durations.base import DurationEngine, EngineParams, server_integer, timeout_of
 from heartline.durations.registry import get_engine
 
 ABSENT = None  # an outcome of None means the engine has no row for that heartbeat
@@ -60,10 +60,19 @@ def compare(
     if params.group_by:
         raise ValueError("compare runs ungrouped, drop group_by")
     engines = get_engine(name_a), get_engine(name_b)
-    tables = [
-        engine.credits(con, relation, params).set_alias(alias)
-        for engine, alias in zip(engines, "ab", strict=True)
-    ]
+    credits = [engine.credits(con, relation, params) for engine in engines]
+    return compare_credits(engines, credits, params)
+
+
+def compare_credits(
+    engines: tuple[DurationEngine, DurationEngine],
+    credits: list[duckdb.DuckDBPyRelation],
+    params: EngineParams,
+) -> Comparison:
+    """`compare` over credit tables that are built already, `credits[0]` of `engines[0]` and so on.
+    A caller that compares one engine with several others builds each table once (T076a). Only the
+    columns `seq`, `credit_s` and `outcome` are read."""
+    tables = [table.set_alias(alias) for table, alias in zip(credits, "ab", strict=True)]
     joined = tables[0].join(tables[1], "a.seq = b.seq", how="outer")
     pairs = [Pair(*row) for row in joined.aggregate(AGGREGATES).fetchall()]
     pairs.sort(

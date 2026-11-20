@@ -5,19 +5,21 @@ over the engine's credit table (architecture.md section 7.1).
 """
 
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from dataclasses import replace
 from typing import NamedTuple
 
 import duckdb
 
-from heartline.durations.base import EngineParams, server_integer, timeout_of
+from heartline.durations.base import DurationEngine, EngineParams, server_integer, timeout_of
 from heartline.durations.compare import Comparison, compare
 from heartline.durations.registry import get_engine
 from heartline.durations.scoped import quote_identifier
 from heartline.store.queries import resolve_subject
 
 VIEW = "heartline_subject"
+CREDITS_PREFIX = "heartline_credits_"
+KEPT_CREDIT_COLUMNS = ("seq", "gap_s", "credit_s", "outcome")
 TOTALS = "count(*) AS heartbeats, coalesce(sum(credit_s), 0.0) AS credited_s"
 LOST = "coalesce(sum(gap_s - credit_s), 0.0) AS lost_s"
 
@@ -56,14 +58,31 @@ def build_report(
         total = _total(engine.credits(con, relation, replace(params, group_by=())))
         grouped = engine.credits(con, relation, params) if params.group_by else None
         groups = [] if grouped is None else _groups(grouped, params.group_by)
-    timeout = timeout_of(engine, params)
+    return _report(subject, engine, params, total, groups)
+
+
+def ungrouped_report(
+    subject: str, engine: DurationEngine, params: EngineParams, credits: duckdb.DuckDBPyRelation
+) -> Report:
+    """`build_report` with no `group_by`, from `engine`'s credit table that is built already
+    (`credit_tables`), for a caller that reads the same table more than once (T076a)."""
+    return _report(subject, engine, params, _total(credits), [])
+
+
+def _report(
+    subject: str,
+    engine: DurationEngine,
+    params: EngineParams,
+    total: Total,
+    groups: list[tuple[tuple, Total]],
+) -> Report:
     return Report(
         subject,
         engine.name,
         engine.fidelity,
         engine.description,
         engine.grouping,
-        timeout,
+        timeout_of(engine, params),
         total,
         params.group_by,
         params.tz,
@@ -111,6 +130,25 @@ def temp_table(con: duckdb.DuckDBPyConnection, name: str, query: str) -> Iterato
         yield name
     finally:
         con.execute(f"DROP TABLE IF EXISTS {table}")
+
+
+@contextmanager
+def credit_tables(
+    con: duckdb.DuckDBPyConnection, relation: str, names: list[str], params: EngineParams
+) -> Iterator[dict[str, duckdb.DuckDBPyRelation]]:
+    """Each named engine's credit table of `relation`, computed once into a temporary table that
+    is dropped when the block ends (T076a). Only the columns a total and a comparison read are
+    kept (`seq`, `gap_s`, `credit_s`, `outcome`), so a table is narrow. `params` has no
+    `group_by`."""
+    with ExitStack() as stack:
+        tables = {}
+        for name in names:
+            credits = get_engine(name).credits(con, relation, params)
+            query = credits.project(", ".join(KEPT_CREDIT_COLUMNS)).sql_query()
+            tables[name] = con.table(
+                stack.enter_context(temp_table(con, f"{CREDITS_PREFIX}{name}", query))
+            )
+        yield tables
 
 
 def _total(credits: duckdb.DuckDBPyRelation) -> Total:

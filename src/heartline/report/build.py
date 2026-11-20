@@ -13,11 +13,10 @@ from itertools import combinations
 import duckdb
 
 from heartline.durations.base import EngineParams
-from heartline.durations.compare import comparison_dict
-from heartline.durations.registry import ENGINES
+from heartline.durations.compare import compare_credits, comparison_dict
+from heartline.durations.registry import ENGINES, get_engine
 from heartline.durations.report import as_dict as engine_dict
-from heartline.durations.report import build_comparison
-from heartline.durations.report import build_report as build_engine_report
+from heartline.durations.report import credit_tables, subject_relation, ungrouped_report
 from heartline.flags.evaluate import build_flag_report
 from heartline.flags.report import as_dict as flags_dict
 from heartline.report.limits import LIMITS
@@ -191,13 +190,23 @@ def _hours(con: duckdb.DuckDBPyConnection, subject: str, params: EngineParams) -
     """Every engine's total, and every pair of engines compared, over the same heartbeats."""
     ungrouped = replace(params, group_by=())
     names = list(ENGINES)
-    engines = [build_engine_report(con, subject, name, ungrouped) for name in names]
-    comparisons = [
-        build_comparison(con, subject, a, b, ungrouped) for a, b in combinations(names, 2)
-    ]
+    with (
+        subject_relation(con, subject) as relation,
+        credit_tables(con, relation, names, ungrouped) as credits,
+    ):
+        engines = [
+            ungrouped_report(subject, get_engine(name), ungrouped, credits[name]) for name in names
+        ]
+        comparisons = [
+            compare_credits((get_engine(a), get_engine(b)), [credits[a], credits[b]], ungrouped)
+            for a, b in combinations(names, 2)
+        ]
     return Hours(
         engines=[EngineHours.model_validate(engine_dict(engine)) for engine in engines],
-        comparisons=[Comparison.model_validate(comparison_dict(*pair)) for pair in comparisons],
+        comparisons=[
+            Comparison.model_validate(comparison_dict(subject, comparison))
+            for comparison in comparisons
+        ],
     )
 
 
