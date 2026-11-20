@@ -7,7 +7,7 @@ columns are. Nothing here depends on the order the subjects were imported in.
 """
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import duckdb
 
@@ -73,6 +73,21 @@ def build_cohort_table(
         rows.append(tuple(values[column.name] for column in columns))
     version = fingerprint(features, all_columns())
     return CohortTable(tuple(columns), tuple(rows), params, threshold_s, version)
+
+
+def combine(tables: list[CohortTable]) -> CohortTable:
+    """One table of the rows of `tables`, built over the same columns (a subject each, say, from
+    databases that each hold one), in subject name order. Its parameters, threshold and feature
+    version are the first table's. Raises ValueError for no table at all and for columns that
+    differ."""
+    if not tables:
+        raise ValueError("there is no table to combine")
+    first = tables[0]
+    if any(table.columns != first.columns for table in tables):
+        raise ValueError("tables with different columns cannot be combined")
+    place = [column.name for column in first.columns].index("subject")
+    rows = sorted((row for table in tables for row in table.rows), key=lambda row: row[place])
+    return replace(first, rows=tuple(rows))
 
 
 def resolve_labels(
