@@ -1,0 +1,275 @@
+# serializer version: 1
+# name: test_the_synthetic_day_as_a_reviewed_golden
+  '''
+  # Report for me
+  
+  > **Raw report.** It names the projects, files and machines of the person it is about. Do not forward it. `heartline report --redact` writes one that does not.
+  
+  11 heartbeats, 2023-11-14 to 2023-11-14 (UTC). The engines credit hackatime 12m 30s, wakatime 27m 30s, wakapi 7m 30s. Days of 15 minutes or more: 0 of 1, streak 0. 3 sessions. 0 of 10 flags have evidence, which is not a verdict.
+  
+  ## Source
+  
+  11 heartbeats came from 1 import that read 11 rows: 11 kept, 0 already stored and 0 rejected.
+  
+  | format | heartbeats |
+  |---|---|
+  | wakatime-cli-json | 11 |
+  
+  ## Window
+  
+  Heartbeats run from 2023-11-14 09:00:00 to 2023-11-14 12:47:30 in UTC. The report covers the whole history, scope `all`.
+  
+  ## Hours
+  
+  Each engine credits the same heartbeats by its own rule; `fidelity` says how the rule was checked, and `lost` is the time of gaps it did not credit.
+  
+  | engine | fidelity | timeout | credited | server s | lost |
+  |---|---|---|---|---|---|
+  | hackatime | reference-sql | 120 s | 12m 30s | 750 | 3h 35m 00s |
+  | wakatime | documented | 900 s | 27m 30s | 1,650 | 3h 20m 00s |
+  | wakapi | reference-code | 600 s | 7m 30s | 450 | 3h 40m 00s |
+  
+  ### hackatime against wakatime
+  
+  wakatime credits 15m 00s more than hackatime.
+  
+  | outcome a | outcome b | heartbeats | hackatime s | wakatime s | difference s | what happened |
+  |---|---|---|---|---|---|---|
+  | capped | joined | 3 | 360 | 1,500 | +1,140 | hackatime credited the timeout instead of the longer gap, wakatime credited the whole gap |
+  | capped | dropped | 2 | 240 | 0 | -240 | hackatime credited the timeout instead of the longer gap, wakatime credited nothing for the long gap |
+  | joined | joined | 5 | 150 | 150 | +0 | both credited the whole gap |
+  | first | first | 1 | 0 | 0 | +0 | both started a chain |
+  
+  ### hackatime against wakapi
+  
+  wakapi credits 5m 00s less than hackatime.
+  
+  | outcome a | outcome b | heartbeats | hackatime s | wakapi s | difference s | what happened |
+  |---|---|---|---|---|---|---|
+  | capped | dropped | 4 | 480 | 0 | -480 | hackatime credited the timeout instead of the longer gap, wakapi credited nothing for the long gap |
+  | capped | joined | 1 | 120 | 300 | +180 | hackatime credited the timeout instead of the longer gap, wakapi credited the whole gap |
+  | joined | joined | 5 | 150 | 150 | +0 | both credited the whole gap |
+  | first | first | 1 | 0 | 0 | +0 | both started a chain |
+  
+  ### wakatime against wakapi
+  
+  wakapi credits 20m 00s less than wakatime.
+  
+  | outcome a | outcome b | heartbeats | wakatime s | wakapi s | difference s | what happened |
+  |---|---|---|---|---|---|---|
+  | joined | dropped | 2 | 1,200 | 0 | -1,200 | wakatime credited the whole gap, wakapi credited nothing for the long gap |
+  | joined | joined | 6 | 450 | 450 | +0 | both credited the whole gap |
+  | dropped | dropped | 2 | 0 | 0 | +0 | both credited nothing for the long gap |
+  | first | first | 1 | 0 | 0 | +0 | both started a chain |
+  
+  ## Days
+  
+  1 day with heartbeats the streak looks at, of which 0 reach 15 minutes; the streak is 0 as of 2023-11-14. The last 1 day:
+  
+  | day | heartbeats | credited | reaches 15 min |
+  |---|---|---|---|
+  | 2023-11-14 | 11 | 12m 30s | no |
+  
+  ## Projects
+  
+  Where the time went by Hackatime's rule.
+  
+  ### Projects, group attribution
+  
+  | project | heartbeats | credited | share |
+  |---|---|---|---|
+  | demo | 11 | 12m 30s | 100.0% |
+  
+  The split lost 0s of 12m 30s. Gaps are measured inside each group, so the groups do not add up to the total.
+  
+  ### Projects, owner attribution
+  
+  | project | heartbeats | credited | share |
+  |---|---|---|---|
+  | demo | 11 | 12m 30s | 100.0% |
+  
+  The split lost 0s of 12m 30s. Each gap goes to the heartbeat the engine gives it to, so the rows add up to the total. heartbeats is how many heartbeats carry the value.
+  
+  ### Languages
+  
+  | language | heartbeats | credited | share |
+  |---|---|---|---|
+  | Python | 11 | 12m 30s | 100.0% |
+  
+  The split lost 0s of 12m 30s. Gaps are measured inside each group, so the groups do not add up to the total.
+  
+  ### Categories
+  
+  | category | heartbeats | credited | share |
+  |---|---|---|---|
+  | coding | 11 | 12m 30s | 100.0% |
+  
+  The split lost 0s of 12m 30s. Gaps are measured inside each group, so the groups do not add up to the total.
+  
+  ## Sessions
+  
+  3 sessions, split where heartbeats are more than 900 s apart, add up to 27m 30s: half are under 7m 00s, nine in ten under 17m 24s, and the longest is 20m 00s.
+  
+  | engine | inside sessions | between sessions | total |
+  |---|---|---|---|
+  | hackatime | 8m 30s | 4m 00s | 12m 30s |
+  | wakatime | 27m 30s | 0s | 27m 30s |
+  | wakapi | 7m 30s | 0s | 7m 30s |
+  
+  The longest sessions by Hackatime's credit:
+  
+  | start | wall | heartbeats | credited | main project |
+  |---|---|---|---|---|
+  | 2023-11-14 09:00:00 | 7m 00s | 6 | 4m 00s | demo |
+  | 2023-11-14 09:27:00 | 20m 00s | 3 | 4m 00s | demo |
+  | 2023-11-14 12:47:00 | 30s | 2 | 30s | demo |
+  
+  ## Gaps
+  
+  10 gaps between heartbeats, by length:
+  
+  | gap | gaps | time | share |
+  |---|---|---|---|
+  | 0 s | 0 | 0s | 0.0% |
+  | 0 to 1 s | 0 | 0s | 0.0% |
+  | 1 to 5 s | 0 | 0s | 0.0% |
+  | 5 to 15 s | 0 | 0s | 0.0% |
+  | 15 to 30 s | 5 | 2m 30s | 50.0% |
+  | 30 to 60 s | 0 | 0s | 0.0% |
+  | 60 to 120 s | 0 | 0s | 0.0% |
+  | 120 to 300 s | 1 | 5m 00s | 10.0% |
+  | 300 to 600 s | 2 | 20m 00s | 20.0% |
+  | 600 to 900 s | 0 | 0s | 0.0% |
+  | 900 to 1800 s | 1 | 20m 00s | 10.0% |
+  | 1800 to 3600 s | 0 | 0s | 0.0% |
+  | 3600 to 10800 s | 1 | 3h 00m 00s | 10.0% |
+  | over 10800 s | 0 | 0s | 0.0% |
+  
+  What each engine does with the long ones:
+  
+  | engine | timeout | at or above | share | credited less | short by |
+  |---|---|---|---|---|---|
+  | hackatime | 120 s | 5 | 50.0% | 5 | 3h 35m 00s |
+  | wakatime | 900 s | 2 | 20.0% | 2 | 3h 20m 00s |
+  | wakapi | 600 s | 4 | 40.0% | 4 | 3h 40m 00s |
+  
+  The longest gaps:
+  
+  | start | length | project before | project after |
+  |---|---|---|---|
+  | 2023-11-14 09:47:00 | 3h 00m 00s | demo | demo |
+  | 2023-11-14 09:07:00 | 20m 00s | demo | demo |
+  | 2023-11-14 09:37:00 | 10m 00s | demo | demo |
+  | 2023-11-14 09:27:00 | 10m 00s | demo | demo |
+  | 2023-11-14 09:01:30 | 5m 00s | demo | demo |
+  | 2023-11-14 12:47:00 | 30s | demo | demo |
+  | 2023-11-14 09:06:30 | 30s | demo | demo |
+  | 2023-11-14 09:01:00 | 30s | demo | demo |
+  | 2023-11-14 09:00:30 | 30s | demo | demo |
+  | 2023-11-14 09:00:00 | 30s | demo | demo |
+  
+  ## Flags
+  
+  Flags are evidence for a human reviewer, not verdicts. 0 of 10 flags have evidence; sessions are split at 900 s.
+  
+  ### future_time
+  
+  Heartbeats whose time is later than the moment they were received: created\_at when the row has one, else the moment the file that holds it was imported.
+  
+  Innocent explanations: A device clock set ahead, or a local time sent as if it were UTC, does the same, so look at whether the excess is a round number of hours (a zone) or arbitrary.
+  
+  Settings: `tolerance_s` = 300. Evidence: 0.
+  
+  ### late_arrival
+  
+  Heartbeats the server received long after their own time, with how long and in which category.
+  
+  Innocent explanations: wakatime-cli's offline queue and its AI sync both send heartbeats late by design (docs/claude-parser-rules.md section 12.1), so lateness alone shows nothing; what matters is how it is spread over the data.
+  
+  Settings: `min_lag_s` = 86400. Evidence: 0.
+  
+  ### whole_second_times
+  
+  Heartbeats with a whole-second time in a source where most heartbeats have a fraction of a second.
+  
+  Innocent explanations: A client that sends whole seconds (a script, a plugin that rounds) looks the same; the flag only looks at a source that mostly sends fractions, and the Hackatime export, which always cuts times to whole seconds, never triggers it.
+  
+  Settings: `fraction_share` = 0.9, `min_rows` = 20. Evidence: 0.
+  
+  ### metronomic_cadence
+  
+  Sessions with many gaps between heartbeats that are almost all the same length, with the number of gaps, their mean and their spread.
+  
+  Innocent explanations: A plugin that throttles itself to a fixed interval while someone types in one file is just as regular, so this tells sessions apart by their shape and says nothing about who was typing.
+  
+  Settings: `min_gaps` = 30, `max_cv` = 0.1. Evidence: 0.
+  
+  ### gaps_just_above_cap
+  
+  Sessions where many gaps are only a little longer than the Hackatime cap, so Hackatime credits the cap for each of them and nothing for the rest of the gap.
+  
+  Innocent explanations: A sender that waits a fixed interval and then adds a little delay (a throttle, a timer) makes these gaps whoever is working, and a gap just under the cap would have been credited in full.
+  
+  Settings: `cap_s` = 120, `margin_s` = 10, `min_count` = 10, `min_share` = 0.5. Evidence: 0.
+  
+  ### continuous_coverage
+  
+  Sessions that last a day or more with no break longer than the session threshold, so heartbeats cover the clock without a pause.
+  
+  Innocent explanations: Anything that keeps sending heartbeats while nobody is at the keyboard (a long build, an agent run, an editor left open) covers the clock the same way.
+  
+  Settings: `min_hours` = 24. Evidence: 0.
+  
+  ### prompts_without_edits
+  
+  Sessions with several prompts to an AI tool and no heartbeat that records a line change.
+  
+  Innocent explanations: A session spent asking questions, planning or reading code has prompts and no edits, and a source that does not record line changes shows none whatever was done.
+  
+  Settings: `min_prompts` = 5. Evidence: 0.
+  
+  ### write_ratio_extreme
+  
+  Sessions in which almost none, or almost all, of the heartbeats that say whether they are writes are writes.
+  
+  Innocent explanations: A session that only reads files has no writes and one that only saves generated files has nothing else, and a heartbeat with no is\_write field says nothing and is not counted.
+  
+  Settings: `min_heartbeats` = 30, `low_share` = 0.02, `high_share` = 0.98. Evidence: 0.
+  
+  ### single_entity_loop
+  
+  Sessions in which at least the given share of the heartbeats that name an entity name the same one, with that entity.
+  
+  Innocent explanations: Working in one file for a long stretch does the same; the rule measures how concentrated a session is and not what happened in it.
+  
+  Settings: `min_heartbeats` = 50, `min_share` = 1. Evidence: 0.
+  
+  ### ai_coding_only_time
+  
+  Sessions in which at least the given share of the credited time, counted as Hackatime counts it, comes from heartbeats in the ai coding category.
+  
+  Innocent explanations: An agent run is ai coding whether or not a person was prompting, watching or reviewing it, so this says only that no editor heartbeat carries the session's time.
+  
+  Settings: `cap_s` = 120, `min_credited_s` = 600, `min_share` = 1. Evidence: 0.
+  
+  ## Rhythm
+  
+  hackatime credited 12m 30s over 1 day in UTC; the busiest hour of the day is 09:00. Credit by hour of day:
+  
+  | hour | credited |
+  |---|---|
+  | 09:00 | 10m 00s |
+  | 12:00 | 2m 30s |
+  
+  ## What this report cannot tell you
+  
+  Read everything above with these limits in mind, which are the same in every report:
+  
+  - A flag is evidence with innocent explanations beside it. It is never a verdict, and nothing in this report decides whether any time was legitimate.
+  - The thresholds of every flag are judgement. They were chosen by hand and not measured against labelled data, so a flag can be missing from real misuse and present in honest work.
+  - Only the Hackatime engine is a port of server code that was run against its reference SQL. The WakaTime engine follows the documented rule and has not been checked against the service. The Wakapi engine ports its Go code. None was checked against a real server's totals.
+  - Nothing here was validated on a real Hackatime or WakaTime export. The tool was built and tested on generated data, so a surprise in real data is more likely a gap in the tool than a finding.
+  - Time zones, daylight saving and a plugin that stops sending heartbeats all change what looks like a gap or a night. The report reads times in the zone named at the top.
+  
+  '''
+# ---
