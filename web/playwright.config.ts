@@ -9,12 +9,23 @@ process.env.PLAYWRIGHT_BROWSERS_PATH ??= "0";
 const PAGES_PORT = 8765;
 const PERF_PORT = 8766;
 
-const server = (kind: "main" | "perf", port: number) => ({
-  command: `uv run python web/e2e/serve.py ${kind} ${port}`,
-  cwd: "..",
-  url: `http://127.0.0.1:${port}/api/health`,
-  timeout: 180_000,
-});
+// Each project needs one server: `pages` the main one and `perf` the one with 100,000 heartbeats,
+// which takes seconds to build. tests/web/test_browser.py runs one project at a time and says which
+// in E2E_PROJECT, so the other server is not started for nothing. Left unset (`npm run e2e` by
+// hand), both start, as they did before.
+const wanted = process.env.E2E_PROJECT;
+
+const server = (project: "pages" | "perf", kind: "main" | "perf", port: number) =>
+  wanted && wanted !== project
+    ? []
+    : [
+        {
+          command: `uv run python web/e2e/serve.py ${kind} ${port}`,
+          cwd: "..",
+          url: `http://127.0.0.1:${port}/api/health`,
+          timeout: 180_000,
+        },
+      ];
 
 export default defineConfig({
   testDir: "e2e",
@@ -38,5 +49,5 @@ export default defineConfig({
       use: { baseURL: `http://127.0.0.1:${PERF_PORT}` },
     },
   ],
-  webServer: [server("main", PAGES_PORT), server("perf", PERF_PORT)],
+  webServer: [...server("pages", "main", PAGES_PORT), ...server("perf", "perf", PERF_PORT)],
 });

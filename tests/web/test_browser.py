@@ -30,11 +30,11 @@ LAUNCH = (
 )
 
 
-def run(command: list[str], timeout: int) -> subprocess.CompletedProcess:
+def run(command: list[str], timeout: int, env: dict | None = None) -> subprocess.CompletedProcess:
     return subprocess.run(
         command,
         cwd=WEB,
-        env=ENV,
+        env=env or ENV,
         capture_output=True,
         encoding="utf-8",
         errors="replace",
@@ -58,7 +58,9 @@ def npm():
 
 
 def run_project(npm: str, project: str) -> None:
-    result = run([npm, "run", "e2e", "--", f"--project={project}"], timeout=900)
+    """One Playwright project, with E2E_PROJECT so that only its server starts (the config)."""
+    command = [npm, "run", "e2e", "--", f"--project={project}"]
+    result = run(command, timeout=900, env={**ENV, "E2E_PROJECT": project})
     assert result.returncode == 0, (result.stdout + result.stderr)[-4000:]
 
 
