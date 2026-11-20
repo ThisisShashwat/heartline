@@ -32,22 +32,17 @@ from heartline.commands.options import (
 )
 from heartline.commands.redaction import refuse_options_without
 from heartline.commands.render import console, plain, print_json
+from heartline.commands.report_all import Asked, refuse_with_all, scan_summary, write_all
+from heartline.commands.report_files import FORMATS, RENDERERS, STEM, destinations
 from heartline.durations.base import EngineParams, check_zone
 from heartline.flags.thresholds import thresholds_for
 from heartline.privacy.export import Redaction
 from heartline.privacy.pseudonymize import DEFAULT_BRANCHES
 from heartline.privacy.salt import default_salt_file, read_salt
 from heartline.report.build import DEFAULT_LIMIT, build_report
-from heartline.report.html import render_html
-from heartline.report.markdown import render_markdown
 from heartline.report.model import as_dict
 from heartline.report.prose import RAW
 from heartline.report.redact import notice, redacted_report
-
-FORMATS = ("html", "md", "both")
-STEM = "report"
-SUFFIXES = {"md": ".md", "html": ".html"}
-RENDERERS = {"md": render_markdown, "html": render_html}
 
 
 def report(
@@ -55,7 +50,25 @@ def report(
         Path | None,
         typer.Option(
             help=f"Where to write the report: an existing folder ({STEM}.md and {STEM}.html go "
-            "in it) or a file, whose name the other file shares. Needed unless --json is given."
+            "in it) or a file, whose name the other file shares. Needed unless --json is given. "
+            "With --all, the folder to write every report and the index into (made when it "
+            "does not exist)."
+        ),
+    ] = None,
+    all_subjects: Annotated[
+        bool,
+        typer.Option(
+            "--all",
+            help="Write the report of every subject in the database, and an index (index.html "
+            "and index.md) that lists them with a link to each. Takes no --subject and no --json.",
+        ),
+    ] = False,
+    sort: Annotated[
+        str | None,
+        typer.Option(
+            help="With --all: the order of the index. One flag id (the most sessions of its "
+            "evidence first) or one column of `heartline cohort table`. By subject name when "
+            "left out."
         ),
     ] = None,
     fmt: Annotated[
@@ -114,7 +127,14 @@ def report(
     and say so: do not forward them. `--redact` writes one that does not name them."""
     if fmt not in FORMATS:
         raise ValueError(f"unknown format '{fmt}': choose html, md or both")
-    if out is None and not as_json:
+    refuse_options_without("--all", all_subjects, **{"--sort": sort is not None})
+    if all_subjects:
+        refuse_with_all(
+            **{"--json": as_json, "--subject": subject, "--subject-label": subject_label}
+        )
+        if out is None:
+            raise ValueError("pass --out DIR to write the reports and the index into a folder")
+    elif out is None and not as_json:
         raise ValueError("pass --out PATH to write the report, or --json to print it")
     refuse_options_without(
         "--redact",
@@ -129,16 +149,21 @@ def report(
     check_zone(tz)
     settings = thresholds_for(config)
     threshold = settings.threshold(threshold)
-    targets = {} if out is None else destinations(out, fmt, overwrite)
+    targets = {} if out is None or all_subjects else destinations(out, fmt, overwrite)
     params = EngineParams(tz=tz, window=window(since, until, tz), scope=scope)
     moment = None if as_of is None else bound(as_of, tz, "--as-of")
     named = tuple(project or ())
     asked = (params, named, moment, limit, threshold, settings.flags)
     with open_readonly(db) as con:
+        redaction = None
         if redact:
             salt = read_salt(salt_file or default_salt_file(db))
             branches = DEFAULT_BRANCHES | set(keep_branch or ())
             redaction = Redaction(salt, branches, subject_label, shift_weeks, whole_seconds)
+        if all_subjects:
+            write_all(con, out, fmt, overwrite, sort, Asked(*asked), redaction)
+            return
+        if redaction is not None:
             made = redacted_report(con, subject, redaction, *asked)
             built, banner = made.report, notice(redaction)
         else:
@@ -149,32 +174,4 @@ def report(
         target.write_text(RENDERERS[kind](built, banner), encoding="utf-8", newline="\n")
         console().print(plain(f"wrote {target}"))
     if redact and targets:
-        scan = made.scan
-        console().print(
-            plain(
-                f"leak scan: clean, {scan.values} strings against {scan.needles} names "
-                f"and {scan.patterns} patterns"
-            )
-        )
-
-
-def destinations(out: Path, fmt: str, overwrite: bool) -> dict[str, Path]:
-    """The file to write for each format asked for, by format. A folder gets `report.md` and
-    `report.html`; a file names the stem that both share. Raises ValueError for anything that would
-    write nowhere useful or over something the user did not agree to replace, before any file is
-    written."""
-    kinds = ("md", "html") if fmt == "both" else (fmt,)
-    if out.is_dir():
-        stem = out / STEM
-    elif out.suffix in {SUFFIXES[kind] for kind in kinds}:
-        stem = out.with_name(out.stem)
-    else:
-        names = " or ".join(SUFFIXES[kind] for kind in kinds)
-        raise ValueError(f"--out must be a {names} file or an existing folder, got {out}")
-    if not stem.parent.is_dir():
-        raise ValueError(f"the folder {stem.parent} does not exist")
-    targets = {kind: stem.with_name(stem.name + SUFFIXES[kind]) for kind in kinds}
-    for target in targets.values():
-        if target.exists() and not overwrite:
-            raise ValueError(f"{target} exists; pass --overwrite to replace it")
-    return targets
+        console().print(plain(scan_summary([made.scan])))
