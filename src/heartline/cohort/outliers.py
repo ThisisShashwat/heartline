@@ -19,7 +19,10 @@ import math
 import statistics
 from dataclasses import dataclass
 
+from heartline.cohort.columns import cohort_columns
 from heartline.cohort.table import CohortTable
+from heartline.features.groups import all_features
+from heartline.flags.rules import all_flags
 
 NOT_A_VERDICT = "An outlier is unusual compared with this cohort and says nothing about why."
 MIN_SUBJECTS = 8
@@ -62,12 +65,25 @@ def find_outliers(
     Raises ValueError for a limit that is not a positive number and a column that is not a numeric
     column of the table.
     """
-    if not (0 < limit < math.inf):
-        raise ValueError(f"the outlier limit must be a positive number, got {limit!r}")
+    _check_limit(limit)
     numeric = [column.name for column in table.columns if column.numeric]
     names = numeric if columns is None else _checked(columns, numeric)
     subjects = table.values("subject")
     return Outliers(limit, tuple(_spread(table, name, subjects, limit) for name in names))
+
+
+def check_request(limit: float, columns: list[str] | None) -> None:
+    """The refusals of `find_outliers` for a table with every feature and every flag, before it is
+    built (building it takes about a second a subject, so a typo should not cost minutes)."""
+    _check_limit(limit)
+    if columns is not None:
+        numeric = [c.name for c in cohort_columns(all_features(), all_flags()) if c.numeric]
+        _checked(columns, numeric)
+
+
+def _check_limit(limit: float) -> None:
+    if not (0 < limit < math.inf):
+        raise ValueError(f"the outlier limit must be a positive number, got {limit!r}")
 
 
 def _checked(columns: list[str], numeric: list[str]) -> list[str]:

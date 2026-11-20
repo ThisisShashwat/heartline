@@ -30,6 +30,7 @@ from heartline.cohort.outliers import (
     NORMAL_SCALE,
     NOT_A_VERDICT,
     as_dict,
+    check_request,
     find_outliers,
 )
 from heartline.cohort.table import CohortTable
@@ -178,6 +179,30 @@ def test_a_column_that_is_not_numeric_or_not_there_is_refused(table):
 def test_a_limit_that_is_not_a_positive_number_is_refused(limit):
     with pytest.raises(ValueError, match="the outlier limit must be a positive number"):
         find_outliers(cohort_of(NINE), limit=limit)
+
+
+def test_the_request_is_checked_before_any_table_exists():
+    check_request(DEFAULT_LIMIT, None)
+    check_request(1.0, ["sessions", "heartbeats"])
+    with pytest.raises(ValueError, match="the outlier limit must be a positive number"):
+        check_request(0.0, None)
+    with pytest.raises(ValueError, match="not numeric columns of the cohort table: label"):
+        check_request(DEFAULT_LIMIT, ["sessions", "label"])
+
+
+def test_the_columns_checked_early_are_the_numeric_ones_of_a_table_with_every_feature(table):
+    """A name `check_request` takes is a column `find_outliers` takes of the real table, and a
+    name it refuses is one the table refuses."""
+    for column in table.columns:
+        asked = [column.name]
+        if column.numeric:
+            check_request(DEFAULT_LIMIT, asked)
+            find_outliers(table, columns=asked)
+        else:
+            with pytest.raises(ValueError, match="not numeric columns"):
+                check_request(DEFAULT_LIMIT, asked)
+            with pytest.raises(ValueError, match="not numeric columns"):
+                find_outliers(table, columns=asked)
 
 
 def test_the_twelve_subjects_of_the_fixture_have_a_spread_for_every_column(table):
