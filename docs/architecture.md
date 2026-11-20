@@ -133,7 +133,7 @@ Container is detected by magic bytes (`PK\x03\x04` zip, `1f 8b` gzip), not by fi
 src/heartline/
   __init__.py        __version__, read from package metadata (pyproject.toml is the single source)
   cli.py             Typer root app: global options, registers command groups, no logic
-  commands/          {breakdown, days, db, durations, features, flags, gaps, globals, group, importing, inspect, opening, options, privacy, redaction, render, report, runs, serve, sessions, synth, transcripts, verify}
+  commands/          {breakdown, cohort, days, db, durations, features, flags, gaps, globals, group, importing, inspect, opening, options, privacy, redaction, render, report, runs, serve, sessions, synth, transcripts, verify}
                      thin Typer modules, one per command or group; globals, group, opening, options,
                      redaction and render are the helpers they share
   model/             {heartbeat, time, vocab}
