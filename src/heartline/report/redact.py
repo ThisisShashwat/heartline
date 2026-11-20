@@ -27,6 +27,7 @@ from heartline.durations.base import EngineParams
 from heartline.ingest.runner import import_file
 from heartline.privacy.export import WEEK_S, Redaction, export_heartbeats
 from heartline.privacy.pseudonymize import LAST_PROJECT, Pseudonymizer
+from heartline.privacy.salt import salt_id
 from heartline.privacy.scan import (
     LeakFound,
     Scan,
@@ -37,7 +38,9 @@ from heartline.privacy.scan import (
 )
 from heartline.privacy.tables import create_table
 from heartline.report.build import DEFAULT_LIMIT, build_report
+from heartline.report.document import Banner
 from heartline.report.model import Report
+from heartline.report.prose import redacted_banner
 from heartline.sessions.sessionize import DEFAULT_THRESHOLD_S
 from heartline.store.migrate import migrate
 from heartline.store.queries import resolve_subject
@@ -182,6 +185,17 @@ def strings(node: object, field: str = "", owner: str = "") -> Iterator[tuple[bo
 
 def column_name(field: str) -> str:
     return "".join(ch if ch.isalnum() else "_" for ch in field) or "text"
+
+
+def notice(redaction: Redaction) -> Banner:
+    """The banner of a report made with `redaction` (`prose.redacted_banner`)."""
+    return redacted_banner(
+        salt_id(redaction.salt),
+        redaction.branches,
+        redaction.subject_label is not None,
+        bool(redaction.shift_weeks),
+        redaction.whole_seconds,
+    )
 
 
 def shift_of(redaction: Redaction) -> int:

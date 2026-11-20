@@ -13,6 +13,15 @@ def refuse_options_with_raw(raw: bool, **given: object) -> None:
         fail(f"{' and '.join(names)} apply to a redacted export, not to --raw")
 
 
+def refuse_options_without(flag: str, enabled: bool, **given: object) -> None:
+    """An error when an option that only takes effect with `flag` comes without it (`enabled` is
+    whether it was given), since it would be ignored without a word. `given` maps each option's
+    spelling to its value."""
+    names = [name for name, value in given.items() if value]
+    if names and not enabled:
+        fail(f"{' and '.join(names)} apply to {flag}, which was not given")
+
+
 def how(redaction: Redaction | None) -> str:
     """The parenthesis of a write's summary line: raw, or the salt and what happened to the times.
     The shift is never named, since the number would let a reader undo it."""

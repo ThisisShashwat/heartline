@@ -46,6 +46,14 @@ RawOption = Annotated[
 SubjectLabelOption = Annotated[
     str | None, typer.Option(help="Write this as the subject instead of its pseudonym.")
 ]
+KeepBranchOption = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--keep-branch",
+        help="A branch name to leave as it is, besides main, master, develop, dev and trunk. "
+        "Repeatable.",
+    ),
+]
 ShiftWeeksOption = Annotated[
     int,
     typer.Option(

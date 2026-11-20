@@ -13,6 +13,7 @@ from heartline.commands.options import (
     DEFAULT_DB,
     DbOption,
     JsonOption,
+    KeepBranchOption,
     RawOption,
     SaltFileOption,
     ShiftWeeksOption,
@@ -42,15 +43,6 @@ from heartline.privacy.scan import (
 from heartline.store.queries import resolve_subject
 
 app = make_app(help="Redact what leaves this machine.", no_args_is_help=True)
-
-KeepBranchOption = Annotated[
-    list[str] | None,
-    typer.Option(
-        "--keep-branch",
-        help="A branch name to leave as it is, besides main, master, develop, dev and trunk. "
-        "Repeatable.",
-    ),
-]
 
 
 @app.command()
