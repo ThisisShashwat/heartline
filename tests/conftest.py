@@ -4,6 +4,7 @@ import socket
 import subprocess
 import tempfile
 from pathlib import Path
+from typing import NamedTuple
 
 import duckdb
 import pytest
@@ -14,6 +15,7 @@ from factories import literal
 from heartline.store.imports import create_import
 from heartline.store.insert import insert_batch
 from heartline.store.migrate import migrate
+from heartline.synth.generator import PROFILES
 from heartline.web.frontend import BUNDLED, has_frontend
 
 ROOT = Path(__file__).parents[1]
@@ -126,6 +128,43 @@ def load(shared):
         ]
 
     return load_rows
+
+
+COHORT_DAYS = 3
+COHORT_SEEDS = (1, 2, 3, 4)
+
+
+class Cohort(NamedTuple):
+    path: Path  # a DuckDB file holding every subject
+    labels: dict[str, str]  # each subject's label, which is its profile's
+
+
+@pytest.fixture(scope="session")
+def cohort(tmp_path_factory):
+    """A small labelled cohort for the tests of the cohort commands (T077): three profiles of four
+    seeds each, three days long, made by `heartline synth` and stored by the real `heartline
+    import`, one subject each (`human-1`, `autonomous-3`, `prompted-4`). The label of a subject is
+    its profile's, which the generator wrote in the header of its file. Read it with
+    `connect(cohort.path, read_only=True)`; a test that writes copies the file first."""
+    from typer.testing import CliRunner
+
+    from heartline.cli import app
+
+    folder = tmp_path_factory.mktemp("cohort")
+    path = folder / "cohort.duckdb"
+    runner = CliRunner()
+    labels = {}
+    for profile, entry in PROFILES.items():
+        for seed in COHORT_SEEDS:
+            subject, file = f"{profile}-{seed}", folder / f"{profile}-{seed}.json"
+            made = ["synth", "--profile", profile, "--days", str(COHORT_DAYS)]
+            made += ["--seed", str(seed), "--out", str(file)]
+            stored = ["import", str(file), "--subject", subject, "--db", str(path)]
+            for command in (made, stored):
+                result = runner.invoke(app, command)
+                assert result.exit_code == 0, result.output
+            labels[subject] = entry.label
+    return Cohort(path, labels)
 
 
 @pytest.fixture(scope="session")
