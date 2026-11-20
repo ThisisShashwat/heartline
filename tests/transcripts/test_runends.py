@@ -7,6 +7,7 @@ The runs are those of tests/fixtures/runs/runs.jsonl on 14 November 2023 (UTC): 
 """
 
 import json
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -112,6 +113,21 @@ def test_a_transcript_starting_at_the_next_run_is_the_next_runs(runs, tmp_path):
     run, (resolution,) = resolved(runs, tmp_path)
     assert not resolution.found
     assert run.ended_at is None
+
+
+@pytest.mark.parametrize(("first", "belongs_to_crashed"), [(119.999, True), (120.0, False)])
+def test_a_transcript_starting_with_the_next_run_when_that_is_inside_the_slack_is_its_own(
+    runs, tmp_path, first, belongs_to_crashed
+):
+    """A second run starts at 12:02:00, two minutes after the crashed one: a transcript whose first
+    line is at 12:02:00 is that run's, one a millisecond earlier is the crashed run's."""
+    quick = replace(runs[3], run_id="quick", started_at=at(12, 2), task="005-quick")
+    transcript(tmp_path, "s", at(12, 0, first), at(12, 2, 0.5) if first == 120.0 else at(12, 1))
+    found, resolutions = resolve_ends([runs[CRASHED], quick], tmp_path)
+    assert [r.found for r in resolutions] == [belongs_to_crashed]
+    assert found[1] == quick
+    if not belongs_to_crashed:  # not a candidate at all, so the reason is not "goes on after"
+        assert resolutions[0].reason.startswith("no transcript under")
 
 
 def test_no_transcript_leaves_the_run_with_the_reason(runs, tmp_path):
