@@ -88,6 +88,22 @@ With `--runs` the features are computed **inside each saved run's window**, so a
 
 `heartline.features.split.split_runs(labels, test_fraction, seed)` splits **by run**, never by session, because sessions of one run are not independent: they share the task, the model, the day and the wakatime-cli version. It is stratified by label (each kind of run is on both sides when it has two runs or more), deterministic (runs are ordered by a hash of the seed and the run id, so the order they come in does not matter), and a label with a single run trains.
 
+### The label of a subject
+
+`features.labels` (above) gives a **session** the run it belongs to. A cohort has one subject for each person or agent, so what it needs is the label of a **subject**: `heartline.features.subject_labels.subject_labels(con, csv=None)` returns one label for every subject that has heartbeats, in name order, from the first of these that has one:
+
+1. **A CSV** with the header `subject,label` and a row for each subject it labels (`--labels FILE` on the cohort commands, from T080). A spreadsheet's file reads as it is: a byte order mark, Windows line endings, spaces round a cell, a quoted cell with a comma in it, and blank lines which are no row. A subject the file does not list is left to the next source.
+2. **The `synthetic` entry of a file's header**, which `heartline synth` writes and `heartline import` keeps in `imports.meta`. Its `label` is the profile's: `human`, `autonomous` or `human-prompted` (the label a run's `mode` would carry). A header with no label, or an empty one, labels nothing.
+3. **None.** The label is NULL. It is never guessed from the subject's name or from how it behaves, because a label that a detector is trained or scored against has to be a fact somebody wrote down.
+
+Everything below is an error that stops the read and says where, because a wrong label is worse than none:
+
+- a CSV that cannot be read (missing, a folder, not UTF-8), has no header or a first line that is not `subject,label`, or has a row that is not two cells or a quote that never closes (the error names the line);
+- a row whose subject is empty, whose label is empty, whose subject has no heartbeats in the database (the typo that would otherwise label nothing and say so nowhere), or whose subject was listed already (it names both lines);
+- a CSV and a header that give the same subject different labels, and two imports of one subject whose headers give different labels. Two answers about one subject mean one of them is wrong and nothing here can say which; the same label from both is fine.
+
+The two kinds of label are not mixed in one table: a session table from `features export --runs` carries the run's `label` and `run_id`, and a cohort table (T078) carries the subject's label.
+
 ## Leakage guards
 
 `run_id`, `ai_session`, `subject` and absolute times are never features. Tests check it three ways: no feature is named like one of them or like a label column, no feature's SQL reads an identifying column, and shifting every heartbeat by four whole weeks leaves every feature value unchanged, which a feature that exposes an absolute time cannot survive (the guard is tested on one that does). A split by run is tested by Hypothesis never to put one run on both sides.

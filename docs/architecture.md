@@ -148,7 +148,7 @@ src/heartline/
                      the three engines, scopes, compare and verify; reference/ is Hackatime's SQL
   sessions/          {breakdown, days, gaps, metrics, rhythm, sessionize, timeline}  sql/
   transcripts/       {claude, counting, lenient, lines, predict, relabel, runends, runreport, runs, store, tree, useragent, verify}
-  features/          {assemble, export, labels, registry, split}  groups/
+  features/          {assemble, export, labels, registry, split, subject_labels}  groups/
   features/groups/   {entity, prompt, timeofday, timing}
   flags/             {evaluate, registry, report, thresholds}  rules/
   flags/rules/       {activity, clock, timing}
