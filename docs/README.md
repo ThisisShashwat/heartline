@@ -33,6 +33,8 @@ Read these in order to get caught up:
 
 26. [reviewing.md](reviewing.md): for the person who reviews hours and the person who holds a real export for the first time: which part of the report answers which question, the order to run `import`, `inspect rejects`, `report` and `verify` on a first export, what to write down for every surprise and how to add a synthetic fixture for it, and the T034b steps. Its commands are run by `tests/test_guide.py`. Written by T073, with the guide page [guide/report.md](guide/report.md).
 
+27. [robustness.md](robustness.md): every place the code reads bytes or text that somebody else wrote, with the test that holds each and the property it holds (a corrupt zip, a value nested a thousand levels deep, a file cut at any byte), what the audit found and fixed, and the known limits. Its table is checked against the source and the tests by `tests/robustness/test_table.py`. Written by T074.
+
 The documentation site is built from this folder with `uv run sphinx-build -W --keep-going -b html docs site` (T063, decisions.md). `index.md` is its home page and holds the table of contents; this file is the same list in reading order, for GitHub, and a test fails when a page is in neither.
 
 Ground truth for the dataset:
