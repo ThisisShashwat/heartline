@@ -8,8 +8,8 @@ found evidence. It is the per-subject builders side by side and nothing else: ev
 what `heartline durations`, `heartline sessions`, the feature table and `heartline flags` give for
 that subject alone, and a test holds each one to that.
 
-The code is `heartline.cohort` (`build_cohort_table`, `render_json`, `write_parquet`). The command
-that prints it, the outlier view and the flag evidence table come with T079 and T080.
+The code is `heartline.cohort` (`build_cohort_table`, `render_json`, `write_parquet`,
+`find_outliers`). The command that prints them and the flag evidence table come with T080.
 
 ## What is in a row
 
@@ -56,6 +56,33 @@ Then, for every flag in [flags.md](flags.md), two columns:
 explanations beside it (see [flags.md](flags.md)), and a sum over flags would turn ten different
 questions into a number that reads like a verdict. A test fails for a column whose name or
 definition names two flags.
+
+## Outliers
+
+`heartline.cohort.outliers.find_outliers` takes a column at a time. Over the subjects that have a
+value it computes the median, the 10th and 90th percentile and the **median absolute deviation**
+(MAD: the median of each value's distance from the median). A subject is an outlier in the column
+when its **robust z**, its distance from the median over 1.4826 times the MAD, is beyond 3.5 (in
+either direction; "beyond" means strictly: a z of exactly 3.5 is not). 1.4826 is the number that
+makes the MAD an estimate of a standard deviation for bell-shaped data, and 3.5 is a convention,
+not a finding; both are in the code as constants and the limit can be changed.
+
+A cohort of nine with the column 1, 2, 3, 4, 5, 6, 7, 8, 100 has the median 5, the 10th percentile
+1.8, the 90th 26.4 and the MAD 2 (the distances are 4, 3, 2, 1, 0, 1, 2, 3, 95, and the fifth of them in
+order is 2). The scale is 1.4826 times 2, 2.9652, so the last subject has a z of 95 over 2.9652, 32.04,
+and is the one outlier; the subject with 1 has a z of -1.35 and is not. The test file works this out
+by hand, and a second column whose last value has a z of exactly 2 pins the comparison.
+
+**Two cases say so and report no outlier.** Fewer than 8 subjects with a value: a median and a MAD
+of a handful of numbers say nothing about what is usual (the spread is still given). And a MAD of 0:
+more than half of the subjects have one value, so a distance from it cannot be scaled. Neither
+divides by zero, and neither falls back to a standard deviation, because one outlier inflates a
+standard deviation until it hides itself. A subject with no value in a column is not counted in it.
+
+**Every output carries one sentence:** "An outlier is unusual compared with this cohort and says
+nothing about why." A subject far from the others in `sessions` may have worked for a month and the
+others for a week; one far in `night_share` may live in another time zone. The list says where to
+look, and nothing about what is there.
 
 ## Decisions
 

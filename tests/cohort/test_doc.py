@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from heartline.cohort.columns import cohort_columns
+from heartline.cohort.outliers import DEFAULT_LIMIT, MIN_SUBJECTS, NORMAL_SCALE, NOT_A_VERDICT
 from heartline.features.groups import all_features
 from heartline.flags.rules import all_flags
 
@@ -41,6 +42,15 @@ def test_every_flag_has_the_two_columns_the_doc_describes():
     for flag in all_flags():
         found = cohort_columns([], [flag])[len(cohort_columns([], [])) :]
         assert table(generic(flag, column) for column in found) == described, flag.id
+
+
+def test_the_doc_carries_the_outlier_sentence_and_the_numbers_the_code_uses():
+    text = " ".join(DOC.read_text(encoding="utf-8").split())
+    assert NOT_A_VERDICT in text
+    assert "1.4826" in text
+    assert NORMAL_SCALE == 1.4826
+    assert f"beyond {DEFAULT_LIMIT}" in text
+    assert f"Fewer than {MIN_SUBJECTS} subjects" in text
 
 
 def test_the_doc_names_the_percentile_columns_and_its_example_is_a_real_one():
