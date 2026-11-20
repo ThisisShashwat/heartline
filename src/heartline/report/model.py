@@ -163,6 +163,57 @@ class Projects(Model):
     category: Breakdown
 
 
+class Share(Model):
+    value: str | None
+    heartbeats: int
+    share: float
+
+
+class SessionCredit(Model):
+    credited_s: float  # the gaps inside the session, by one engine
+    ratio: float | None  # over the session's wall time, None for a one-instant session
+
+
+class SessionRow(Model):
+    """One session (the JSON of an entry of `heartline sessions`)."""
+
+    session: int  # numbered from 0 by time
+    start: float
+    end: float
+    wall_s: float
+    heartbeats: int
+    write_ratio: float | None
+    credit: dict[str, SessionCredit]  # per engine
+    projects: list[Share]
+    languages: list[Share]
+
+
+class EngineSessions(Model):
+    engine: str
+    fidelity: str
+    timeout_s: float
+    inside_s: float  # the credit inside sessions
+    between_s: float  # the credit of the gaps between sessions
+    total_s: float
+
+
+class Quantiles(Model):
+    p50: float
+    p90: float
+    max: float
+
+
+class Sessions(Model):
+    """Sessions split by gaps longer than the threshold; the engines' totals are the command's."""
+
+    threshold_s: float
+    count: int
+    wall_s: float  # the wall time of all sessions added up
+    length_s: Quantiles | None  # of the sessions' wall time, None with no session
+    engines: list[EngineSessions]
+    longest: list[SessionRow]  # the most credited by Hackatime first, at most the report's limit
+
+
 class Report(Model):
     schema_: str = Field(SCHEMA, alias="schema")
     subject: str
@@ -171,6 +222,7 @@ class Report(Model):
     hours: Hours
     days: Days
     projects: Projects
+    sessions: Sessions
     limits: list[str]  # what this report cannot tell you
 
 

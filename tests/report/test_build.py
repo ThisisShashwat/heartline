@@ -129,6 +129,15 @@ def test_an_unknown_subject_is_a_value_error_naming_what_is_stored(db):
         build_report(db, "you", EngineParams())
 
 
+def test_a_percentile_interpolates_between_its_neighbours():
+    from heartline.report.build import _percentile
+
+    assert _percentile([10.0, 15.0], 50) == 12.5  # halfway
+    assert _percentile([7.0], 90) == 7.0  # one value is every percentile
+    assert _percentile([0.0, 10.0, 20.0, 30.0, 40.0], 90) == 36.0  # position 3.6: 30 + 0.6 x 10
+    assert _percentile([0.0, 10.0, 20.0, 30.0, 40.0], 50) == 20.0  # a whole position
+
+
 def test_one_subject_stored_is_the_default(con):
     put(con, "only", "hackatime-export", ["09:00"])
     assert build_report(con, None, EngineParams()).subject == "only"

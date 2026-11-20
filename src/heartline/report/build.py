@@ -28,6 +28,7 @@ from heartline.report.model import (
     Projects,
     Rejection,
     Report,
+    Sessions,
     Source,
     Window,
 )
@@ -35,10 +36,15 @@ from heartline.sessions.breakdown import ATTRIBUTIONS, GROUP, build_breakdown
 from heartline.sessions.breakdown import as_dict as breakdown_dict
 from heartline.sessions.days import as_dict as days_dict
 from heartline.sessions.days import build_streak
+from heartline.sessions.metrics import as_dict as sessions_dict
+from heartline.sessions.metrics import build_session_report
+from heartline.sessions.sessionize import DEFAULT_THRESHOLD_S
 from heartline.store import queries
 
 DEFAULT_LIMIT = 10  # the most items of a list a report keeps
-BREAKDOWN_ENGINE = "hackatime"  # the engine of the project, language and category tables
+REFERENCE_ENGINE = (
+    "hackatime"  # ranks the sessions and fills the project, language, category tables
+)
 
 
 def build_report(
@@ -48,6 +54,7 @@ def build_report(
     projects: tuple[str, ...] = (),
     as_of: float | None = None,
     limit: int = DEFAULT_LIMIT,
+    threshold: float = DEFAULT_THRESHOLD_S,
 ) -> Report:
     """The report of one subject. `projects` are names to put first in the project tables (a name
     that no heartbeat has is listed as unmatched). `as_of` (epoch seconds) is the moment the
@@ -64,8 +71,50 @@ def build_report(
         hours=_hours(con, subject, params),
         days=_days(con, subject, params.tz, found.last if as_of is None else as_of),
         projects=_projects(con, subject, params, projects),
+        sessions=_sessions(con, subject, params, threshold, limit),
         limits=list(LIMITS),
     )
+
+
+def _sessions(
+    con: duckdb.DuckDBPyConnection,
+    subject: str,
+    params: EngineParams,
+    threshold: float,
+    limit: int,
+) -> Sessions:
+    built = build_session_report(con, subject, None, replace(params, group_by=()), threshold)
+    by_credit = sorted(
+        built.sessions, key=lambda s: (-s.credited_s.get(REFERENCE_ENGINE, 0.0), s.start)
+    )
+    data = sessions_dict(built, by_credit[:limit], params.tz)
+    walls = sorted(session.wall_s for session in built.sessions)
+    return Sessions.model_validate(
+        {
+            "threshold_s": data["threshold_s"],
+            "count": len(walls),
+            "wall_s": sum(walls),
+            "length_s": _length_quantiles(walls),
+            "engines": data["engines"],
+            "longest": data["sessions"],
+        }
+    )
+
+
+def _length_quantiles(ordered: list[float]) -> dict | None:
+    if not ordered:
+        return None
+    return {"p50": _percentile(ordered, 50), "p90": _percentile(ordered, 90), "max": ordered[-1]}
+
+
+def _percentile(ordered: list[float], percent: int) -> float:
+    """The value `percent` of the way through a sorted list, interpolating between the two
+    neighbours (the method of Excel's PERCENTILE.INC and NumPy's default). The position is kept in
+    whole hundredths, so a round answer comes out round and not as 510.00000000000006."""
+    hundredths = (len(ordered) - 1) * percent
+    low, remainder = divmod(hundredths, 100)
+    high = min(low + 1, len(ordered) - 1)
+    return ordered[low] + (ordered[high] - ordered[low]) * remainder / 100
 
 
 def _projects(
@@ -74,7 +123,7 @@ def _projects(
     ungrouped = replace(params, group_by=())
 
     def breakdown(by: str, attribution: str) -> Breakdown:
-        built = build_breakdown(con, subject, BREAKDOWN_ENGINE, by, attribution, ungrouped)
+        built = build_breakdown(con, subject, REFERENCE_ENGINE, by, attribution, ungrouped)
         return Breakdown.model_validate(breakdown_dict(built))
 
     named = list(dict.fromkeys(names))
