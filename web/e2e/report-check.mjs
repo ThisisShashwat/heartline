@@ -1,0 +1,117 @@
+// Opens one report.html in Chromium, from file://, and prints what the browser did with it as JSON:
+// tests/report/test_browser.py runs it and holds the answers to what the report promises.
+//   node web/e2e/report-check.mjs REPORT.html SHOTS_DIR
+// It looks at both colour schemes at 1,280 and 390 px (the page, the drawings, the policy), then at
+// the keyboard, a details element, the Content-Security-Policy itself and the print style.
+import { mkdirSync } from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
+process.env.PLAYWRIGHT_BROWSERS_PATH ??= "0"; // Chromium lives in web/node_modules
+const { chromium } = await import("@playwright/test");
+
+const [file, shots] = process.argv.slice(2);
+if (!file || !shots) throw new Error("usage: report-check.mjs REPORT.html SHOTS_DIR");
+mkdirSync(shots, { recursive: true });
+const url = pathToFileURL(path.resolve(file)).href;
+const stem = path.basename(file, ".html");
+
+/** What a page records about itself: policy violations, in `window.__csp`. */
+const record = () => {
+  window.__csp = [];
+  document.addEventListener("securitypolicyviolation", (e) =>
+    window.__csp.push(`${e.violatedDirective} ${e.blockedURI}`),
+  );
+};
+
+/** Every drawing: its size, the text that leaves its box, and the pairs of texts that overlap. */
+const drawings = () =>
+  [...document.querySelectorAll("svg")].map((svg) => {
+    const box = svg.getBoundingClientRect();
+    const view = svg.viewBox.baseVal;
+    const texts = [...svg.querySelectorAll("text")].map((t) => ({ t: t.textContent, b: t.getBBox() }));
+    const outside = texts
+      .filter(
+        ({ b }) =>
+          b.x < -0.5 ||
+          b.y < -0.5 ||
+          b.x + b.width > view.width + 0.5 ||
+          b.y + b.height > view.height + 0.5,
+      )
+      .map(({ t }) => t);
+    const overlapping = [];
+    texts.forEach((a, i) =>
+      texts.slice(i + 1).forEach((c) => {
+        const apart =
+          a.b.x + a.b.width <= c.b.x + 0.5 ||
+          c.b.x + c.b.width <= a.b.x + 0.5 ||
+          a.b.y + a.b.height <= c.b.y + 0.5 ||
+          c.b.y + c.b.height <= a.b.y + 0.5;
+        if (!apart) overlapping.push([a.t, c.t]);
+      }),
+    );
+    return { id: svg.querySelector("title")?.id, width: box.width, height: box.height, outside, overlapping };
+  });
+
+const browser = await chromium.launch();
+const runs = [];
+for (const scheme of ["light", "dark"]) {
+  for (const width of [1280, 390]) {
+    const context = await browser.newContext({ colorScheme: scheme, viewport: { width, height: 900 } });
+    const page = await context.newPage();
+    const errors = [];
+    page.on("console", (m) => errors.push(`${m.type()}: ${m.text()}`));
+    page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+    await page.addInitScript(record);
+    await page.goto(url);
+    const seen = await page.evaluate(() => ({
+      background: getComputedStyle(document.body).backgroundColor,
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+      csp: window.__csp,
+      pwned: window.__pwned ?? null,
+      drawings: [],
+    }));
+    seen.drawings = await page.evaluate(drawings);
+    await page.screenshot({ path: path.join(shots, `${stem}-${scheme}-${width}.png`), fullPage: true });
+    runs.push({ scheme, width, errors, ...seen });
+    await context.close();
+  }
+}
+
+const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+const page = await context.newPage();
+await page.addInitScript(record);
+await page.goto(url);
+await page.keyboard.press("Tab");
+const skip = await page.evaluate(() => {
+  const a = document.activeElement;
+  const box = a.getBoundingClientRect();
+  return { cls: a.className, href: a.getAttribute("href"), visible: box.left >= 0 && box.width > 0 };
+});
+await page.keyboard.press("Enter");
+const landed = await page.evaluate(() => location.hash);
+const figure = page.locator("figure").first();
+const twinHidden = figure.locator("details table").first();
+const hiddenBefore = (await figure.count()) ? !(await twinHidden.isVisible()) : null;
+if (await figure.count()) await figure.locator("summary").click();
+const shownAfter = (await figure.count()) ? await twinHidden.isVisible() : null;
+const violationsAtLoad = await page.evaluate(() => window.__csp.length);
+const blocked = await page.evaluate(() =>
+  fetch("http://127.0.0.1:9/").then(
+    () => "loaded",
+    () => "blocked",
+  ),
+);
+const violations = await page.evaluate(() => window.__csp);
+await page.emulateMedia({ media: "print" });
+const print = await page.evaluate(() => ({
+  background: getComputedStyle(document.body).backgroundColor,
+  skip: getComputedStyle(document.querySelector(".skip")).display,
+  nav: getComputedStyle(document.querySelector("nav")).display,
+}));
+await browser.close();
+
+console.log(
+  JSON.stringify({ runs, skip, landed, hiddenBefore, shownAfter, violationsAtLoad, blocked, violations, print }),
+);

@@ -27,6 +27,7 @@ HEAT_STEPS = 5  # the classes `h1` to `h5`, each a fifth of an hour
 GRID_DAYS = 120  # the most recent days the grid draws; the table beside it has them all
 CELL_H = 8
 DATE_W = 32  # the width of a `MM-DD` label
+INDENT = 1  # a label at the left edge starts one unit in: a "w" reaches left of its origin
 LEFT = 28  # room for the hour labels
 TOP = 6
 
@@ -53,7 +54,10 @@ def engine_bars(report: Report) -> Figure | None:
         y = TOP + i * pitch
         credited, lost = e.total.credited_s, e.total.lost_s
         sides = f"{duration(credited)} credited, {duration(lost)} lost"
-        parts += [_label(0, y + 12, e.engine, "lab name"), _label(W, y + 12, sides, "lab", "end")]
+        parts += [
+            _label(INDENT, y + 12, e.engine, "lab name"),
+            _label(W, y + 12, sides, "lab", "end"),
+        ]
         first = room * credited / top
         parts += _bar(0, y + 20, first, 14, "s1", round_end=lost <= 0)
         parts += _bar(first + GAP if credited > 0 else 0, y + 20, room * lost / top, 14, "s2")
@@ -93,7 +97,7 @@ def gap_histogram(report: Report) -> Figure | None:
     for i, b in enumerate(g.bins):
         y = TOP + i * pitch
         width = room * b.gaps / top
-        parts.append(_label(0, y + 13, edge(b.low_s, b.high_s)))
+        parts.append(_label(INDENT, y + 13, edge(b.low_s, b.high_s)))
         parts += _bar(bar_x, y + 3, width, 14, "s1")
         parts.append(_label(bar_x + max(width, 0) + 6, y + 13, f"{b.gaps:,}"))
     commonest = next((b for b in g.bins if b.gaps == top), None)
@@ -230,7 +234,7 @@ def _key(y: float, entries: list[tuple[str, str]]) -> list[str]:
 
 def _scale(y: float) -> list[str]:
     """The legend of the grid: five steps, each labelled with the most minutes it stands for."""
-    parts = [_label(0, y + 8, "minutes credited in the hour, up to:")]
+    parts = [_label(INDENT, y + 8, "minutes credited in the hour, up to:")]
     for i in range(HEAT_STEPS):
         x = i * 44
         parts.append(el("rect", x=x, y=y + 14, width=10, height=10, class_=f"h{i + 1}"))

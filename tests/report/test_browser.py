@@ -1,0 +1,155 @@
+"""The HTML report in a real browser: Playwright's Chromium opening the file from `file://` (T071).
+
+Reading the page is not the same as a browser reading it, and the design leans on three things that
+only a browser can answer: that the inline style block is applied under a policy that forbids
+everything else, that the policy bites (a request is refused and says so), and that no script runs
+for a name that is one. `web/e2e/report-check.mjs` opens the page in both colour schemes at 1,280
+and 390 px and prints what it saw; these tests hold that to what the report promises. Screenshots
+go to `web/e2e-output/shots/` (gitignored). They skip, saying why, where there is no node, no
+Playwright install or no Chromium (`npm --prefix web run e2e:install`).
+"""
+
+import json
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from heartline.report.html import render_html
+from report.building import beat, imported, report_of
+
+ROOT = Path(__file__).parents[2]
+WEB = ROOT / "web"
+SHOTS = WEB / "e2e-output" / "shots"
+DAY = ROOT / "docs" / "examples" / "synthetic-day.json"
+ENV = {"PLAYWRIGHT_BROWSERS_PATH": "0", **os.environ}
+NO_BROWSER = "Executable doesn't exist"
+LAUNCH = (
+    "import { chromium } from '@playwright/test';"
+    "const browser = await chromium.launch(); await browser.close();"
+)
+PAGE = {"light": "rgb(249, 249, 247)", "dark": "rgb(13, 13, 13)"}  # style.py's --page
+PAYLOADS = [
+    "<script>window.__pwned = 1</script>",
+    "<img src=x onerror='window.__pwned = 1'>",
+    '"><svg onload="window.__pwned = 1">',
+    "</style><script>window.__pwned = 1</script>",
+]
+
+
+@pytest.fixture(scope="module")
+def node():
+    path = shutil.which("node")
+    if path is None:
+        pytest.skip("no node on the path")
+    if not (WEB / "node_modules" / "@playwright" / "test").is_dir():
+        pytest.skip("Playwright is not installed: run `npm --prefix web install`")
+    probe = subprocess.run(
+        [path, "--input-type=module", "-e", LAUNCH],
+        cwd=WEB,
+        env=ENV,
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=120,
+    )
+    if probe.returncode != 0 and NO_BROWSER in probe.stdout + probe.stderr:
+        pytest.skip("no Chromium: run `npm --prefix web run e2e:install`")
+    return path
+
+
+def seen_in_browser(node: str, page: Path) -> dict:
+    result = subprocess.run(
+        [node, str(WEB / "e2e" / "report-check.mjs"), str(page), str(SHOTS)],
+        cwd=WEB,
+        env=ENV,
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=300,
+    )
+    assert result.returncode == 0, (result.stdout + result.stderr)[-3000:]
+    return json.loads(result.stdout.splitlines()[-1])
+
+
+@pytest.fixture(scope="module")
+def synthetic_day(node, tmp_path_factory):
+    folder = tmp_path_factory.mktemp("browser")
+    report = report_of(imported(folder, "day", json.loads(DAY.read_text(encoding="utf-8"))))
+    page = folder / "day.html"
+    page.write_text(render_html(report), encoding="utf-8", newline="\n")
+    return seen_in_browser(node, page)
+
+
+@pytest.fixture(scope="module")
+def hostile(node, tmp_path_factory):
+    folder = tmp_path_factory.mktemp("browser-hostile")
+    rows = [beat(1_700_000_000.0 + 30 * n, p, f"/{p}/f.py") for n, p in enumerate(PAYLOADS)]
+    page = folder / "hostile.html"
+    page.write_text(render_html(report_of(imported(folder, "h", rows))), encoding="utf-8")
+    return seen_in_browser(node, page)
+
+
+def test_the_inline_style_is_applied_under_a_policy_that_forbids_everything_else(synthetic_day):
+    assert [(r["scheme"], r["width"]) for r in synthetic_day["runs"]] == [
+        *[("light", 1280), ("light", 390), ("dark", 1280), ("dark", 390)]
+    ]
+    for run in synthetic_day["runs"]:
+        assert run["background"] == PAGE[run["scheme"]], run["scheme"]
+        assert run["csp"] == []
+        assert run["errors"] == []
+
+
+def test_the_policy_bites_a_request_is_refused_and_the_browser_says_why(synthetic_day):
+    assert synthetic_day["violationsAtLoad"] == 0
+    assert synthetic_day["blocked"] == "blocked"
+    assert [v for v in synthetic_day["violations"] if v.startswith("connect-src")]
+
+
+def test_the_page_never_scrolls_sideways_on_a_desktop_or_a_phone(synthetic_day):
+    for run in synthetic_day["runs"]:
+        assert run["scrollWidth"] <= run["innerWidth"], (run["scheme"], run["width"])
+
+
+def test_the_drawings_are_drawn_with_their_text_inside_the_box_and_apart(synthetic_day):
+    for run in synthetic_day["runs"]:
+        assert [d["id"] for d in run["drawings"]] == ["hours-title", "gaps-title", "rhythm-title"]
+        for drawing in run["drawings"]:
+            assert drawing["width"] > 100
+            assert drawing["height"] > 100
+            assert drawing["outside"] == [], (run["width"], drawing["id"])
+            assert drawing["overlapping"] == [], (run["width"], drawing["id"])
+
+
+def test_a_drawing_is_never_wider_than_the_phone_it_is_on(synthetic_day):
+    phone = next(r for r in synthetic_day["runs"] if r["width"] == 390)
+    assert all(d["width"] <= 390 - 2 * 16 for d in phone["drawings"])  # the page's 16 px gutter
+
+
+def test_the_skip_link_is_the_first_stop_of_the_keyboard_and_it_lands_on_the_report(synthetic_day):
+    assert synthetic_day["skip"] == {"cls": "skip", "href": "#main", "visible": True}
+    assert synthetic_day["landed"] == "#main"
+
+
+def test_the_data_of_a_figure_is_hidden_until_it_is_asked_for(synthetic_day):
+    assert synthetic_day["hiddenBefore"] is True
+    assert synthetic_day["shownAfter"] is True
+
+
+def test_the_print_style_is_black_on_white_without_the_skip_link_and_the_contents(synthetic_day):
+    assert synthetic_day["print"] == {
+        "background": "rgb(255, 255, 255)",
+        "skip": "none",
+        "nav": "none",
+    }
+
+
+def test_no_script_runs_for_a_name_that_is_one(hostile):
+    for run in hostile["runs"]:
+        assert run["pwned"] is None
+        assert run["errors"] == []
+        assert run["csp"] == []
+        assert run["background"] == PAGE[run["scheme"]]
+        assert run["scrollWidth"] <= run["innerWidth"]
