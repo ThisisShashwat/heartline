@@ -8,7 +8,9 @@ the feature table (`features.assemble.chunked_feature_table`) and each flag's ev
 (`flags.evaluate.flag_evidence`). A subject with no heartbeats there has zeros and NULLs.
 """
 
+from collections.abc import Mapping
 from dataclasses import replace
+from typing import NamedTuple
 
 import duckdb
 
@@ -32,6 +34,16 @@ from heartline.sessions.metrics import session_credit
 from heartline.sessions.sessionize import sessionized
 
 
+class FlagCount(NamedTuple):
+    rows: int  # pieces of evidence
+    sessions: int  # sessions that hold at least one
+    credited_s: float  # the credit of `FLAG_CREDIT_ENGINE` inside those sessions
+
+
+Overrides = Mapping[str, Mapping[str, float]]
+"""A flag id to the parameter values that replace its defaults (`flags.thresholds`)."""
+
+
 def subject_values(
     con: duckdb.DuckDBPyConnection,
     subject: str,
@@ -39,6 +51,7 @@ def subject_values(
     features: list[Feature],
     flags: list[Flag],
     threshold_s: float,
+    overrides: Overrides | None = None,
 ) -> dict[str, object]:
     """The value of every column of the cohort table but `subject` and `label`, by column name.
     `params` must have a time zone that exists (`durations.base.check_zone`)."""
@@ -51,9 +64,31 @@ def subject_values(
         ):
             values["sessions"] = _session_count(con, members)
             values |= _engine_totals(credits)
-            values |= _flag_values(con, relation, members, credits, flags, params, threshold_s)
+            counts = _flag_counts(
+                con, relation, members, credits, flags, params, threshold_s, overrides
+            )
+            values |= _flag_columns(counts)
         values |= _percentiles(con, relation, subject, params, features, threshold_s)
     return values
+
+
+def subject_flag_counts(
+    con: duckdb.DuckDBPyConnection,
+    subject: str,
+    params: EngineParams,
+    flags: list[Flag],
+    threshold_s: float,
+    overrides: Overrides | None = None,
+) -> dict[str, FlagCount]:
+    """What `flags` found in one subject, by flag id: the same numbers `subject_values` puts in
+    the cohort table, from only what they need (the sessions and one engine's credit)."""
+    ungrouped = replace(params, group_by=())
+    with (
+        subject_relation(con, subject) as relation,
+        sessionized(con, relation, ungrouped, threshold_s) as members,
+        credit_tables(con, relation, [FLAG_CREDIT_ENGINE], ungrouped) as credits,
+    ):
+        return _flag_counts(con, relation, members, credits, flags, params, threshold_s, overrides)
 
 
 def _facts(
@@ -84,7 +119,7 @@ def _engine_totals(credits: dict[str, duckdb.DuckDBPyRelation]) -> dict[str, flo
     return totals
 
 
-def _flag_values(
+def _flag_counts(
     con: duckdb.DuckDBPyConnection,
     relation: str,
     members: str,
@@ -92,20 +127,29 @@ def _flag_values(
     flags: list[Flag],
     params: EngineParams,
     threshold_s: float,
-) -> dict[str, object]:
-    """For each flag the sessions that hold a piece of its evidence (the evidence's `seq` is a
+    overrides: Overrides | None,
+) -> dict[str, FlagCount]:
+    """For each flag its pieces of evidence, the sessions that hold one (the evidence's `seq` is a
     heartbeat of the session, or the first of it) and the credit inside those sessions."""
     table = con.table(members)
     inside = {
         n: credit for n, (credit, _) in session_credit(table, credits[FLAG_CREDIT_ENGINE]).items()
     }
-    settings = [flag.settings() for flag in flags]
-    values: dict[str, object] = {}
+    settings = [flag.settings((overrides or {}).get(flag.id)) for flag in flags]
+    counts = {}
     with flag_evidence(con, relation, flags, settings, params, threshold_s) as found:
         for flag, evidence in zip(flags, found, strict=True):
             hit = _sessions_with(evidence, table)
-            values[flag_sessions_name(flag.id)] = len(hit)
-            values[flag_credited_name(flag.id)] = sum(inside.get(session, 0.0) for session in hit)
+            ((rows,),) = evidence.aggregate("count(*)").fetchall()
+            counts[flag.id] = FlagCount(rows, len(hit), sum(inside.get(s, 0.0) for s in hit))
+    return counts
+
+
+def _flag_columns(counts: dict[str, FlagCount]) -> dict[str, object]:
+    values: dict[str, object] = {}
+    for flag_id, count in counts.items():
+        values[flag_sessions_name(flag_id)] = count.sessions
+        values[flag_credited_name(flag_id)] = count.credited_s
     return values
 
 

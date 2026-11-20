@@ -12,12 +12,12 @@ from dataclasses import dataclass
 import duckdb
 
 from heartline.cohort.columns import Column, cohort_columns
-from heartline.cohort.subject import subject_values
+from heartline.cohort.subject import Overrides, subject_values
 from heartline.durations.base import EngineParams, check_zone
 from heartline.features.groups import all_columns, all_features
 from heartline.features.registry import Feature, fingerprint
 from heartline.features.subject_labels import subject_labels
-from heartline.flags.rules import all_flags
+from heartline.flags.rules import all_flags, get_flag
 from heartline.sessions.sessionize import DEFAULT_THRESHOLD_S, check_threshold
 from heartline.store.queries import subjects
 
@@ -42,34 +42,46 @@ def build_cohort_table(
     features: list[Feature] | None = None,
     labels: Mapping[str, str | None] | None = None,
     threshold_s: float = DEFAULT_THRESHOLD_S,
+    overrides: Overrides | None = None,
 ) -> CohortTable:
     """One row per subject with heartbeats. `features` are the ones whose median and 90th
     percentile are columns (every registered feature when None), `labels` maps subjects to
-    labels (`features.subject_labels.subject_labels`; the labels in the files' headers when None).
+    labels (`features.subject_labels.subject_labels`; the labels in the files' headers when None)
+    and `overrides` replaces the parameters of flags (`flags.thresholds`).
 
     Raises ValueError for a time zone that does not exist, a threshold that is not positive, a
-    repeated feature, and a label for a subject nobody has stored.
+    repeated feature, a label for a subject nobody has stored and any override a flag refuses.
     """
     check_zone(params.tz)
     check_threshold(threshold_s)
     features = all_features() if features is None else features
     flags = all_flags()
+    for flag_id in overrides or {}:
+        get_flag(flag_id)
+    for flag in flags:
+        flag.settings((overrides or {}).get(flag.id))
     columns = cohort_columns(features, flags)
     stored = subjects(con)
-    labelled = subject_labels(con) if labels is None else _checked(labels, stored)
+    labelled = resolve_labels(con, labels, stored)
     rows = []
     for subject in stored:
         values = {
             "subject": subject,
             "label": labelled.get(subject),
-            **subject_values(con, subject, params, features, flags, threshold_s),
+            **subject_values(con, subject, params, features, flags, threshold_s, overrides),
         }
         rows.append(tuple(values[column.name] for column in columns))
     version = fingerprint(features, all_columns())
     return CohortTable(tuple(columns), tuple(rows), params, threshold_s, version)
 
 
-def _checked(labels: Mapping[str, str | None], stored: list[str]) -> Mapping[str, str | None]:
+def resolve_labels(
+    con: duckdb.DuckDBPyConnection, labels: Mapping[str, str | None] | None, stored: list[str]
+) -> Mapping[str, str | None]:
+    """`labels` when given, refusing a subject nobody has stored (ValueError), else the labels in
+    the files' headers (`features.subject_labels.subject_labels`)."""
+    if labels is None:
+        return subject_labels(con)
     unknown = sorted(set(labels) - set(stored))
     if unknown:
         raise ValueError(f"labels for subjects with no heartbeats: {', '.join(map(repr, unknown))}")

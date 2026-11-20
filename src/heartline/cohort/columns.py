@@ -56,6 +56,10 @@ def flag_sessions_name(flag_id: str) -> str:
     return f"flag_{flag_id}_sessions"
 
 
+def flag_rows_name(flag_id: str) -> str:
+    return f"flag_{flag_id}_rows"
+
+
 def flag_credited_name(flag_id: str) -> str:
     return f"flag_{flag_id}_credited_s"
 
@@ -101,20 +105,21 @@ def _ordinal(share: float) -> str:
 
 
 def _flags(flags: list[Flag]) -> list[Column]:
-    columns = []
-    for flag in flags:
-        columns.append(
-            Column(
-                flag_sessions_name(flag.id),
-                "BIGINT",
-                f"The sessions that have at least one piece of evidence of {flag.id}.",
-            )
-        )
-        columns.append(
-            Column(
-                flag_credited_name(flag.id),
-                "DOUBLE",
-                f"The seconds the {FLAG_CREDIT_ENGINE} engine credits inside those sessions.",
-            )
-        )
-    return columns
+    return [column for flag in flags for column in flag_columns(flag)]
+
+
+def flag_columns(flag: Flag) -> list[Column]:
+    """The two columns a flag has in the cohort table: the sessions with evidence and the credit
+    inside them."""
+    return [
+        Column(
+            flag_sessions_name(flag.id),
+            "BIGINT",
+            f"The sessions that have at least one piece of evidence of {flag.id}.",
+        ),
+        Column(
+            flag_credited_name(flag.id),
+            "DOUBLE",
+            f"The seconds the {FLAG_CREDIT_ENGINE} engine credits inside those sessions.",
+        ),
+    ]
