@@ -99,6 +99,27 @@ def test_a_thresholds_file_that_is_unreadable(tmp_path, db, kind):
     fails_with_one_error_line(runner.invoke(app, ["flags", "--config", str(bad), "--db", str(db)]))
 
 
+# Numbers the file's shape allows and the flags themselves judge (flags/thresholds.py).
+ODD_NUMBERS = [
+    "[sessions]\nthreshold_s = nan\n",
+    "[sessions]\nthreshold_s = inf\n",
+    "[sessions]\nthreshold_s = -5\n",
+    "[sessions]\nthreshold_s = 0\n",
+    "[flags.future_time]\ntolerance_s = nan\n",
+    "[flags.future_time]\ntolerance_s = -inf\n",
+    "[flags.metronomic_cadence]\nmin_heartbeats = 1e300\n",
+]
+
+
+@pytest.mark.parametrize("text", ODD_NUMBERS, ids=lambda text: text.replace("\n", " ").strip())
+def test_a_threshold_that_is_not_a_usable_number_runs_or_is_one_error_line(tmp_path, db, text):
+    bad = write(tmp_path, text.encode(), "heartline.toml")
+    result = runner.invoke(app, ["flags", "--config", str(bad), "--db", str(db)])
+    if result.exit_code != 0:
+        fails_with_one_error_line(result)
+    assert result.exception is None or isinstance(result.exception, SystemExit)
+
+
 @pytest.mark.parametrize("kind", ["text", "binary", "cut json"])
 def test_a_scan_of_an_unreadable_file(tmp_path, db, kind):
     bad = write(tmp_path, UNREADABLE[kind], "scan.json")

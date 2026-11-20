@@ -81,6 +81,29 @@ def test_the_imports_of_every_source_cut_at_every_byte_account_for_every_row(
         import_cuts(database, tmp_path, blob, 1)
 
 
+def import_flips(con, folder, blob: bytes, stride: int) -> None:
+    """Import the file with every `stride`th byte inverted, one byte at a time."""
+    path = folder / "flipped.parquet"
+    for position in range(0, len(blob), stride):
+        changed = bytearray(blob)
+        changed[position] ^= 0xFF
+        path.write_bytes(bytes(changed))
+        check_import(con, path)
+
+
+def test_a_parquet_export_with_a_byte_inverted_along_the_file_is_accounted_for(
+    sources, database, tmp_path
+):
+    import_flips(database, tmp_path, sources["parquet"], 53)  # about 100 ms an import
+
+
+@pytest.mark.slow
+def test_a_parquet_export_with_each_byte_inverted_in_turn_is_accounted_for(
+    sources, database, tmp_path
+):
+    import_flips(database, tmp_path, sources["parquet"], 1)
+
+
 def read_everything(reader, data: bytes):
     """Everything a reader makes of the bytes, with the user agent lookup it may be given."""
     stream = io.BytesIO(data)
@@ -115,7 +138,15 @@ def spoiled(data: bytes, edits: list[tuple[int, int]], cut: int | None) -> bytes
 @settings(max_examples=150)
 @given(
     name=st.sampled_from(
-        ["hackatime-export", "hackatime-api", "wakatime-dump", "wakatime-cli-json"]
+        [
+            "hackatime-export",
+            "hackatime-api",
+            "wakatime-dump",
+            "wakatime-cli-json",
+            "synthetic",
+            "heartline-export",
+            "parquet",
+        ]
     ),
     edits=st.lists(st.tuples(st.integers(0, 10**6), st.integers(0, 255)), min_size=1, max_size=4),
     cut=st.none() | st.integers(0, 10**6),
