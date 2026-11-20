@@ -13,11 +13,19 @@ import json
 import os
 import shutil
 import subprocess
+from contextlib import closing
 from pathlib import Path
 
 import pytest
+from typer.testing import CliRunner
 
+from factories import heartbeat
+from heartline.cli import app
 from heartline.report.html import render_html
+from heartline.store.connect import connect
+from heartline.store.imports import create_import
+from heartline.store.insert import insert_batch
+from heartline.store.migrate import migrate
 from report.building import beat, imported, report_of
 
 ROOT = Path(__file__).parents[2]
@@ -153,3 +161,38 @@ def test_no_script_runs_for_a_name_that_is_one(hostile):
         assert run["csp"] == []
         assert run["background"] == PAGE[run["scheme"]]
         assert run["scrollWidth"] <= run["innerWidth"]
+
+
+@pytest.fixture(scope="module")
+def index(node, tmp_path_factory):
+    """The index of `report --all` over subjects named by the payloads, opened from its folder."""
+    folder = tmp_path_factory.mktemp("browser-index")
+    db = folder / "payloads.duckdb"
+    with closing(connect(db)) as con:
+        migrate(con)
+        for n, name in enumerate(PAYLOADS):
+            rows = [heartbeat(time=1_700_000_000.0 + 30 * k + 9000 * n) for k in range(6)]
+            insert_batch(con, create_import(con, name, "hackatime-export"), name, rows)
+    out = folder / "out"
+    made = CliRunner().invoke(app, ["report", "--all", "--out", str(out), "--db", str(db)])
+    assert made.exit_code == 0, made.output
+    return seen_in_browser(node, out / "index.html")
+
+
+def test_the_index_has_its_style_runs_no_script_for_a_name_that_is_one_and_fits_a_phone(index):
+    assert [(r["scheme"], r["width"]) for r in index["runs"]] == [
+        *[("light", 1280), ("light", 390), ("dark", 1280), ("dark", 390)]
+    ]
+    for run in index["runs"]:
+        assert run["background"] == PAGE[run["scheme"]]
+        assert run["pwned"] is None
+        assert run["errors"] == []
+        assert run["csp"] == []
+        assert run["scrollWidth"] <= run["innerWidth"], (run["scheme"], run["width"])
+
+
+def test_the_policy_of_the_index_bites_and_its_skip_link_lands_on_the_main_part(index):
+    assert index["violationsAtLoad"] == 0
+    assert index["blocked"] == "blocked"
+    assert index["skip"] == {"cls": "skip", "href": "#main", "visible": True}
+    assert index["landed"] == "#main"

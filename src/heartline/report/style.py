@@ -39,6 +39,7 @@ caption{text-align:left;color:var(--ink2);font-size:.85rem;padding:.25rem 0}
 th,td{border-bottom:1px solid var(--line);padding:.3rem .6rem;text-align:left;vertical-align:top}
 th{border-bottom:2px solid var(--axis);font-weight:600;white-space:nowrap}
 td{overflow-wrap:anywhere}
+#subjects td:first-child{min-width:11rem}
 .num{text-align:right}
 figure{margin:1rem 0}
 figcaption{color:var(--ink2);font-size:.85rem;margin-top:.25rem}
