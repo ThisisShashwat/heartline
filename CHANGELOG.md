@@ -74,6 +74,22 @@ interop. Each item lands here as it is built.
 - Known limits: ijson refuses an integer beyond 2^63 - 1 (the file is refused whole), and a file nested
   100,000 levels deep is not refused quickly (`docs/robustness.md`, backlog T074b).
 
+### Cohort
+
+- `heartline cohort table` is one row per subject: the heartbeats, the days with one, the sessions,
+  what each engine credits, the median and 90th percentile of every feature over the subject's
+  sessions and, for each flag, the sessions with evidence and the seconds inside them
+  (`heartline.cohort.build_cohort_table`, 96 columns; `docs/cohort.md`). The listing shows a handful
+  of columns, and `--json` and `--out FILE` (JSON for `.json`, Parquet for `.parquet`) hold all of
+  them. The file is raw, with the subject names as stored.
+- `heartline cohort outliers` lists the subjects whose robust z (distance from the median over 1.4826
+  times the median absolute deviation) is beyond 3.5 in a column, and says that fewer than 8 subjects
+  report no outlier and a MAD of 0 cannot be scaled. A cohort of one subject is refused.
+- `heartline cohort flags` shows where each flag found evidence, subject by subject, with what else
+  could explain each flag. `--sort` takes one flag id or one column; there is no rank and no number
+  that combines two flags.
+- Each takes about a second a subject, so 200 subjects take minutes (backlog T083).
+
 ### Performance
 
 - A subject of 10,000,000 heartbeats now goes through every command and endpoint that reads it
