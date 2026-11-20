@@ -5,6 +5,8 @@ Each reader answers what it was made to read, or raises the one error it documen
 names the file, whatever the bytes are.
 """
 
+import csv
+import io
 import json
 from contextlib import closing
 
@@ -13,11 +15,15 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from factories import heartbeat
+from heartline.features.subject_labels import subject_labels
 from heartline.flags.thresholds import load_thresholds
 from heartline.ingest.formats.wakatime_dump import UserAgent, UserAgentFileError, load_user_agents
 from heartline.ingest.runner import IMPORT_ERRORS
 from heartline.privacy.salt import read_salt
 from heartline.privacy.scan import load_file
+from heartline.store.imports import create_import, finish_import
+from heartline.store.insert import insert_batch
 from heartline.transcripts.runs import read_runs
 from robustness.sources import JSON_VALUES
 
@@ -153,3 +159,44 @@ def test_any_bytes_are_a_table_to_scan_or_a_value_error(file, name, data):
     with closing(duckdb.connect()) as con:
         error = refused(load_file, con, path, "scanned")
     assert error is None or name in str(error)
+
+
+# --- the CSV of subject labels ------------------------------------------------------------------
+
+STORED_SUBJECTS = ["a", "b", "c"]
+CELLS = st.text(st.characters(blacklist_categories=("Cs",)), max_size=12)
+
+
+@pytest.fixture(scope="module")
+def three_subjects(shared):
+    """`shared` holding one heartbeat for each of `STORED_SUBJECTS`, which a labels file names."""
+    for subject in STORED_SUBJECTS:
+        import_id = create_import(shared, subject, "hackatime-export")
+        insert_batch(shared, import_id, subject, [heartbeat(entity=f"/{subject}.py")])
+        finish_import(shared, import_id, 1, 0, 0)
+    return shared
+
+
+@given(data=st.binary(max_size=300))
+def test_any_bytes_are_labels_or_an_error_naming_the_file_or_the_line(three_subjects, file, data):
+    path = file(data, "labels.csv")
+    error = refused(subject_labels, three_subjects, path)
+    if error is None:
+        assert list(subject_labels(three_subjects, path)) == STORED_SUBJECTS
+    else:
+        assert any(word in str(error) for word in ("labels.csv", "line", "empty"))
+
+
+@given(
+    rows=st.dictionaries(
+        st.sampled_from(STORED_SUBJECTS), CELLS.filter(lambda text: text.strip()), max_size=3
+    )
+)
+def test_the_rows_a_spreadsheet_wrote_are_the_labels(three_subjects, file, rows):
+    out = io.StringIO(newline="")
+    writer = csv.writer(out)
+    writer.writerow(["subject", "label"])
+    writer.writerows(rows.items())
+    path = file(out.getvalue().encode("utf-8"), "written.csv")
+    expected = {s: rows[s].strip() if s in rows else None for s in STORED_SUBJECTS}
+    assert subject_labels(three_subjects, path) == expected
