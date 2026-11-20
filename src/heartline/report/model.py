@@ -281,6 +281,23 @@ class Flags(Model):
     flags: list[FlagResult]
 
 
+class Cell(Model):
+    day: str  # a local calendar day, YYYY-MM-DD
+    hour: int  # the local hour, 0 to 23
+    credited_s: float
+
+
+class Rhythm(Model):
+    """When the credited time happened: seconds by local day and hour, only cells that earned
+    something. A gap is counted where the heartbeat that ends it is."""
+
+    subject: str
+    engine: str
+    tz: str
+    total_s: float
+    cells: list[Cell]  # oldest first
+
+
 class Report(Model):
     schema_: str = Field(SCHEMA, alias="schema")
     subject: str
@@ -292,6 +309,7 @@ class Report(Model):
     sessions: Sessions
     gaps: Gaps
     flags: Flags
+    rhythm: Rhythm
     limits: list[str]  # what this report cannot tell you
 
 

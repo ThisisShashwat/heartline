@@ -33,6 +33,7 @@ from heartline.report.model import (
     Projects,
     Rejection,
     Report,
+    Rhythm,
     Sessions,
     Source,
     Window,
@@ -45,6 +46,8 @@ from heartline.sessions.gaps import as_dict as gaps_dict
 from heartline.sessions.gaps import build_gap_report
 from heartline.sessions.metrics import as_dict as sessions_dict
 from heartline.sessions.metrics import build_session_report
+from heartline.sessions.rhythm import as_dict as rhythm_dict
+from heartline.sessions.rhythm import build_rhythm
 from heartline.sessions.sessionize import DEFAULT_THRESHOLD_S
 from heartline.store import queries
 
@@ -82,6 +85,9 @@ def build_report(
         sessions=_sessions(con, subject, params, threshold, limit),
         gaps=_gaps(con, subject, params, limit),
         flags=_flags(con, subject, params, limit, overrides, threshold),
+        rhythm=Rhythm.model_validate(
+            rhythm_dict(build_rhythm(con, subject, REFERENCE_ENGINE, params))
+        ),
         limits=list(LIMITS),
     )
 
