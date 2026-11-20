@@ -9,6 +9,14 @@ the checklist and says what is still undecided).
 Phase 2 (docs/phase2.md): a reviewer report, hardening, cohort analysis, a detector baseline and
 interop. Each item lands here as it is built.
 
+### Runs
+
+- A run with no end event (a worker killed before `scripts/agent.sh` wrote its end line) is shown as
+  `incomplete` and is never dropped. `heartline runs load --transcripts DIR` takes its end from the last
+  line of the transcript that started with it, stores where each end came from (`runs.end_source`, a new
+  migration), and `runs`, `runs validate` and `/api/runs` say so. Without a transcript the window runs to
+  the next run's start, and the output says that too. The status word `no end` is now `incomplete`.
+
 ### Import
 
 - `heartline import` reads heartline's own export: the `.json` or `.parquet` file of `heartline privacy

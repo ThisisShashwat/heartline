@@ -82,7 +82,7 @@ One DuckDB table, `heartbeats`, holds every source. The DDL lives in `store/migr
 | `ai_input_tokens`, `ai_output_tokens`, `ai_cached_input_tokens` | BIGINT | |
 | `ai_prompt_length`, `ai_line_changes`, `human_line_changes` | INTEGER | `ai_line_changes` can be negative (it is `NewLines - OldLines`). |
 
-Supporting tables: `imports` (id, subject, source_format, file name, file SHA-256, imported_at, rows read, inserted, duplicate, rejected, `meta` JSON that carries things like the API listing's `total_seconds`), `rejects` (import_id, row index, error, raw row as JSON), `schema_version`, and `runs` (migration `0003_runs.sql`, the labelled agent runs of `runs.jsonl`).
+Supporting tables: `imports` (id, subject, source_format, file name, file SHA-256, imported_at, rows read, inserted, duplicate, rejected, `meta` JSON that carries things like the API listing's `total_seconds`), `rejects` (import_id, row index, error, raw row as JSON), `schema_version`, and `runs` (migration `0003_runs.sql`, the labelled agent runs of `runs.jsonl`; `0004_runs_end_source.sql` adds `end_source`, where a run's end came from, T095).
 
 Value rules, applied by the model for every source:
 1. **No invented values.** A column is NULL when the source did not carry it. Parsers do not default `category` to `coding` the way Hackatime ingest does. The only derivations allowed are explicit ones: editor, OS and `ai_model` from a user agent (a port of `WakatimeUserAgentParser`), and editor and OS from a user-agent lookup file the user supplies for WakaTime dumps.

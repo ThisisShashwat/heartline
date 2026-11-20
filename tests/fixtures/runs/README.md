@@ -10,7 +10,7 @@ Everything here is made up. `runs.jsonl` has the keys of the real `runs.jsonl` (
 | 5 and 6 | Run `002-second`, 10:30 to 11:00, `exit_code` 1 and `is_error` true. | A run that ended in error. |
 | 7 | An event named `heartbeat`. | Skipped: not a start or an end. |
 | 8 | An end for a run that has no start. | Skipped. |
-| 9 | Run `003-crashed` starts at 12:00 and never ends. | An open run: no end event, no session, no exit code. |
+| 9 | Run `003-crashed` starts at 12:00 and never ends. | An incomplete run: no end event, no session, no exit code, `end_source` none. A transcript can give it an end (`tests/transcripts/test_runends.py`). |
 | 10 and 11 | Run `004-fourth`, 14:00 to 14:10, mode `prompted`. | The run after a crashed one, which bounds it. |
 | 12 | A second start for run 001. | Skipped: the first one stays. |
 | 13 | A start whose time is `yesterday`. | Skipped. |

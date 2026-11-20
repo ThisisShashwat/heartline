@@ -106,6 +106,19 @@ def test_the_real_runs_file_has_the_keys_the_reader_expects():
     assert all(run.mode == "autonomous" and run.task for run in found.runs)
 
 
+def test_a_start_line_with_no_end_line_in_the_real_file_is_kept_as_an_incomplete_run():
+    """Run 20261118T184825Z (run 019) was killed by an app restart: it has a start line and no end
+    line, and it must be in the table with no end, not dropped and not made up."""
+    lines = REAL.read_text(encoding="utf-8").splitlines()
+    starts = [line for line in lines if '"event":"start"' in line]
+    found = read_runs(REAL)
+    assert len(found.runs) == len(starts)  # no start line is dropped
+    killed = {run.run_id: run for run in found.runs}["20261118T184825Z"]
+    assert (killed.ended_at, killed.end_source, killed.session_id) == (None, None, None)
+    assert (killed.open, killed.status) == (True, "incomplete")
+    assert all(run.status == "incomplete" for run in found.runs if run.ended_at is None)
+
+
 @pytest.mark.parametrize(
     ("lines", "runs", "skipped"),
     [
