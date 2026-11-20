@@ -175,7 +175,9 @@ def test_runs_with_their_label_window_and_credit_in_each_window(db):
             "30.000",
         ],
     ]
-    assert "A run with no end event owns the time until the next run starts." in result.output
+    text = " ".join(result.output.split())
+    assert "Run 20231114T120000Z is incomplete: no end event" in text
+    assert "no transcript gave its end, so it owns the time until the next run starts" in text
 
 
 def test_one_subject_alone_and_none(db):

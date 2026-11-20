@@ -11,11 +11,14 @@ from heartline.commands.options import DEFAULT_DB, DbOption, ScopeOption
 from heartline.commands.render import console, local, plain, print_json, table
 from heartline.durations.base import EngineParams, check_zone
 from heartline.durations.registry import ENGINES
+from heartline.transcripts.runends import Resolution, resolve_ends
 from heartline.transcripts.runreport import RunRow, WindowCredit, build_runs_report
-from heartline.transcripts.runs import NEVER, read_runs, save_runs
+from heartline.transcripts.runs import NEVER, TRANSCRIPT, Run, read_runs, save_runs
 from heartline.transcripts.verify import DEFAULT_TOLERANCE_S, RunValidation, as_dict, validate_runs
 
 ENGINE_NAMES = ", ".join(ENGINES)
+NO_END = "no end event, so it was killed or crashed, or it is the last run and still going"
+OWNS_THE_REST = "it owns the time until the next run starts, or all time after it if it is the last"
 
 EngineOption = Annotated[
     list[str] | None,
@@ -70,23 +73,54 @@ def load(
         Path,
         typer.Argument(exists=True, dir_okay=False, help="A runs.jsonl, such as runs.jsonl."),
     ],
+    transcripts: Annotated[
+        Path | None,
+        typer.Option(
+            exists=True,
+            file_okay=False,
+            help="The folder of Claude Code transcripts (one `<session>.jsonl` each). A run with "
+            "no end event takes its end from the last line of the transcript that started with it.",
+        ),
+    ] = None,
     db: DbOption = DEFAULT_DB,
 ) -> None:
     """Save the runs of a runs.jsonl in the database. The file is only read, never written.
 
     A run that is saved already is replaced, so loading the file again gives a run that was open
-    its end. A line that gives nothing is counted and skipped.
+    its end (and loading without --transcripts takes back an end a transcript gave). A line that
+    gives nothing is counted and skipped. A run with no end event is incomplete: it is saved, and
+    a line says what its end is or why it has none.
     """
     found = read_runs(file)
+    runs, resolutions = found.runs, []
+    if transcripts is not None:
+        runs, resolutions = resolve_ends(found.runs, transcripts)
     with open_writable(db) as con:
-        save_runs(con, found.runs)
-    open_runs = sum(run.open for run in found.runs)
+        save_runs(con, runs)
+    open_runs = sum(run.open for run in runs)
     console().print(
         plain(
-            f"{len(found.runs)} runs saved from {file.name}, {open_runs} with no end event, "
+            f"{len(runs)} runs saved from {file.name}, {open_runs} with no end event, "
             f"{found.skipped} lines skipped."
         )
     )
+    for line in _load_notes(runs, resolutions):
+        console().print(plain(line))
+
+
+def _load_notes(runs: list[Run], resolutions: list[Resolution]) -> list[str]:
+    """One line per run with no end event: its end, or why it has none and what it owns instead."""
+    asked = {resolution.run.run_id: resolution for resolution in resolutions}
+    notes = []
+    for run in (run for run in runs if run.open):
+        if (resolution := asked.get(run.run_id)) is None:
+            detail = f"no --transcripts folder was given; {OWNS_THE_REST}"
+        elif resolution.found:
+            detail = resolution.reason
+        else:
+            detail = f"{resolution.reason}; {OWNS_THE_REST}"
+        notes.append(f"incomplete run {run.run_id}: no end event; {detail}.")
+    return notes
 
 
 @app.command()
@@ -133,7 +167,7 @@ def _print_validation(found: list[RunValidation], tz: str) -> None:
         cells += [*_session_cells(v), *_credit_cells(v, engines)]
         listing.add_row(*(plain(cell) for cell in cells))
     console().print(listing)
-    for note in _notes(found):
+    for note in [*_notes(found), *_incomplete_notes([v.run for v in found], tz)]:
         console().print(plain(note))
 
 
@@ -199,7 +233,21 @@ def _print(rows: list[RunRow], tz: str) -> None:
             cells += [str(credit.heartbeats), *(f"{credit.credited_s[n]:.3f}" for n in engines)]
         listing.add_row(*(plain(cell) for cell in cells))
     console().print(listing)
-    console().print(plain("A run with no end event owns the time until the next run starts."))
+    for note in _incomplete_notes([row.run for row in rows], tz):
+        console().print(plain(note))
+
+
+def _incomplete_notes(runs: list[Run], tz: str) -> list[str]:
+    """One line per run with no end event: where its end came from, or what it owns instead."""
+    notes = []
+    for run in (run for run in runs if run.open):
+        if run.end_source == TRANSCRIPT:
+            end = f"{local(run.ended_at, tz)} {tz}"
+            detail = f"its end, {end}, is the last line of its transcript, session {run.session_id}"
+        else:
+            detail = f"no transcript gave its end, so {OWNS_THE_REST}"
+        notes.append(f"Run {run.run_id} is incomplete: {NO_END}; {detail}.")
+    return notes
 
 
 def _has(rows: list[RunRow], kind: str) -> bool:
@@ -221,6 +269,7 @@ def _as_dict(row: RunRow) -> dict:
         "status": run.status,
         "start": row.start,
         "end": run.ended_at,
+        "end_source": run.end_source,
         "window_end": None if row.end == NEVER else row.end,
         "observed": _credit_dict(row.observed),
         "predicted": _credit_dict(row.predicted),

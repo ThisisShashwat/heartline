@@ -53,6 +53,7 @@ def _run(row: runreport.RunRow) -> models.Run:
         status=run.status,
         start=row.start,
         end=run.ended_at,
+        end_source=run.end_source,
         window_end=row.end,  # infinite for an open last run, which pydantic writes as null
         observed=_credit(row.observed),
         predicted=_credit(row.predicted),

@@ -223,6 +223,7 @@ def as_dict(v: RunValidation) -> dict:
         "task": v.run.task,
         "label": v.run.mode,
         "status": v.run.status,
+        "end_source": v.run.end_source,
         "start": v.start,
         "window_end": None if v.end == NEVER else v.end,
         "tolerance_s": v.tolerance_s,

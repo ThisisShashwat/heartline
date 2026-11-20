@@ -199,10 +199,11 @@ class Run(BaseModel):
     session_id: str | None
     exit_code: int | None
     is_error: bool | None
-    status: str
+    status: str  # ok, error, incomplete (no end event) or ?
     start: float  # the window `[start, window_end)` the run owns
-    end: float | None  # the end event's time, null when none was written
-    window_end: float | None  # null for the last run when it has no end event
+    end: float | None  # the end event's time, or the transcript's last line, else null
+    end_source: str | None  # `event`, `transcript` (no end event) or null when no end is known
+    window_end: float | None  # null for the last run when it has no end at all
     observed: RunCredit | None  # null when no observed subject was named
     predicted: RunCredit | None
 
@@ -247,8 +248,9 @@ class RunValidation(BaseModel):
     task: str | None
     label: str | None  # the run's mode
     status: str
+    end_source: str | None  # `event`, `transcript` (no end event) or null when no end is known
     start: float  # the window `[start, window_end)` the run owns
-    window_end: float | None  # null for the last run when it has no end event
+    window_end: float | None  # null for the last run when it has no end at all
     tolerance_s: float
     matching: Matching
     session: SessionKey | None  # null when the run has no session id (no end event)

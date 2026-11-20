@@ -1883,6 +1883,17 @@
             ],
             "title": "End"
           },
+          "end_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Source"
+          },
           "window_end": {
             "anyOf": [
               {
@@ -1929,6 +1940,7 @@
           "status",
           "start",
           "end",
+          "end_source",
           "window_end",
           "observed",
           "predicted"
@@ -1988,6 +2000,17 @@
             "type": "string",
             "title": "Status"
           },
+          "end_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Source"
+          },
           "start": {
             "type": "number",
             "title": "Start"
@@ -2041,6 +2064,7 @@
           "task",
           "label",
           "status",
+          "end_source",
           "start",
           "window_end",
           "tolerance_s",
