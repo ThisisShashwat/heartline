@@ -30,7 +30,7 @@ from benchmarks.shapes import BASE, CHUNK, SHAPES, SUBJECT, insert_sql
 from heartline.durations import report as durations
 from heartline.durations.base import EngineParams
 from heartline.durations.registry import ENGINES
-from heartline.features.assemble import feature_table
+from heartline.features.assemble import chunked_feature_table
 from heartline.features.groups import all_features
 from heartline.flags.evaluate import build_flag_report
 from heartline.flags.rules import all_flags
@@ -204,13 +204,17 @@ def test_the_breakdown(shape, database, con, attribution):
 
 
 def test_the_feature_table(shape, database, con):
+    """The table a whole subject's export writes, in slices of sessions (T076). One query over
+    every heartbeat (`assemble.feature_table`) ran out of memory at 10 million rows."""
+
     def call():
         def use(relation):
-            return feature_table(con, relation, SUBJECT, PARAMS, all_features()).fetchall()
+            with chunked_feature_table(con, relation, SUBJECT, PARAMS, all_features()) as table:
+                return table.fetchall()
 
         return with_relation(con, use)
 
-    measured(shape, "feature_table", call, database)
+    measured(shape, "feature_table, in slices", call, database)
 
 
 @pytest.mark.parametrize("flag", [flag.id for flag in all_flags()])
