@@ -1,0 +1,76 @@
+"""The cohort table: one row per subject (backlog T078, docs/cohort.md).
+
+Every subject that has heartbeats is a row, in name order, including one the scope and the window
+leave nothing of (zeros and NULLs, never a missing row), and a cohort of one is a table of one row.
+What a subject's row holds is `subject.subject_values`; `columns.cohort_columns` says what the
+columns are. Nothing here depends on the order the subjects were imported in.
+"""
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+
+import duckdb
+
+from heartline.cohort.columns import Column, cohort_columns
+from heartline.cohort.subject import subject_values
+from heartline.durations.base import EngineParams, check_zone
+from heartline.features.groups import all_columns, all_features
+from heartline.features.registry import Feature, fingerprint
+from heartline.features.subject_labels import subject_labels
+from heartline.flags.rules import all_flags
+from heartline.sessions.sessionize import DEFAULT_THRESHOLD_S, check_threshold
+from heartline.store.queries import subjects
+
+
+@dataclass(frozen=True)
+class CohortTable:
+    columns: tuple[Column, ...]
+    rows: tuple[tuple, ...]  # one per subject in name order, a value for each column
+    params: EngineParams  # what the subjects were looked at with
+    threshold_s: float  # the gap that ended a session
+    feature_version: str  # the registry's fingerprint of the features the percentiles are of
+
+    def values(self, name: str) -> list:
+        """The column `name`, one value per subject."""
+        index = [column.name for column in self.columns].index(name)
+        return [row[index] for row in self.rows]
+
+
+def build_cohort_table(
+    con: duckdb.DuckDBPyConnection,
+    params: EngineParams,
+    features: list[Feature] | None = None,
+    labels: Mapping[str, str | None] | None = None,
+    threshold_s: float = DEFAULT_THRESHOLD_S,
+) -> CohortTable:
+    """One row per subject with heartbeats. `features` are the ones whose median and 90th
+    percentile are columns (every registered feature when None), `labels` maps subjects to
+    labels (`features.subject_labels.subject_labels`; the labels in the files' headers when None).
+
+    Raises ValueError for a time zone that does not exist, a threshold that is not positive, a
+    repeated feature, and a label for a subject nobody has stored.
+    """
+    check_zone(params.tz)
+    check_threshold(threshold_s)
+    features = all_features() if features is None else features
+    flags = all_flags()
+    columns = cohort_columns(features, flags)
+    stored = subjects(con)
+    labelled = subject_labels(con) if labels is None else _checked(labels, stored)
+    rows = []
+    for subject in stored:
+        values = {
+            "subject": subject,
+            "label": labelled.get(subject),
+            **subject_values(con, subject, params, features, flags, threshold_s),
+        }
+        rows.append(tuple(values[column.name] for column in columns))
+    version = fingerprint(features, all_columns())
+    return CohortTable(tuple(columns), tuple(rows), params, threshold_s, version)
+
+
+def _checked(labels: Mapping[str, str | None], stored: list[str]) -> Mapping[str, str | None]:
+    unknown = sorted(set(labels) - set(stored))
+    if unknown:
+        raise ValueError(f"labels for subjects with no heartbeats: {', '.join(map(repr, unknown))}")
+    return labels
