@@ -92,5 +92,6 @@ CLASSES: dict[str, dict[str, FieldClass]] = {
         "session_id": IDENTIFYING,
         "exit_code": STRUCTURAL,
         "is_error": STRUCTURAL,
+        "end_source": STRUCTURAL,
     },
 }

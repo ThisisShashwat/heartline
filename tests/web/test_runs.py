@@ -51,7 +51,11 @@ class TestTheRuns:
             0,
         )
         assert (second["status"], second["exit_code"], second["is_error"]) == ("error", 1, True)
-        assert (third["status"], third["session_id"], third["exit_code"]) == ("no end", None, None)
+        assert (third["status"], third["session_id"], third["exit_code"]) == (
+            "incomplete",
+            None,
+            None,
+        )
         assert (fourth["label"], fourth["model"]) == ("prompted", "opus")
 
     def test_each_run_owns_a_window_and_the_open_one_runs_to_the_next_start(self, answer):
@@ -122,7 +126,7 @@ class TestParameters:
             [run] = get(client).json()["runs"]
         assert (run["run_id"], run["status"], run["end"], run["window_end"]) == (
             "only",
-            "no end",
+            "incomplete",
             None,
             None,
         )

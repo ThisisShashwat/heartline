@@ -47,6 +47,7 @@ def test_a_run_with_its_end_event():
         session_id="aaaaaaaa-0000-4000-8000-000000000001",
         exit_code=0,
         is_error=False,
+        end_source="event",
     )
     assert (first.open, first.status) == (False, "ok")
 
@@ -66,7 +67,13 @@ def test_a_run_with_no_end_event_is_open_and_has_none_of_the_end_fields():
         None,
         None,
     )
-    assert (crashed.open, crashed.status) == (True, "no end")
+    assert (crashed.open, crashed.status, crashed.end_source) == (True, "incomplete", None)
+
+
+def test_a_run_whose_end_came_from_its_transcript_is_still_incomplete():
+    crashed = read_runs(FIXTURE).runs[2]
+    found = Run(**{**crashed.__dict__, "ended_at": at(12, 40), "end_source": "transcript"})
+    assert (found.open, found.status, found.exit_code) == (True, "incomplete", None)
 
 
 def test_the_label_is_the_mode():
@@ -186,11 +193,56 @@ def test_saved_runs_come_back_in_start_order(con):
 def test_saving_a_run_again_replaces_it_so_an_open_run_gets_its_end(con):
     runs = read_runs(FIXTURE).runs
     save_runs(con, runs)
-    closed = Run(**{**runs[2].__dict__, "ended_at": at(13), "exit_code": 0, "is_error": False})
+    closed = Run(
+        **{
+            **runs[2].__dict__,
+            "ended_at": at(13),
+            "exit_code": 0,
+            "is_error": False,
+            "end_source": "event",
+        }
+    )
     save_runs(con, [closed])
     saved = load_runs(con)
     assert len(saved) == 4
     assert (saved[2].ended_at, saved[2].status) == (at(13), "ok")
+
+
+def test_the_end_source_survives_the_table(con):
+    runs = read_runs(FIXTURE).runs
+    found = Run(**{**runs[2].__dict__, "ended_at": at(12, 40), "end_source": "transcript"})
+    save_runs(con, [*runs[:2], found, runs[3]])
+    assert [(r.ended_at is not None, r.end_source) for r in load_runs(con)] == [
+        (True, "event"),
+        (True, "event"),
+        (True, "transcript"),
+        (True, "event"),
+    ]
+
+
+def test_the_migration_gives_a_run_saved_before_it_the_source_event(monkeypatch):
+    """A database migrated to 0003 holds runs with no `end_source`: those with an end have an
+    event, and an open run stays unknown."""
+    import duckdb
+
+    from heartline.store import migrate as migrations
+
+    old = duckdb.connect()
+    everything = migrations.load_migrations
+    monkeypatch.setattr(migrations, "load_migrations", lambda: everything()[:3])
+    migrations.migrate(old)
+    old.execute(
+        "INSERT INTO runs VALUES ('a', 1, 2, 't', 'm', 'autonomous', 'c', 'w', 's', 0, false)"
+    )
+    old.execute(
+        "INSERT INTO runs VALUES ('b', 3, NULL, 't', 'm', 'autonomous', 'c', 'w', NULL, NULL, NULL)"
+    )
+    monkeypatch.undo()
+    assert migrations.migrate(old) == [4]
+    assert old.execute("SELECT run_id, end_source FROM runs ORDER BY run_id").fetchall() == [
+        ("a", "event"),
+        ("b", None),
+    ]
 
 
 @given(st.lists(st.text(max_size=80), max_size=12))

@@ -134,7 +134,7 @@ class TestThePairs:
             epoch("10:00:00"),
             10.0,
         )
-        assert (crashed["status"], crashed["window_end"]) == ("no end", epoch("14:00:00"))
+        assert (crashed["status"], crashed["window_end"]) == ("incomplete", epoch("14:00:00"))
 
     def test_the_matching_of_each_run(self, answer):
         assert [run["matching"] for run in answer] == [

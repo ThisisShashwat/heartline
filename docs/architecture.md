@@ -405,7 +405,7 @@ Gate before every commit: `uv run pytest`, `uv run ruff check .`, `uv run ruff f
 |---|---|---|
 | identifying | `entity`, `project`, `branch`, `machine`, `dependencies`, `ai_session`, `source_row_id`, `subject`, `dedupe_key`, `imports.subject`, `imports.file_name`, `imports.file_sha256`, `imports.meta`, `rejects.error`, `rejects.raw`, `runs.task`, `runs.session_id` | pseudonymised or dropped |
 | quasi-identifying | `time`, `created_at`, `user_agent`, `editor`, `operating_system`, `ai_model`, `ai_subscription_plan`, `imports.imported_at`, `runs.run_id` (a start time), `runs.started_at`, `runs.ended_at`, `runs.model`, `runs.claude`, `runs.wakatime_cli` | kept by default, with options, see below |
-| structural | `type`, `category`, `language`, `is_write`, `origin`, `source_format`, `seq`, `import_id`, `lineno`, `lines`, `cursorpos`, `line_additions`, `line_deletions`, `project_root_count`, every other numeric and token column, `runs.mode` (the label), `runs.exit_code`, `runs.is_error` | kept |
+| structural | `type`, `category`, `language`, `is_write`, `origin`, `source_format`, `seq`, `import_id`, `lineno`, `lines`, `cursorpos`, `line_additions`, `line_deletions`, `project_root_count`, every other numeric and token column, `runs.mode` (the label), `runs.exit_code`, `runs.is_error`, `runs.end_source` | kept |
 
 `dedupe_key` was not in the first version of this table. It is an unsalted MD5 over the identifying fields, so a guess at a project or a path can be checked against it, and it is dropped. `rejects.error` quotes the value that failed to parse, `imports.file_sha256` fingerprints the source file, and a run's `task` and `session_id` name the work (T054).
 

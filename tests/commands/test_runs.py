@@ -156,7 +156,7 @@ def test_runs_with_their_label_window_and_credit_in_each_window(db):
             "autonomous",
             "2023-11-14 12:00:00",
             "-",
-            "no end",
+            "incomplete",
             "3",
             "140.000",
             "1",
@@ -215,7 +215,7 @@ def test_json_has_the_event_end_and_the_window_end(db):
         "20231114T140000Z",
     ]
     crashed = data[2]
-    assert (crashed["status"], crashed["end"], crashed["session_id"]) == ("no end", None, None)
+    assert (crashed["status"], crashed["end"], crashed["session_id"]) == ("incomplete", None, None)
     assert crashed["window_end"] == epoch("14:00:00")  # the next run's start
     assert crashed["observed"] == {"heartbeats": 3, "credited_s": {"hackatime": 140.0}}
     assert crashed["predicted"] == {"heartbeats": 1, "credited_s": {"hackatime": 0.0}}
@@ -232,7 +232,7 @@ def test_the_last_run_with_no_end_has_no_window_end(tmp_path):
     )
     runner.invoke(app, ["runs", "load", str(only_open), "--db", str(path)])
     (row,) = json.loads(runs(path, "--json").output)
-    assert (row["end"], row["window_end"], row["status"]) == (None, None, "no end")
+    assert (row["end"], row["window_end"], row["status"]) == (None, None, "incomplete")
 
 
 def test_with_no_runs_saved_it_says_how_to_save_them(tmp_path):

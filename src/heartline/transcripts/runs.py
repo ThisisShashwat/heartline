@@ -7,6 +7,10 @@ The file is the ground truth that labels a window of time, and it is written onl
 rest, and copes with what a crashed run leaves: a start with no end is an open run. A line it
 cannot use (not JSON, not an object, an event it does not know, a missing or bad `run_id` or `at`,
 an end whose start is missing, a repeat of an event it already has) is counted and skipped.
+
+A run killed before `scripts/agent.sh` could write its end event is `incomplete`. It is never
+dropped: it is read, listed and given a window. `transcripts/runends.py` can fill its end from the
+last line of its transcript, and `end_source` records that the end was not an event.
 """
 
 import json
@@ -19,6 +23,8 @@ from heartline.transcripts.lines import parse_timestamp
 
 START = "start"
 END = "end"
+EVENT = "event"
+TRANSCRIPT = "transcript"
 NEVER = float("inf")
 
 
@@ -26,26 +32,28 @@ NEVER = float("inf")
 class Run:
     run_id: str
     started_at: float  # epoch seconds
-    ended_at: float | None  # None when no end event was written
+    ended_at: float | None  # the end event's time, or the transcript's last line (`end_source`)
     task: str | None
     model: str | None
     mode: str | None  # the label
     claude: str | None
     wakatime_cli: str | None
-    session_id: str | None
+    session_id: str | None  # from the end event, or the transcript's file name
     exit_code: int | None
     is_error: bool | None
+    end_source: str | None = None  # EVENT, TRANSCRIPT, or None when no end is known
 
     @property
     def open(self) -> bool:
         """No end event: the run crashed, was killed, or is still going."""
-        return self.ended_at is None
+        return self.end_source != EVENT
 
     @property
     def status(self) -> str:
-        """`no end`, `error` (the file says so or the exit code is not 0), `ok`, or `?`."""
+        """`incomplete` (no end event), `error` (the file says so or the exit code is not 0), `ok`,
+        or `?`."""
         if self.open:
-            return "no end"
+            return "incomplete"
         if self.is_error or self.exit_code not in (0, None):
             return "error"
         return "ok" if self.exit_code == 0 and self.is_error is False else "?"
@@ -111,6 +119,7 @@ def _run(start: dict, end: dict | None) -> Run:
         session_id=_text(end.get("session_id")),
         exit_code=_integer(end.get("exit_code")),
         is_error=end["is_error"] if isinstance(end.get("is_error"), bool) else None,
+        end_source=EVENT if end else None,
     )
 
 
@@ -126,7 +135,7 @@ def save_runs(con: duckdb.DuckDBPyConnection, runs: list[Run]) -> None:
     """Put the runs in the `runs` table, replacing a run that is there already: a run that was
     open when it was first saved gets its end when the file is saved again."""
     con.executemany(
-        "INSERT OR REPLACE INTO runs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT OR REPLACE INTO runs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [
             (
                 r.run_id,
@@ -140,6 +149,7 @@ def save_runs(con: duckdb.DuckDBPyConnection, runs: list[Run]) -> None:
                 r.session_id,
                 r.exit_code,
                 r.is_error,
+                r.end_source,
             )
             for r in runs
         ],
