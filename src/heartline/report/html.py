@@ -11,6 +11,7 @@ contains, and no data value is ever used as a tag, an attribute name or a URL.
 """
 
 import re
+from collections.abc import Mapping
 from itertools import count
 
 from heartline.report.document import (
@@ -20,6 +21,7 @@ from heartline.report.document import (
     Code,
     Data,
     Document,
+    Link,
     Paragraph,
     Run,
     Runs,
@@ -40,14 +42,19 @@ NUMBER = re.compile(r"^(\d+h )?(\d+m )?\d+s$|^[+-]?\d[\d,]*(\.\d+)?(%| s)?$")
 
 def render_html(report: Report, banner: Banner | None = RAW) -> str:
     """The whole report as a page, with `banner` in front (`prose.build_document`)."""
-    document = build_document(report, banner)
     figures = {
         "hours": engine_bars(report),
         "gaps": gap_histogram(report),
         "rhythm": day_hour_grid(report),
     }
+    return render_document(build_document(report, banner), figures)
+
+
+def render_document(document: Document, figures: Mapping[str, Figure] | None = None) -> str:
+    """Any document as a page: the report, with the `figures` that go after the first paragraph of
+    the sections they are named for, or the index of a folder of reports."""
     ids = count(1)
-    sections = [_section(s, figures.get(s.id), ids) for s in document.sections]
+    sections = [_section(s, (figures or {}).get(s.id), ids) for s in document.sections]
     return (
         "<!doctype html>\n"
         + el("html", _head(document), _body(document, sections), lang="en")
@@ -62,7 +69,7 @@ def _head(document: Document) -> str:
         '<meta name="viewport" content="width=device-width, initial-scale=1">',
         f'<meta http-equiv="Content-Security-Policy" content="{POLICY}">',
         '<meta name="color-scheme" content="light dark">',
-        el("title", esc(f"Report for {document.subject}")),
+        el("title", esc(document.title)),
         el("style", CSS),
     )
 
@@ -70,7 +77,7 @@ def _head(document: Document) -> str:
 def _body(document: Document, sections: list[str]) -> str:
     header = el(
         "header",
-        el("h1", esc(f"Report for {document.subject}")),
+        el("h1", esc(document.title)),
         *map(_banner, document.banners),
         el("p", _runs(document.summary), class_="summary", id="summary"),
     )
@@ -166,7 +173,8 @@ def _table(table: Table) -> str:
 
 
 def _cell(value: object, right: bool) -> str:
-    return el("td", data(value), class_="num" if right else None)
+    shown = el("a", data(value.text), href=value.href) if isinstance(value, Link) else data(value)
+    return el("td", shown, class_="num" if right else None)
 
 
 def _numeric(table: Table, column: int) -> bool:

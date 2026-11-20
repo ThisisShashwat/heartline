@@ -78,7 +78,8 @@ def build_document(report: Report, banner: Banner | None = RAW) -> Document:
         banners.append(SYNTHETIC)
     builders = [_source, _window, _hours, _days, _projects, _sessions, _gaps, _flags, _rhythm]
     sections = [*(build(report) for build in builders), _limits(report)]
-    return Document(report.subject, tuple(banners), summary(report), tuple(sections))
+    title = f"Report for {report.subject}"
+    return Document(title, tuple(banners), summary(report), tuple(sections))
 
 
 def summary(report: Report) -> Runs:

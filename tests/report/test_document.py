@@ -8,7 +8,7 @@ from typer.testing import CliRunner
 from heartline.cli import app
 from heartline.durations.base import EngineParams
 from heartline.report.build import build_report
-from heartline.report.document import Bullets, Paragraph, Sub, Table
+from heartline.report.document import Bullets, Link, Paragraph, Sub, Table
 from heartline.report.markdown import _code
 from heartline.report.prose import build_document
 from heartline.store.connect import connect
@@ -62,8 +62,35 @@ def test_the_limits_are_a_list_of_the_fixed_sentences(document):
 
 
 def test_the_subject_and_the_summary_are_on_the_document(document):
-    assert document.subject == "me"
+    assert document.title == "Report for me"
     assert document.summary[0].startswith("11 heartbeats")
+
+
+@pytest.mark.parametrize("href", ["report-a.html", "a.md", "a-b.2.html", "0.md"])
+def test_a_link_goes_to_a_file_name_of_the_folder(href):
+    link = Link("a name", href)
+    assert (link.text, link.href, str(link)) == ("a name", href, "a name")
+
+
+@pytest.mark.parametrize(
+    "href",
+    [
+        *["", "../a.html", "a/b.html", "a\\b.html", "a b", ".hidden", "-a"],
+        *[
+            "http://a",
+            "a?b",
+            "a#b",
+            "A.html",
+            "a_b.html",
+            "javascript:alert(1)",
+            "a.html\n",
+            "é.md",
+        ],
+    ],
+)
+def test_anything_else_is_refused_as_a_link_target(href):
+    with pytest.raises(ValueError, match="a link goes to a file name"):
+        Link("x", href)
 
 
 @pytest.mark.parametrize(

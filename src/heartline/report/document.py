@@ -3,10 +3,14 @@
 `prose.build_document` turns a `Report` into these blocks once, and each rendering only decides how
 a block looks. So the two renderings carry the same sentences and the same table cells, and a
 string from the data can reach a page in exactly two ways: as `Data`, or as a table cell, and
-every renderer escapes both.
+every renderer escapes both. The index of a folder of reports (T081, `report.index`) is a `Document`
+too, and has one more kind of cell, a `Link` to a file beside it.
 """
 
+import re
 from dataclasses import dataclass
+
+SAFE_HREF = re.compile(r"[a-z0-9][a-z0-9.-]*")
 
 
 @dataclass(frozen=True)
@@ -38,9 +42,31 @@ class Bullets:
 
 
 @dataclass(frozen=True)
+class Link:
+    """A table cell that links to a file in the same folder. `text` is from the data and is
+    escaped; `href` is a file name of lower case letters, digits, `.` and `-` that starts with a
+    letter or a digit (so never a path, a scheme, a query or a fragment), which the renderers write
+    as it is. A name from the data is never the `href`."""
+
+    text: object
+    href: str
+
+    def __post_init__(self):
+        if not SAFE_HREF.fullmatch(self.href):
+            raise ValueError(
+                "a link goes to a file name of lower case letters, digits, '.' and '-', "
+                f"not {self.href!r}"
+            )
+
+    def __str__(self) -> str:
+        return str(self.text)
+
+
+@dataclass(frozen=True)
 class Table:
-    """Cells are plain values, never markup: None is empty, and a renderer escapes the rest.
-    `caption` says what the table shows, for the renderings that have a place for it."""
+    """Cells are plain values, never markup: None is empty, a `Link` is a link, and a renderer
+    escapes the rest. `caption` says what the table shows, for the renderings that have a place
+    for it."""
 
     caption: str
     header: tuple[str, ...]
@@ -75,7 +101,7 @@ class Banner:
 
 @dataclass(frozen=True)
 class Document:
-    subject: str
+    title: str  # the heading and the page's title: `Report for <subject>`, or the index's
     banners: tuple[Banner, ...]
     summary: Runs
     sections: tuple[Section, ...]

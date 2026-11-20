@@ -14,6 +14,8 @@ from heartline.report.document import (
     Bullets,
     Code,
     Data,
+    Document,
+    Link,
     Paragraph,
     Run,
     Runs,
@@ -33,9 +35,13 @@ _ESCAPED = "\\`*_[]<>|&"
 
 def render_markdown(report: Report, banner: Banner | None = RAW) -> str:
     """The whole report, with `banner` in front (`prose.build_document`)."""
-    document = build_document(report, banner)
+    return render_document(build_document(report, banner))
+
+
+def render_document(document: Document) -> str:
+    """Any document: the report, or the index of a folder of reports."""
     parts = [
-        f"# Report for {_cell(document.subject)}",
+        f"# {_cell(document.title)}",
         *map(_banner, document.banners),
         _runs(document.summary),
         *map(_section, document.sections),
@@ -93,8 +99,15 @@ def _code(value: str) -> str:
 
 def _table(header: tuple[str, ...], rows: tuple[tuple[object, ...], ...]) -> str:
     lines = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
-    lines += ["| " + " | ".join(_cell(c) for c in row) + " |" for row in rows]
+    lines += ["| " + " | ".join(_table_cell(c) for c in row) + " |" for row in rows]
     return "\n".join(lines)
+
+
+def _table_cell(value: object) -> str:
+    """A cell: a link is written `[text](file)`, its text escaped like any other from the data."""
+    if isinstance(value, Link):
+        return f"[{_cell(value.text)}]({value.href})"
+    return _cell(value)
 
 
 def _cell(value: object) -> str:
