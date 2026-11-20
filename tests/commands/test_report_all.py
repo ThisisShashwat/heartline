@@ -22,7 +22,7 @@ from heartline.store.insert import insert_batch
 from heartline.store.migrate import migrate
 from report.hostile import HOSTILE
 from report.htmltree import parse
-from report.named import BASE, REAL_NAMES, SUBJECT, run, stored_rows
+from report.named import BASE, REAL_NAMES, SUBJECT, plant, run, stored_rows
 from synthetic_cohort import SUBJECTS, import_synthetic
 
 runner = CliRunner(env={"COLUMNS": "200"})
@@ -313,6 +313,22 @@ def test_the_redacted_index_says_what_the_scan_checked_and_has_no_label(named, t
     (table,) = page.find("table")
     first = table.find("tr")[1].find("td")
     assert first[1].text() == ""
+
+
+def test_a_report_the_scan_stops_stops_the_folder_and_is_named_by_its_pseudonym(
+    named, tmp_path, monkeypatch
+):
+    plant(monkeypatch, "secret-thing")  # a flag's detail that quotes a stored project name
+    out = tmp_path / "never"
+    result = report_all(named, "--out", str(out), "--redact")
+    assert result.exit_code != 0
+    shown = result.output.replace("\n", "")
+    assert re.search(
+        r"the report of subject-[0-9a-f]+: the scan found what must not get out", shown
+    )
+    assert "column detail" in shown
+    assert [word for word in STORED if word in shown.lower()] == []
+    assert not out.exists()
 
 
 def test_a_missing_salt_writes_nothing(three, tmp_path):

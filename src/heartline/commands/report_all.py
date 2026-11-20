@@ -34,7 +34,7 @@ from heartline.flags.registry import Flag
 from heartline.flags.rules import all_flags
 from heartline.privacy.export import Redaction
 from heartline.privacy.pseudonymize import Pseudonymizer
-from heartline.privacy.scan import Scan
+from heartline.privacy.scan import LeakFound, Scan
 from heartline.report.build import build_report
 from heartline.report.document import Banner, Document
 from heartline.report.html import render_document as html_document
@@ -42,7 +42,7 @@ from heartline.report.index import index_document
 from heartline.report.markdown import render_document as markdown_document
 from heartline.report.model import Report
 from heartline.report.prose import RAW, SYNTHETIC
-from heartline.report.redact import notice, redacted_report
+from heartline.report.redact import Redacted, notice, redacted_report
 from heartline.report.slugs import file_stems
 from heartline.store.queries import subjects
 
@@ -126,10 +126,22 @@ def raw_set(con: duckdb.DuckDBPyConnection, names: list[str], asked: Asked) -> B
 def redacted_set(
     con: duckdb.DuckDBPyConnection, names: list[str], asked: Asked, redaction: Redaction
 ) -> Built:
-    made = [redacted_report(con, name, redaction, *asked, with_row=True) for name in names]
+    written = written_names(names, redaction)
+    made = [redacted_one(con, name, written[name], asked, redaction) for name in names]
     reports = {item.report.subject: item.report for item in made}
     table = combine([item.row for item in made])
     return Built(reports, table, notice(redaction), [item.scan for item in made])
+
+
+def redacted_one(
+    con: duckdb.DuckDBPyConnection, name: str, written: str, asked: Asked, redaction: Redaction
+) -> Redacted:
+    """One subject's redacted report and row. A scan that finds a name stops the whole folder, and
+    the error says whose report it was by the pseudonym, which the stored name is not."""
+    try:
+        return redacted_report(con, name, redaction, *asked, with_row=True)
+    except LeakFound as found:
+        raise ValueError(f"the report of {written}: {found}") from found
 
 
 def rendered(
