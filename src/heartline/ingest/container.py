@@ -7,7 +7,7 @@ gzip file starts `1f 8b`, anything else is taken as plain JSON.
 import gzip
 import zipfile
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from typing import BinaryIO
 
@@ -16,7 +16,15 @@ GZIP_MAGIC = b"\x1f\x8b"
 
 
 class ContainerError(ValueError):
-    """The file is a zip that does not hold exactly one JSON document, the message says why."""
+    """The file is a zip that cannot be opened or does not hold exactly one JSON document, the
+    message says why."""
+
+
+# What `zipfile` raises, besides `BadZipFile`, for an archive it cannot open: an offset out of the
+# file (`OSError`), a name that is not UTF-8 (`UnicodeDecodeError`), a member that is encrypted
+# (`RuntimeError`) and a version, flag or compression method it does not have
+# (`NotImplementedError`).
+UNOPENABLE_ZIP = (OSError, UnicodeDecodeError, RuntimeError, NotImplementedError)
 
 
 @contextmanager
@@ -37,7 +45,12 @@ def open_dump(path: str | Path) -> Iterator[BinaryIO]:
 
 @contextmanager
 def _open_json_member(raw: BinaryIO) -> Iterator[BinaryIO]:
-    with zipfile.ZipFile(raw) as archive, archive.open(_only_json_member(archive)) as stream:
+    with ExitStack() as stack:
+        try:
+            archive = stack.enter_context(zipfile.ZipFile(raw))
+            stream = stack.enter_context(archive.open(_only_json_member(archive)))
+        except UNOPENABLE_ZIP as error:
+            raise ContainerError(f"cannot open the zip: {error}") from None
         yield stream
 
 

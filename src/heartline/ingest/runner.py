@@ -7,6 +7,7 @@ the format's reader and inserted in batches, and everything that was read is acc
 
 import gzip
 import zipfile
+import zlib
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import NamedTuple
@@ -60,6 +61,8 @@ class OverlapError(ValueError):
 
 # What `import_file` raises when the file or the request is wrong, as opposed to a bug. The
 # commands turn these into a message and an exit code, anything else keeps its traceback.
+# `zlib.error` is a deflate stream that does not decode, in a gzip file or in a zip member, and
+# `UnicodeDecodeError` is a file that is not UTF-8 text (docs/robustness.md).
 IMPORT_ERRORS = (
     UnknownFormat,
     OverlapError,
@@ -69,6 +72,8 @@ IMPORT_ERRORS = (
     EOFError,
     zipfile.BadZipFile,
     gzip.BadGzipFile,
+    zlib.error,
+    UnicodeDecodeError,
 )
 
 
