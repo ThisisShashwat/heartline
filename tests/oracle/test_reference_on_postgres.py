@@ -13,9 +13,10 @@ import math
 from datetime import date
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import given
 from hypothesis import strategies as st
 
+from budget import examples
 from durations.reference import (
     engine_groups,
     engine_total,
@@ -43,7 +44,7 @@ ATTRIBUTED = "hackatime_attributed.sql"
 WITH_ID = "reference_heartbeats"
 PROJECTS = ("a", "b", "c", None)
 CATEGORIES = {"ai": "ai coding", "human": "coding", "none": None}
-EXAMPLES = settings(max_examples=60)
+EXAMPLES = examples(60)
 RELATION = "oracle_heartbeats"  # the temporary table conftest.py makes
 
 

@@ -3,9 +3,10 @@ import json
 from pathlib import Path
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import given
 from hypothesis import strategies as st
 
+from budget import examples
 from heartline.ingest.container import open_dump
 from heartline.ingest.detect import API, CLI, DUMP, EXPORT, HEARTLINE, SYNTHETIC, detect_format
 
@@ -129,7 +130,7 @@ def test_it_does_not_read_a_big_array_it_does_not_need():
     assert stream.tell() < 1_000
 
 
-@settings(max_examples=40)
+@examples(40)
 @given(st.integers(1, 200), st.sampled_from([EXPORT, API, DUMP, CLI]))
 def test_the_read_size_does_not_change_the_answer(read_size, expected):
     path = {

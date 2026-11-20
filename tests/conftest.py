@@ -34,7 +34,12 @@ tempfile.tempdir = None  # drop a cached value so that gettempdir reads the vari
 # quiet machine, and six pytest processes on four cores made the same tests take 280 to 340 ms and
 # fail as "Unreliable test timings" (the replay took 50 to 100 ms), so a deadline measures the
 # machine's load and not the property. Speed regressions are the `slow` benchmarks' job.
-settings.register_profile("default", max_examples=100, deadline=None)
+#
+# The `default` profile is the everyday one and runs 20 examples, a fifth of what it ran until run
+# 028 (the suite took 28 to 54 minutes, and the properties were a large part of it). `ci` is what CI
+# and the release checklist run (docs/releasing.md): 200 examples, derandomised, twice the old
+# default. A property that names its own count (tests/budget.py) keeps it under `ci`.
+settings.register_profile("default", max_examples=20, deadline=None)
 settings.register_profile("ci", max_examples=200, derandomize=True, deadline=None)
 settings.load_profile(os.environ.get("HYPOTHESIS_PROFILE", "default"))
 

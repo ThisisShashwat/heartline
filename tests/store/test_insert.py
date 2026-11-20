@@ -2,9 +2,10 @@ from itertools import pairwise
 
 import duckdb
 import pytest
-from hypothesis import given, settings
+from hypothesis import given
 from hypothesis import strategies as st
 
+from budget import examples
 from factories import heartbeat
 from heartline.model.heartbeat import Heartbeat
 from heartline.store.imports import create_import
@@ -189,7 +190,7 @@ KEY_FREE_FIELDS = {"source_format", "source_row_id", "created_at", "origin"}
 
 # Each insert_batch call costs about 50 ms of DuckDB planning however small the batch is, so the
 # properties below run 25 examples on one shared connection instead of the profile's 100 or 200.
-SLOW_PROPERTY = settings(max_examples=25)
+SLOW_PROPERTY = examples(25)
 
 
 def empty(con) -> int:

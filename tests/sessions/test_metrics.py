@@ -14,9 +14,10 @@ sessions at the default threshold of 900 s:
 """
 
 import pytest
-from hypothesis import assume, given, settings
+from hypothesis import assume, given
 from hypothesis import strategies as st
 
+from budget import examples
 from factories import TIMEOUTS, heartbeat, heartbeat_lists
 from heartline.durations.base import EngineParams
 from heartline.durations.registry import ENGINES
@@ -163,7 +164,7 @@ def test_the_scope_reaches_the_sessions_and_the_credit(shared, load):
     assert (coding.sessions[0].heartbeats, coding.sessions[0].credited_s["hackatime"]) == (2, 120.0)
 
 
-@settings(max_examples=25)
+@examples(25)
 @given(
     rows=heartbeat_lists(projects=("a", "b", None)),
     threshold=TIMEOUTS,

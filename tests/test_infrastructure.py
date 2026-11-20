@@ -28,8 +28,11 @@ def test_ci_hypothesis_profile_is_deterministic_with_200_examples():
     assert ci.derandomize is True
 
 
-def test_default_hypothesis_profile_runs_100_examples():
-    assert settings.get_profile("default").max_examples == 100
+def test_default_hypothesis_profile_is_the_light_one_for_everyday_runs():
+    default = settings.get_profile("default")
+    assert default.max_examples == 20
+    assert default.derandomize is False
+    assert default.max_examples < settings.get_profile("ci").max_examples
 
 
 def test_temp_files_land_in_the_repository_tmp_folder(tmp_path):

@@ -16,8 +16,9 @@ from collections import Counter
 from pathlib import Path
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import given
 
+from budget import examples
 from heartline import __version__
 from heartline.durations.base import EngineParams
 from heartline.report.html import POLICY, render_html
@@ -106,7 +107,7 @@ def decorated(day):
 
 
 @given(name=NAMES)
-@settings(max_examples=150, deadline=None)
+@examples(150, deadline=None)
 def test_whatever_the_names_are_the_page_has_the_tags_and_attributes_of_its_template(
     decorated, name
 ):
@@ -230,7 +231,7 @@ def test_a_redacted_report_opens_with_its_own_note_in_place_of_the_raw_one(day):
 
 
 @given(branch=NAMES)
-@settings(max_examples=100, deadline=None)
+@examples(100, deadline=None)
 def test_whatever_a_kept_branch_is_called_the_redacted_note_adds_no_tag_or_attribute(day, branch):
     base = parse(render_html(day, redacted_banner("0a1b2c3d", {"main"}, False, False, False)))
     root = parse(render_html(day, redacted_banner("0a1b2c3d", {branch}, False, False, False)))

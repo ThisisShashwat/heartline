@@ -9,9 +9,10 @@ from itertools import pairwise
 from pathlib import Path
 
 import pytest
-from hypothesis import assume, given, settings
+from hypothesis import assume, given
 from hypothesis import strategies as st
 
+from budget import examples
 from factories import EPOCH, TICK, TIMEOUTS, heartbeat, heartbeat_lists
 from heartline.durations.base import EngineParams
 from heartline.ingest.runner import import_file
@@ -192,7 +193,7 @@ def chain_gaps(rows):
     return [later - earlier for earlier, later in pairwise(times)]
 
 
-@settings(max_examples=30)
+@examples(30)
 @given(rows=heartbeat_lists(), timeout=TIMEOUTS)
 def test_the_report_agrees_with_the_gaps_of_the_sorted_times(shared, load, rows, timeout):
     assume(rows)
@@ -213,7 +214,7 @@ def test_the_report_agrees_with_the_gaps_of_the_sorted_times(shared, load, rows,
     assert [g.gap_s for g in result.longest] == sorted(gaps, reverse=True)[:10]
 
 
-@settings(max_examples=30)
+@examples(30)
 @given(rows=heartbeat_lists(), top=st.integers(1, 5))
 def test_the_longest_gaps_are_the_longest_gaps(shared, load, rows, top):
     assume(rows)

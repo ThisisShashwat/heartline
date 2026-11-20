@@ -17,9 +17,10 @@ from pathlib import Path
 
 import duckdb
 import pytest
-from hypothesis import given, settings
+from hypothesis import given
 from hypothesis import strategies as st
 
+from budget import examples
 from factories import ZONES, dyadic_gaps, dyadic_times, heartbeat
 from heartline.durations.base import EngineParams
 from heartline.durations.registry import ENGINES
@@ -154,7 +155,7 @@ def assert_features_match(actual: list[dict], expected: list[dict], skip=()):
 # three times: measured at 0.5 to 1.5 s on this machine (run 017), so the number of examples is
 # capped under every Hypothesis profile. The tests of the properties here would otherwise be the
 # slowest in the suite.
-EXAMPLES = settings(max_examples=25)
+EXAMPLES = examples(25)
 
 
 class TestRedactionChangesNames:

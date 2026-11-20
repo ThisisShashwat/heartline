@@ -6,9 +6,10 @@ from itertools import accumulate
 from math import floor
 
 import pytest
-from hypothesis import HealthCheck, given, settings
+from hypothesis import HealthCheck, given
 from hypothesis import strategies as st
 
+from budget import examples
 from durations.spec import spec_credits
 from factories import EPOCH, TICK, heartbeat_lists
 from heartline.durations.base import server_integer
@@ -172,7 +173,7 @@ def test_a_file_that_is_not_a_listing_is_refused(tmp_path):
         verify_listing(path)
 
 
-@settings(max_examples=25, suppress_health_check=[HealthCheck.function_scoped_fixture])
+@examples(25, suppress_health_check=[HealthCheck.function_scoped_fixture])
 @given(rows=heartbeat_lists(max_size=25), tick=st.integers(0, TICK - 1))
 def test_any_listing_with_a_spec_total_matches_and_a_tampered_one_does_not(tmp_path, rows, tick):
     times = [beat.time for beat in rows]
@@ -293,7 +294,7 @@ def test_a_file_that_is_neither_a_listing_nor_an_export_is_refused(tmp_path):
         verify_file(path)
 
 
-@settings(max_examples=60, suppress_health_check=[HealthCheck.function_scoped_fixture])
+@examples(60, suppress_health_check=[HealthCheck.function_scoped_fixture])
 @given(
     start=st.floats(0, 3600),
     gaps=st.lists(

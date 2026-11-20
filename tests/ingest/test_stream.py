@@ -5,9 +5,10 @@ import zipfile
 
 import ijson
 import pytest
-from hypothesis import given, settings
+from hypothesis import given
 from hypothesis import strategies as st
 
+from budget import examples
 from heartline.ingest.container import open_dump
 from heartline.ingest.stream import iter_items, read_header
 
@@ -97,7 +98,7 @@ rows_strategy = st.lists(
 )
 
 
-@settings(max_examples=50)
+@examples(50)
 @given(rows_strategy, st.integers(1, 200))
 def test_the_rows_do_not_depend_on_the_read_buffer_size(rows, read_size):
     document = {"heartbeats": rows}
@@ -107,7 +108,7 @@ def test_the_rows_do_not_depend_on_the_read_buffer_size(rows, read_size):
 
 
 @pytest.mark.parametrize("wrap", ["plain", "gzip", "zip"])
-@settings(max_examples=20)
+@examples(20)
 @given(rows=rows_strategy, read_size=st.integers(1, 200))
 def test_the_rows_do_not_depend_on_the_buffer_size_in_any_container(
     wrap, rows, read_size, tmp_path_factory
