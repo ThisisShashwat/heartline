@@ -15,8 +15,13 @@ interop. Each item lands here as it is built.
   (`heartline.report/1`): source, window, hours per engine with every pair explained, days and the
   streak, projects under both attributions, sessions, gaps, flags with evidence, the credited time by
   local day and hour, and the fixed list of what a report cannot tell you. Each part equals the
-  `--json` of the command that shows the same thing. The `heartline report` command and the
-  Markdown and HTML renderings follow.
+  `--json` of the command that shows the same thing.
+- `heartline report --out PATH` writes the report as Markdown (a `.md` file, or `report.md` in an
+  existing folder; `--overwrite` to replace one): a summary of at most 120 words, then each part
+  opened by a plain sentence, ending with what the report cannot tell you. `--project NAME` puts a
+  project first, `--as-of` sets the day the streak is counted at (the last heartbeat by default),
+  and `--json` prints the data. It is raw: it names projects and files and says not to forward it.
+  The HTML rendering and the redacted mode follow.
 
 ### Runs
 
