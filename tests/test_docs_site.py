@@ -5,6 +5,7 @@ that is not there and a page that is in no table of contents are all warnings. T
 checked again, by reading every `href` in it, so a link the tool let through is still found.
 """
 
+import os
 import re
 import subprocess
 import sys
@@ -60,15 +61,23 @@ def anchors_of(html: Path) -> set[str]:
 
 
 def test_every_internal_link_in_the_built_pages_resolves(site):
+    # Every page repeats the links of the sidebar, so a target is looked up once (`is_file` on
+    # Windows is the cost: 11 s of this test became 5) and a page's own links once each.
     broken = []
     ids = {}
+    is_file = {}
     for page in site.rglob("*.html"):
-        for href in re.findall(r'<a [^>]*?href="([^"]+)"', page.read_text(encoding="utf-8")):
+        hrefs = set(re.findall(r'<a [^>]*?href="([^"]+)"', page.read_text(encoding="utf-8")))
+        for href in sorted(hrefs):
             parts = urlsplit(href)
             if parts.scheme or parts.netloc:
                 continue
-            target = (page.parent / unquote(parts.path)).resolve() if parts.path else page
-            if not target.is_file():
+            target = page
+            if parts.path:
+                target = Path(os.path.normpath(page.parent / unquote(parts.path)))
+            if target not in is_file:
+                is_file[target] = target.is_file()
+            if not is_file[target]:
                 broken.append(f"{page.relative_to(site)} -> {href}")
             elif parts.fragment:
                 ids.setdefault(target, anchors_of(target))
@@ -93,10 +102,14 @@ def test_every_page_of_the_guide_is_in_the_guides_index():
     assert sorted(pages - linked_from(DOCS / "guide" / "index.md")) == []
 
 
-def test_a_broken_link_fails_the_build(tmp_path):
-    """The same settings as the real site, on a page with a link to nothing and one to a heading
-    that is not there."""
-    source = tmp_path / "docs"
+@pytest.fixture(scope="module")
+def broken(tmp_path_factory):
+    """The same settings as the real site, on a small one with three faults: a link to nothing, a
+    link to a heading that is not there and a page in no table of contents. `--keep-going` reports
+    every warning, so one build says whether each fault is found (it was two builds of the same
+    size before, 6 s each)."""
+    folder = tmp_path_factory.mktemp("broken")
+    source = folder / "docs"
     source.mkdir()
     (source / "conf.py").write_text(
         (DOCS / "conf.py").read_text(encoding="utf-8"), encoding="utf-8"
@@ -105,20 +118,16 @@ def test_a_broken_link_fails_the_build(tmp_path):
         "# Home\n\n## Real heading\n\n[to a page](missing.md)\n\n[to a heading](index.md#nope)\n",
         encoding="utf-8",
     )
-    result = build(source, tmp_path / "out")
-    assert result.returncode != 0
-    assert "missing" in result.stderr
-    assert "nope" in result.stderr
-
-
-def test_a_page_in_no_table_of_contents_fails_the_build(tmp_path):
-    source = tmp_path / "docs"
-    source.mkdir()
-    (source / "conf.py").write_text(
-        (DOCS / "conf.py").read_text(encoding="utf-8"), encoding="utf-8"
-    )
-    (source / "index.md").write_text("# Home\n", encoding="utf-8")
     (source / "orphan.md").write_text("# Orphan\n", encoding="utf-8")
-    result = build(source, tmp_path / "out")
-    assert result.returncode != 0
-    assert "orphan" in result.stderr
+    return build(source, folder / "out")
+
+
+def test_a_broken_link_fails_the_build(broken):
+    assert broken.returncode != 0
+    assert "missing" in broken.stderr
+    assert "nope" in broken.stderr
+
+
+def test_a_page_in_no_table_of_contents_fails_the_build(broken):
+    assert broken.returncode != 0
+    assert "orphan" in broken.stderr
