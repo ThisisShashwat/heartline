@@ -197,6 +197,21 @@ def test_a_breakdown_shows_its_first_15_rows_and_counts_the_rest(tmp_path):
     assert "and 5 more rows" in group
 
 
+def test_a_scope_with_an_underscore_is_set_in_a_code_span_without_a_backslash(day):
+    text = render_markdown(report_of(day, EngineParams(scope="coding_only")))
+    assert "scope `coding_only`." in text
+    assert "coding\\_only" not in text
+
+
+def test_one_session_and_one_gap_are_not_plural(tmp_path):
+    two = imported(tmp_path, "two", [beat(1_700_000_000.0), beat(1_700_000_030.0)])
+    text = render_markdown(report_of(two))
+    assert "1 session, split where heartbeats are more than 900 s apart" in text
+    assert "1 gap between heartbeats, by length:" in text
+    assert "1 sessions" not in text
+    assert "1 gaps" not in text
+
+
 def test_one_heartbeat_renders_every_section(single):
     text = render_markdown(report_of(single))
     assert re.findall(r"^## (.+)$", text, re.MULTILINE) == HEADINGS
