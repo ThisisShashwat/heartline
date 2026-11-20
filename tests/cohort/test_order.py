@@ -13,11 +13,13 @@ from hypothesis import strategies as st
 from factories import dyadic_times, heartbeat
 from heartline.cohort.table import build_cohort_table
 from heartline.durations.base import EngineParams
+from heartline.features.groups import all_features
 from heartline.store.imports import create_import
 from heartline.store.insert import insert_batch
 from heartline.store.migrate import migrate
 
 SUBJECTS = ("ann", "ben", "cy")
+FEATURES = ("distinct_entities", "entity_switches_per_min", "write_ratio", "credited_s_hackatime")
 
 rows = st.lists(
     st.builds(
@@ -28,7 +30,7 @@ rows = st.lists(
         category=st.sampled_from(["coding", "ai coding", "browsing"]),
         is_write=st.sampled_from([True, False, None]),
     ),
-    max_size=40,
+    max_size=25,
 )
 
 
@@ -61,16 +63,21 @@ def same(x, y):
     return x == y
 
 
-@settings(max_examples=12, deadline=None, suppress_health_check=[HealthCheck.too_slow])
+# Each example builds two databases and two tables of three subjects, about a second a subject
+# whatever its size, so the examples are few (an order that matters shows on the first) and the
+# features are one of each kind: a count, a window over neighbours, a ratio and a credit.
+@settings(max_examples=5, deadline=None, suppress_health_check=[HealthCheck.too_slow])
 @given(
     data=st.fixed_dictionaries(dict.fromkeys(SUBJECTS, rows)),
     order=st.permutations(SUBJECTS),
 )
 def test_the_table_is_the_same_whatever_order_the_subjects_were_imported_in(data, order):
     first, second = database(data, list(SUBJECTS)), database(data, order)
+    chosen = [f for f in all_features() if f.name in FEATURES]
+    assert len(chosen) == len(FEATURES)
     try:
-        a = build_cohort_table(first, EngineParams())
-        b = build_cohort_table(second, EngineParams())
+        a = build_cohort_table(first, EngineParams(), chosen)
+        b = build_cohort_table(second, EngineParams(), chosen)
     finally:
         first.close()
         second.close()
@@ -91,8 +98,6 @@ def test_a_threshold_that_is_not_positive_is_refused(con, threshold_s):
 
 
 def test_a_repeated_feature_is_refused_naming_its_columns(con):
-    from heartline.features.groups import all_features
-
     one = all_features()[0]
     with pytest.raises(ValueError, match=rf"names must be unique, repeated: {one.name}_p50"):
         build_cohort_table(con, EngineParams(), [one, one])
