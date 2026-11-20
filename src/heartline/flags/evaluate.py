@@ -5,19 +5,21 @@ Every flag reads the same input, `flag_rows`: the heartbeats the scope and windo
 SQL returns, counted in full and fetched in time order up to a limit.
 """
 
-from collections.abc import Mapping
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 
 import duckdb
 
 from heartline.durations.base import EngineParams
-from heartline.durations.report import resolve_subject, subject_relation
-from heartline.durations.scoped import scoped_rows
+from heartline.durations.report import resolve_subject, subject_relation, temp_table
+from heartline.durations.scoped import quote_identifier, scoped_rows
 from heartline.flags.registry import EVIDENCE_COLUMNS, Flag
 from heartline.flags.rules import all_flags, get_flag
 from heartline.sessions.sessionize import DEFAULT_THRESHOLD_S, check_threshold, sessionize_sql
 
 DEFAULT_LIMIT = 5
+SHARED_ROWS = "heartline_flag_rows"
 
 
 @dataclass(frozen=True)
@@ -98,19 +100,37 @@ def build_flag_report(
     flags = [get_flag(flag_id) for flag_id in dict.fromkeys(flag_ids)] if flag_ids else all_flags()
     settings = [flag.settings(overrides.get(flag.id)) for flag in flags]
     subject = resolve_subject(con, subject)
-    with subject_relation(con, subject) as relation:
+    with (
+        subject_relation(con, subject) as relation,
+        _inputs(con, relation, flags, params, threshold_s) as rows_of,
+    ):
         results = [
-            _evaluate(
-                con,
-                flag,
-                flag_rows(relation, params, threshold_s, flag.sessions),
-                used,
-                limit,
-                span,
-            )
+            _evaluate(con, flag, rows_of(flag), used, limit, span)
             for flag, used in zip(flags, settings, strict=True)
         ]
     return FlagReport(subject, results, params.scope, params.window, params.tz, threshold_s, span)
+
+
+@contextmanager
+def _inputs(
+    con: duckdb.DuckDBPyConnection,
+    relation: str,
+    flags: list[Flag],
+    params: EngineParams,
+    threshold_s: float,
+) -> Iterator[Callable[[Flag], str]]:
+    """A function from a flag to the rows it reads.
+
+    A lone flag reads straight from the heartbeats. Several flags, one of them about sessions, read
+    one temporary table made once, with the sessionizer's columns that a flag which does not need
+    them ignores: each session flag used to sessionize the whole subject again, 11 to 20 s each at
+    10 million heartbeats (T076).
+    """
+    if len(flags) < 2 or not any(flag.sessions for flag in flags):
+        yield lambda flag: flag_rows(relation, params, threshold_s, flag.sessions)
+        return
+    with temp_table(con, SHARED_ROWS, flag_rows(relation, params, threshold_s, True)) as table:
+        yield lambda flag: quote_identifier(table)
 
 
 def _evaluate(
