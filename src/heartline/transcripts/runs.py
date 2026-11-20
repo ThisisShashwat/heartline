@@ -14,6 +14,7 @@ last line of its transcript, and `end_source` records that the end was not an ev
 """
 
 import json
+import math
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -165,15 +166,18 @@ def load_runs(con: duckdb.DuckDBPyConnection) -> list[Run]:
 def windows(runs: list[Run]) -> list[tuple[Run, float, float]]:
     """Each run with the window of time it owns, `[start, end)` in epoch seconds.
 
-    The end is the run's end event. A run with none ends where the next run starts (runs are
-    sequential, so what comes after a crashed run belongs to the next one), or is open-ended when
-    it is the last.
+    The end is the run's end event. Where the end is the last line of the run's transcript
+    (`end_source`), the window ends just after that line, so the heartbeat it made is inside. A run
+    with no end at all ends where the next run starts (runs are sequential, so what comes after a
+    crashed run belongs to the next one), or is open-ended when it is the last.
     """
     ordered = sorted(runs, key=lambda run: run.started_at)
     result = []
     for index, run in enumerate(ordered):
         end = run.ended_at
-        if end is None:
+        if end is not None and run.end_source == TRANSCRIPT:
+            end = math.nextafter(end, math.inf)
+        elif end is None:
             following = ordered[index + 1 :]
             end = following[0].started_at if following else NEVER
         result.append((run, run.started_at, end))
