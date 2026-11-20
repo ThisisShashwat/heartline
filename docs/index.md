@@ -38,6 +38,7 @@ breakdown
 gaps
 features
 flags
+cohort
 privacy
 robustness
 synthetic
