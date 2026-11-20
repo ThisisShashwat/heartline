@@ -6,6 +6,7 @@ import typer
 from heartline import __version__
 from heartline.commands import (
     breakdown,
+    cohort,
     days,
     db,
     durations,
@@ -36,6 +37,7 @@ app.command(name="breakdown")(breakdown.breakdown)
 app.command(name="gaps")(gaps.gaps)
 app.command(name="flags")(flags.flags)
 app.command(name="report")(report.report)
+app.add_typer(cohort.app, name="cohort")
 app.add_typer(transcripts.app, name="transcripts")
 app.add_typer(runs.app, name="runs")
 app.command(name="verify")(verify.verify)
