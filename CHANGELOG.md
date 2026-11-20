@@ -84,8 +84,13 @@ interop. Each item lands here as it is built.
   `/api/flags` a fifth (67 s and 74 s to 15 s and 12 s), and `heartline report` 189 s to 79 s.
 - Importing a `wakatime-cli` file is six times faster: 1,000,000 rows in 59.5 s (16,800 rows a
   second) where the user agent was parsed again for every row (365 s).
-- Known limits at that size: the report needs about 5 GB, the feature export 3 to 4 GB and the
-  redacted export 6.4 GB of memory (backlog T076a).
+- At that size the feature export now finishes inside 1 GB of memory (it ran out of memory at 3 GB
+  before) and takes 35 s instead of 46 s at 6 GB, the redacted export takes 98 s instead of 150 s and
+  writes the same files byte for byte, and `heartline report` takes 71 s instead of 79 s (backlog
+  T076a).
+- Memory at that size: DuckDB uses what its limit gives it as cache, so a peak is the limit and not the
+  need. The report and the redacted export finish inside 2 GB and the feature export inside 1 GB, only
+  slower (`docs/architecture.md` section 5 has each stage at several limits).
 
 ### Changed
 
