@@ -7,9 +7,7 @@ shows. Every string that came from the data goes through `_cell`, which escapes 
 a table would read as markup, so a project called `<script>` or `a|b` stays a name.
 """
 
-from datetime import datetime
-from zoneinfo import ZoneInfo
-
+from heartline.report.format import count, day_of, duration, edge, moment, share, text
 from heartline.report.model import Breakdown, Report
 
 SUMMARY_WORDS = 120
@@ -39,7 +37,7 @@ def summary(report: Report) -> str:
     """At most `SUMMARY_WORDS` words: what the data is, what each engine credits, and what stands
     out. A test holds every fixture to the limit."""
     hours = {e.engine: e.total.credited_s for e in report.hours.engines}
-    credits = ", ".join(f"{name} {_duration(seconds)}" for name, seconds in hours.items())
+    credits = ", ".join(f"{name} {duration(seconds)}" for name, seconds in hours.items())
     first, last = report.window.first, report.window.last
     span = "no heartbeats" if first is None else f"{_day(first, report)} to {_day(last, report)}"
     flagged = [flag for flag in report.flags.flags if flag.evidence_count]
@@ -48,7 +46,7 @@ def summary(report: Report) -> str:
         f"The engines credit {credits}.",
         f"Days of {STREAK_MINUTES} minutes or more: {report.days.active_days} of "
         f"{len(report.days.days)}, streak {report.days.streak}.",
-        f"{_count(report.sessions.count, 'session')}.",
+        f"{count(report.sessions.count, 'session')}.",
         f"{len(flagged)} of {len(report.flags.flags)} flags have evidence, which is not a verdict.",
     ]
     if report.projects.unmatched:
@@ -67,8 +65,8 @@ def _source(report: Report) -> str:
     s = report.source
     lines = [
         "## Source",
-        f"{s.rows:,} heartbeats came from {_count(s.imports, 'import')} that read "
-        f"{_count(s.rows_read, 'row')}: "
+        f"{s.rows:,} heartbeats came from {count(s.imports, 'import')} that read "
+        f"{count(s.rows_read, 'row')}: "
         f"{s.rows_inserted:,} kept, {s.rows_duplicate:,} already stored and {s.rows_rejected:,} "
         "rejected.",
         _table(["format", "heartbeats"], [[_cell(c.value), f"{c.rows:,}"] for c in s.formats]),
@@ -100,8 +98,8 @@ def _window(report: Report) -> str:
 def _hours(report: Report) -> str:
     rows = [
         [
-            *[e.engine, e.fidelity, f"{e.timeout_s:g} s", _duration(e.total.credited_s)],
-            *[f"{e.total.server_s:,}", _duration(e.total.lost_s)],
+            *[e.engine, e.fidelity, f"{e.timeout_s:g} s", duration(e.total.credited_s)],
+            *[f"{e.total.server_s:,}", duration(e.total.lost_s)],
         ]
         for e in report.hours.engines
     ]
@@ -122,7 +120,7 @@ def _hours(report: Report) -> str:
         header = ["outcome a", "outcome b", "heartbeats", f"{c.a.engine} s", f"{c.b.engine} s"]
         lines += [
             f"### {c.a.engine} against {c.b.engine}",
-            f"{c.b.engine} credits {_duration(abs(c.b.credited_s - c.a.credited_s))} "
+            f"{c.b.engine} credits {duration(abs(c.b.credited_s - c.a.credited_s))} "
             f"{'more' if c.b.credited_s >= c.a.credited_s else 'less'} than {c.a.engine}.",
             _table([*header, "difference s", "what happened"], pairs),
         ]
@@ -133,15 +131,15 @@ def _days(report: Report) -> str:
     d = report.days
     shown = d.days[-DAYS_SHOWN:]
     rows = [
-        [x.day, f"{x.heartbeats:,}", _duration(x.credited_s), "yes" if x.counts else "no"]
+        [x.day, f"{x.heartbeats:,}", duration(x.credited_s), "yes" if x.counts else "no"]
         for x in shown
     ]
     return "\n\n".join(
         [
             "## Days",
-            f"{_count(len(d.days), 'day')} with heartbeats the streak looks at, of which "
+            f"{count(len(d.days), 'day')} with heartbeats the streak looks at, of which "
             f"{d.active_days} reach {STREAK_MINUTES} minutes; the streak is {d.streak} as of "
-            f"{d.as_of_day}. The last {_count(len(shown), 'day')}:",
+            f"{d.as_of_day}. The last {count(len(shown), 'day')}:",
             _table(["day", "heartbeats", "credited", f"reaches {STREAK_MINUTES} min"], rows),
         ]
     )
@@ -163,13 +161,13 @@ def _projects(report: Report) -> str:
 
 def _breakdown(b: Breakdown) -> str:
     rows = [
-        [_cell(r.value or "(none)"), f"{r.heartbeats:,}", _duration(r.credited_s), _share(r.share)]
+        [_cell(r.value or "(none)"), f"{r.heartbeats:,}", duration(r.credited_s), share(r.share)]
         for r in b.rows[:ROWS_SHOWN]
     ]
     more = len(b.rows) - ROWS_SHOWN
     note = [f"and {more} more rows"] if more > 0 else []
     rule = " ".join(b.rule)
-    split = f"The split lost {_duration(b.lost_s)} of {_duration(b.total_s)}. {rule}"
+    split = f"The split lost {duration(b.lost_s)} of {duration(b.total_s)}. {rule}"
     return "\n\n".join([_table([b.by, "heartbeats", "credited", "share"], rows), *note, split])
 
 
@@ -179,15 +177,15 @@ def _sessions(report: Report) -> str:
         return "## Sessions\n\nThere are no sessions."
     q = s.length_s
     engines = [
-        [e.engine, _duration(e.inside_s), _duration(e.between_s), _duration(e.total_s)]
+        [e.engine, duration(e.inside_s), duration(e.between_s), duration(e.total_s)]
         for e in s.engines
     ]
     longest = [
         [
             _time(x.start, report),
-            _duration(x.wall_s),
+            duration(x.wall_s),
             f"{x.heartbeats:,}",
-            _duration(x.credit["hackatime"].credited_s if "hackatime" in x.credit else 0),
+            duration(x.credit["hackatime"].credited_s if "hackatime" in x.credit else 0),
             _cell(x.projects[0].value or "(none)") if x.projects else "",
         ]
         for x in s.longest
@@ -196,8 +194,8 @@ def _sessions(report: Report) -> str:
         [
             "## Sessions",
             f"{s.count:,} sessions, split where heartbeats are more than {s.threshold_s:g} s "
-            f"apart, add up to {_duration(s.wall_s)}: half are under {_duration(q.p50)}, nine in "
-            f"ten under {_duration(q.p90)}, and the longest is {_duration(q.max)}.",
+            f"apart, add up to {duration(s.wall_s)}: half are under {duration(q.p50)}, nine in "
+            f"ten under {duration(q.p90)}, and the longest is {duration(q.max)}.",
             _table(["engine", "inside sessions", "between sessions", "total"], engines),
             "The longest sessions by Hackatime's credit:",
             _table(["start", "wall", "heartbeats", "credited", "main project"], longest),
@@ -210,20 +208,20 @@ def _gaps(report: Report) -> str:
     if not g.gaps:
         return "## Gaps\n\nThere are no gaps."
     bins = [
-        [_edge(b.low_s, b.high_s), f"{b.gaps:,}", _duration(b.seconds), _share(b.share)]
+        [edge(b.low_s, b.high_s), f"{b.gaps:,}", duration(b.seconds), share(b.share)]
         for b in g.bins
     ]
     engines = [
         [
-            *[e.engine, f"{e.timeout_s:g} s", f"{e.at_or_above:,}", _share(e.at_or_above_share)],
-            *[f"{e.short_of_full:,}", _duration(e.lost_s)],
+            *[e.engine, f"{e.timeout_s:g} s", f"{e.at_or_above:,}", share(e.at_or_above_share)],
+            *[f"{e.short_of_full:,}", duration(e.lost_s)],
         ]
         for e in g.engines
     ]
     longest = [
         [
             _time(x.start, report),
-            _duration(x.gap_s),
+            duration(x.gap_s),
             _cell(x.project_before),
             _cell(x.project_after),
         ]
@@ -276,12 +274,12 @@ def _rhythm(report: Report) -> str:
     if not by_hour:
         return "## Rhythm\n\nNo time was credited."
     busiest = min(by_hour, key=lambda hour: (-by_hour[hour], hour))
-    rows = [[f"{hour:02d}:00", _duration(seconds)] for hour, seconds in sorted(by_hour.items())]
+    rows = [[f"{hour:02d}:00", duration(seconds)] for hour, seconds in sorted(by_hour.items())]
     return "\n\n".join(
         [
             "## Rhythm",
-            f"{r.engine} credited {_duration(r.total_s)} over "
-            f"{_count(len({c.day for c in r.cells}), 'day')} in {r.tz}; the busiest hour of the "
+            f"{r.engine} credited {duration(r.total_s)} over "
+            f"{count(len({c.day for c in r.cells}), 'day')} in {r.tz}; the busiest hour of the "
             f"day is {busiest:02d}:00. Credit by hour of day:",
             _table(["hour", "credited"], rows),
         ]
@@ -306,37 +304,12 @@ def _table(header: list[str], rows: list[list]) -> str:
 
 def _cell(value: object) -> str:
     """Text from the data, with what Markdown or a table would read as markup escaped."""
-    text = "" if value is None else " ".join(str(value).split())
-    return "".join("\\" + ch if ch in _ESCAPED else ch for ch in text)
-
-
-def _duration(seconds: float) -> str:
-    whole = round(seconds)
-    hours, rest = divmod(whole, 3600)
-    minutes, secs = divmod(rest, 60)
-    if hours:
-        return f"{hours}h {minutes:02d}m {secs:02d}s"
-    return f"{minutes}m {secs:02d}s" if minutes else f"{secs}s"
-
-
-def _share(value: float | None) -> str:
-    return "" if value is None else f"{value * 100:.1f}%"
-
-
-def _edge(low: float | None, high: float | None) -> str:
-    if high is None:
-        return f"over {low:g} s"
-    return "0 s" if low is None else f"{low:g} to {high:g} s"
-
-
-def _count(n: int, noun: str) -> str:
-    return f"{n:,} {noun}" + ("" if n == 1 else "s")
+    return "".join("\\" + ch if ch in _ESCAPED else ch for ch in text(value))
 
 
 def _time(seconds: float, report: Report) -> str:
-    moment = datetime.fromtimestamp(seconds, ZoneInfo(report.window.tz))
-    return moment.strftime("%Y-%m-%d %H:%M:%S")
+    return moment(seconds, report.window.tz)
 
 
 def _day(seconds: float, report: Report) -> str:
-    return datetime.fromtimestamp(seconds, ZoneInfo(report.window.tz)).strftime("%Y-%m-%d")
+    return day_of(seconds, report.window.tz)

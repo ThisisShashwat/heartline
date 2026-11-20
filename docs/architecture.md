@@ -153,7 +153,7 @@ src/heartline/
   flags/             {evaluate, registry, report, thresholds}  rules/
   flags/rules/       {activity, clock, timing}
   privacy/           {export, fields, pseudonymize, salt, scan, sessions, tables, useragent}
-  report/            {build, limits, markdown, model}
+  report/            {build, format, limits, markdown, model}
                      the reviewer's report as one typed object, built from the builders below it (T069)
   web/               {app, deps, frontend, models, params}  routes/  static/ (built frontend, not committed)
   web/routes/        {database, durations, features, flags, heartbeats, runs, sessions}
