@@ -14,6 +14,8 @@ architecture.md section 5 by hand, with the machine they were taken on.
 - `HEARTLINE_BENCH_RUNS`: runs per stage (3)
 - `HEARTLINE_BENCH_DIR`: where the database and the results go (`data/bench` in the repository)
 - `HEARTLINE_BENCH_MEMORY`: DuckDB's memory limit ('6GB'), so that the pass cannot take the machine
+- `HEARTLINE_BENCH_TEMP`: the most DuckDB may spill to temporary files ('5GB'); without it a
+  stage that runs out of memory fills the drive (run 023's `feature_table` took 7.5 GiB)
 """
 
 import os
@@ -45,6 +47,7 @@ pytestmark = pytest.mark.slow
 ROWS = int(os.environ.get("HEARTLINE_BENCH_PASS_ROWS", 10_000_000))
 RUNS = int(os.environ.get("HEARTLINE_BENCH_RUNS", 3))
 MEMORY = os.environ.get("HEARTLINE_BENCH_MEMORY", "6GB")
+TEMP = os.environ.get("HEARTLINE_BENCH_TEMP", "5GB")
 HOME = Path(os.environ.get("HEARTLINE_BENCH_DIR", Path(__file__).parents[2] / "data" / "bench"))
 SINK = HOME / "results.jsonl"
 NAMES = os.environ.get("HEARTLINE_BENCH_SHAPES", ",".join(SHAPES)).split(",")
@@ -55,6 +58,12 @@ WINDOW_POINTS = 100_000  # the most the API sends as points
 
 def tagged(shape: str) -> str:
     return f"{shape}:{ROWS}"
+
+
+def limit(con) -> None:
+    """Keep a stage inside the memory and the spill space this run allows."""
+    con.execute(f"SET memory_limit = '{MEMORY}'")
+    con.execute(f"SET max_temp_directory_size = '{TEMP}'")
 
 
 def built(con, shape: str) -> bool:
@@ -70,7 +79,7 @@ def build(path: Path, shape: str) -> float | None:
     are in it already."""
     with connect(path) as con:
         migrate(con)
-        con.execute(f"SET memory_limit = '{MEMORY}'")
+        limit(con)
         if built(con, shape):
             return None
         for table in ("rejects", "heartbeats", "imports"):
@@ -114,7 +123,7 @@ def database(shape):
 @pytest.fixture(scope="module")
 def con(database):
     connection = connect(database, read_only=True)
-    connection.execute(f"SET memory_limit = '{MEMORY}'")
+    limit(connection)
     yield connection
     connection.close()
 
