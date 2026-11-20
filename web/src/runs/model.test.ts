@@ -28,8 +28,8 @@ const side = (heartbeats: number, credited_s: number, lost_s: Record<string, num
 });
 
 const run = (over: Partial<RunValidation>): RunValidation => ({
-  run_id: "r", task: null, label: "autonomous", status: "ok", start: NINE, window_end: NINE + 3600,
-  tolerance_s: 60,
+  run_id: "r", task: null, label: "autonomous", status: "ok", end_source: "event", start: NINE,
+  window_end: NINE + 3600, tolerance_s: 60,
   matching: { predicted: 0, observed: 0, matched: 0, precision: null, recall: null },
   session: null, observed: {}, predicted: {},
   ...over,
@@ -43,7 +43,7 @@ const R1 = run({
   predicted: { hackatime: side(4, 265, { capped: 2400 }) },
 });
 const R2 = run({
-  run_id: "r2", status: "error", start: NINE + 3600, window_end: null,
+  run_id: "r2", status: "error", end_source: null, start: NINE + 3600, window_end: null,
   matching: { predicted: 0, observed: 3, matched: 0, precision: null, recall: 0 },
   observed: { hackatime: side(3, 150) },
   predicted: { hackatime: side(0, 0) },
@@ -93,6 +93,17 @@ describe("runRows", () => {
       ["r1", "autonomous", "ok"],
       ["r2", "autonomous", "error"],
       ["r3", "(none)", "ok"],
+    ]);
+  });
+
+  it("says when a run's end is the last line of its transcript and not an end event", () => {
+    const killed = run({
+      run_id: "r4", status: "incomplete", end_source: "transcript", window_end: NINE + 2460,
+    });
+    const [row] = runRows({ runs: [killed] }, "hackatime", "UTC");
+    expect([row?.status, row?.window]).toEqual([
+      "incomplete (end from its transcript)",
+      "2023-11-14 09:00 to 2023-11-14 09:41",
     ]);
   });
 

@@ -67,7 +67,7 @@ export function runRows(runs: RunsValidation, engine: string | null, tz: string)
     return {
       runId: run.run_id,
       label: run.label ?? NO_LABEL,
-      status: run.status,
+      status: run.end_source === "transcript" ? `${run.status} (end from its transcript)` : run.status,
       window: `${formatInstant(run.start, tz)} to ${end}`,
       observed: formatCount(run.matching.observed),
       predicted: formatCount(run.matching.predicted),

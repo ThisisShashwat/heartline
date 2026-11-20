@@ -17,8 +17,8 @@ const side = (heartbeats: number, credited_s: number, capped: number) => ({
 });
 
 const R1 = {
-  run_id: "r1", task: null, label: "autonomous", status: "ok", start: NINE, window_end: NINE + 3600,
-  tolerance_s: 60,
+  run_id: "r1", task: null, label: "autonomous", status: "ok", end_source: "event", start: NINE,
+  window_end: NINE + 3600, tolerance_s: 60,
   matching: { predicted: 4, observed: 4, matched: 2, precision: 0.5, recall: 0.5 },
   session: { session_id: "s1", window: 5, same: 3, other: 1, none: 1, unattributed_share: 0.4, holds: false },
   observed: { hackatime: side(5, 390, 2580) },

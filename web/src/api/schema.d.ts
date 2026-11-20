@@ -468,6 +468,8 @@ export interface components {
             start: number;
             /** End */
             end: number | null;
+            /** End Source */
+            end_source: string | null;
             /** Window End */
             window_end: number | null;
             observed: components["schemas"]["RunCredit"] | null;
@@ -492,6 +494,8 @@ export interface components {
             label: string | null;
             /** Status */
             status: string;
+            /** End Source */
+            end_source: string | null;
             /** Start */
             start: number;
             /** Window End */
