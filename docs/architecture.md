@@ -261,6 +261,61 @@ T008 then moved the two time normalisations out of `clean_row` into field valida
 
 `normalize_time` before and after T006a: an ISO string 212,000 then 402,000 calls/s, a float 321,000 then 3.7 million. One ISO string now costs 2.05 µs, made of the numeric-text regex that fails on it (0.63 µs), `datetime.fromisoformat` (0.52), `.timestamp()` (0.39), the `int | float | str` type check (0.39) and calls. The type check and the regex could be reordered for about 0.3 µs a call, less than the noise between runs, so they were left alone. Dropping the null keys before validating was tried and did not help: pydantic validated the 20 non-null keys and all 32 keys at the same speed (134,000 against 133,000 rows/s). msgspec is not a dependency: run the comparison with `uv run --with msgspec`.
 
+T075, the 10 million row pass (run 023, **first slice: the human shape only**; `tests/benchmarks/test_pass_10m.py`, `shapes.py` and `measure.py`; run it with `uv run pytest -m slow -s tests/benchmarks/test_pass_10m.py`, configured by `HEARTLINE_BENCH_*` variables). The machine: 4 cores, 17 GB of memory, Windows 10, an SSD with 9 GB free, Python 3.12, DuckDB's memory limit set to 6 GB by the harness (`HEARTLINE_BENCH_MEMORY`). The data is built inside DuckDB from `range()`: 10,000,000 heartbeats in 109 s (92,000 rows/s) into a 290 MB file, 29 bytes a row (most columns are dictionary compressed). The human shape is runs of 800 heartbeats 12 s apart every 4 hours (12,500 sessions at the 900 s threshold, about 5.7 years), six projects, a write on one row in five. A subject of 10 million rows is about twenty years of one person's heartbeats, so this measures volume and not a realistic subject. Each stage ran three times, or once when its first run took over a minute. Memory is the process's working set sampled every 50 ms, from the start of the stage to its peak: DuckDB keeps what it has read, so a stage starts from what the one before left. **These numbers were taken while the full test suite and a slow test ran on the same machine.** The cheaper stages were run again afterwards on an idle machine (the second table) and were **35 to 40 percent faster** (the session report 28 to 30 s against 46 to 49 s, the sessionizer 3.3 s against 5.2 s), so every time in the first table is an upper bound, by about a factor of 1.6, and a stage that took 60 to 100 s loaded may take under a minute quiet. Memory did not change. The first run of a cheap stage is also the slowest (a flag that takes 0.4 s warm took 5.7 s cold). The quiet run of every stage, and the other two shapes, are T075a.
+
+| stage (loaded machine) | seconds, each run | memory MB, start to peak | note |
+|---|---|---|---|
+| build from range() | 108.7 | | the file is 290 MB |
+| engine hackatime total | 1.78 / 1.71 / 1.80 | 98 to 767 | |
+| engine wakatime total | 1.57 / 1.70 / 1.67 | 176 to 768 | |
+| engine wakapi total | 3.66 / 3.56 / 3.61 | 177 to 855 | |
+| engine hackatime by project | 5.05 / 5.08 / 5.02 | 193 to 891 | |
+| engine wakatime by project | 5.13 / 5.19 / 5.03 | 200 to 891 | |
+| engine wakapi by project | 7.90 / 8.72 / 8.45 | 190 to 1,282 | |
+| sessionize (sessions) | 5.30 / 5.21 / 5.17 | 227 to 1,125 | |
+| build_session_report | 48.7 / 45.6 / 48.0 | 238 to 1,940 | |
+| build_gap_report | 11.2 / 11.4 / 11.4 | 318 to 1,259 | |
+| build_breakdown, project, group | 5.10 / 5.04 / 5.14 | 271 to 958 | |
+| build_breakdown, project, owner | 5.88 / 6.01 / 6.12 | 268 to 1,007 | |
+| feature_table | did not finish | | out of memory after about 5 minutes |
+| flag future_time | 5.67 / 0.41 / 0.44 | 276 to 334 | |
+| flag late_arrival | 2.50 / 0.15 / 0.17 | 327 to 337 | |
+| flag whole_second_times | 1.56 / 1.01 / 0.95 | 337 to 352 | |
+| flag metronomic_cadence | 13.5 / 15.0 / 15.4 | 348 to 1,848 | |
+| flag gaps_just_above_cap | 16.4 / 16.1 / 13.8 | 397 to 1,855 | |
+| flag continuous_coverage | 12.9 / 13.6 / 14.2 | 403 to 1,853 | |
+| flag prompts_without_edits | 14.3 / 14.2 / 15.3 | 406 to 1,416 | |
+| flag write_ratio_extreme | 15.7 / 14.2 / 14.0 | 395 to 1,649 | |
+| flag single_entity_loop | 20.5 / 19.7 / 20.4 | 410 to 2,079 | |
+| flag ai_coding_only_time | 18.8 / 15.4 / 15.5 | 469 to 1,707 | |
+| build_flag_report, all flags | 116.3 | 444 to 2,097 | one run: the first took over 60 s |
+| report.build_report | 248.1 | 461 to 5,197 | one run: the first took over 60 s |
+| api sessions | 45.8 / 40.9 / 41.5 | 493 to 2,171 | |
+| api heartbeats, 5,000 buckets | 0.48 / 0.55 / 0.37 | 581 to 581 | |
+| api durations | 6.24 / 6.93 / 7.42 | 505 to 1,180 | |
+| api features of session 0 | did not finish | | out of memory, as feature_table |
+| api flags | 100.6 | 422 to 2,214 | one run: the first took over 60 s |
+| api heartbeats, 100,000 points | 2.68 / 2.58 / 2.75 | 866 to 1,031 | |
+| privacy export, redacted | 132.6 | 932 to 6,655 | one run; the file is 52 MB |
+
+| stage (idle machine) | seconds, each run | memory MB, start to peak |
+|---|---|---|
+| engine hackatime total | 1.15 / 1.34 / 1.38 | 98 to 759 |
+| engine wakatime total | 1.23 / 1.06 / 1.07 | 177 to 765 |
+| engine wakapi total | 2.43 / 2.60 / 2.25 | 177 to 855 |
+| engine hackatime by project | 3.04 / 3.17 / 4.53 | 184 to 886 |
+| engine wakatime by project | 4.23 / 3.52 / 3.88 | 197 to 890 |
+| engine wakapi by project | 5.70 / 5.35 / 5.01 | 202 to 1,280 |
+| sessionize (sessions) | 3.33 / 3.27 / 3.22 | 224 to 1,122 |
+| build_session_report | 28.0 / 28.4 / 29.8 | 237 to 1,940 |
+| build_gap_report | 7.22 / 7.20 / 6.95 | 314 to 1,256 |
+| build_breakdown, project, group | 3.03 / 3.11 / 2.99 | 268 to 953 |
+| build_breakdown, project, owner | 3.71 / 3.79 / 3.70 | 268 to 1,003 |
+
+- **Over 2 GB at 10 million rows, or over a minute on the loaded machine** (each has a follow-up in T076): **`feature_table` and `/api/features`, which do not finish**: both ran for about five minutes and stopped with `Out of Memory Error: failed to offload data block (7.5 GiB/7.5 GiB used)`, which is the 6 GB memory limit and 7.5 GiB of temporary files, all the disk had to give, so the features of one session of a 10 million row subject cannot be computed today. `report.build_report` (248 s loaded, 5.2 GB), all the flags together and through the API (116 and 101 s, 2.1 and 2.2 GB: each flag costs 14 to 20 s because each one sessionizes again), the redacted export (133 s, 6.7 GB: it materialises the whole redacted table before it writes it), and `api sessions` (41 to 46 s, 2.2 GB) with `build_session_report` (28 to 30 s idle, 1.9 GB): the sessionizer is run once per engine (T050a).
+- **Fine at this size** (a minute or less and under 2 GB): each engine's total (1.1 to 3.7 s) and by project (3 to 8.7 s), the sessionizer (3.3 to 5.2 s), the gap report (7 to 11 s), a breakdown (3 to 6 s), `/api/durations` (7 s), `/api/heartbeats` as 5,000 buckets (0.5 s) and as 100,000 points (2.7 s).
+- **Disk:** the database is 290 MB, the redacted export 52 MB, and the failed feature stage spilled up to 7.5 GiB of temporary files next to the database, which DuckDB removed when the statement failed (the folder was clean afterwards). The peak was about 7.9 GB of the 9.4 GB free on the drive. Not measured: the 1 million row import (T012's 17,400 rows/s stands) and the two other shapes (T075a).
+
 ## 6. Libraries
 
 Versions are the ones resolved on 2026-11-18. A library is added to `pyproject.toml` by the first item that needs it, not before. Added since the table was written: `psycopg[binary]` in the optional group `oracle` (T062, the Postgres oracle tests), `pyyaml` and `check-jsonschema` (dev, T062, to read the CI file), `trove-classifiers` (dev, T061, to check the package's classifiers) and the `docs` group (T063).
