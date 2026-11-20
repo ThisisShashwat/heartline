@@ -1093,7 +1093,7 @@
     "/api/cohort": {
       "get": {
         "summary": "Cohort",
-        "description": "What `heartline cohort table --json` prints without the feature columns, with the thresholds\nand flag settings the flags have by default (the API has no `heartline.toml`). Each subject\ncosts about half a second.",
+        "description": "What `heartline cohort table --json` prints without the feature columns, with the thresholds\nand flag settings the flags have by default (the API has no `heartline.toml`). Each subject\ncosts about half a second the first time a window is asked for, and nothing after that: the\napp keeps the last few tables, and `sort` only puts the rows in order.",
         "operationId": "cohort",
         "parameters": [
           {
@@ -1215,7 +1215,7 @@
     "/api/cohort/outliers": {
       "get": {
         "summary": "Cohort Outliers",
-        "description": "What `heartline cohort outliers --json` prints, over the table `/api/cohort` has (no\nfeature columns). A cohort of none or one subject is a 400, and fewer than 8 subjects with a\nvalue say nothing about what is usual, so the answer gives each column's spread and no outlier\n(`note` says so).",
+        "description": "What `heartline cohort outliers --json` prints, over the table `/api/cohort` has (no\nfeature columns, and the same table when the window is the same). A cohort of none or one\nsubject is a 400, and fewer than 8 subjects with a value say nothing about what is usual, so\nthe answer gives each column's spread and no outlier (`note` says so).",
         "operationId": "cohort_outliers",
         "parameters": [
           {

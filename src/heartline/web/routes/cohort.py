@@ -20,7 +20,7 @@ from heartline.features.registry import Feature
 from heartline.flags.registry import NOT_A_VERDICT
 from heartline.flags.rules import all_flags
 from heartline.store.queries import subjects
-from heartline.web.deps import Cursor
+from heartline.web.deps import Cursor, Tables
 from heartline.web.models import Cohort, CohortFlags, CohortOutliers
 from heartline.web.params import (
     CohortFlagsParams,
@@ -28,6 +28,7 @@ from heartline.web.params import (
     CohortWindow,
     OutliersParams,
 )
+from heartline.web.tables import TableCache
 
 router = APIRouter(prefix="/api/cohort")
 
@@ -37,25 +38,26 @@ FEATURES: list[Feature] = []
 
 
 @router.get("")
-def cohort(cur: Cursor, query: CohortParams) -> Cohort:
+def cohort(cur: Cursor, held: Tables, query: CohortParams) -> Cohort:
     """What `heartline cohort table --json` prints without the feature columns, with the thresholds
     and flag settings the flags have by default (the API has no `heartline.toml`). Each subject
-    costs about half a second."""
+    costs about half a second the first time a window is asked for, and nothing after that: the
+    app keeps the last few tables, and `sort` only puts the rows in order."""
     flags = all_flags()
     check_sort(query.sort, flags, cohort_columns(FEATURES, flags))
-    table = ordered(_table(cur, query), query.sort, flags)
+    table = ordered(_table(cur, held, query), query.sort, flags)
     return Cohort.model_validate({**table_dict(table), "note": NOT_A_VERDICT, "sort": query.sort})
 
 
 @router.get("/outliers")
-def cohort_outliers(cur: Cursor, query: OutliersParams) -> CohortOutliers:
+def cohort_outliers(cur: Cursor, held: Tables, query: OutliersParams) -> CohortOutliers:
     """What `heartline cohort outliers --json` prints, over the table `/api/cohort` has (no
-    feature columns). A cohort of none or one subject is a 400, and fewer than 8 subjects with a
-    value say nothing about what is usual, so the answer gives each column's spread and no outlier
-    (`note` says so)."""
+    feature columns, and the same table when the window is the same). A cohort of none or one
+    subject is a 400, and fewer than 8 subjects with a value say nothing about what is usual, so
+    the answer gives each column's spread and no outlier (`note` says so)."""
     check_request(query.z_limit, query.column, FEATURES)
     refuse_a_cohort_of_fewer_than_two(subjects(cur))
-    found = find_outliers(_table(cur, query), query.z_limit, query.column)
+    found = find_outliers(_table(cur, held, query), query.z_limit, query.column)
     return CohortOutliers.model_validate(outliers_dict(found))
 
 
@@ -76,5 +78,11 @@ def cohort_flags(cur: Cursor, query: CohortFlagsParams) -> CohortFlags:
     return CohortFlags.model_validate(evidence_dict(found))
 
 
-def _table(cur: duckdb.DuckDBPyConnection, query: CohortWindow) -> CohortTable:
-    return build_cohort_table(cur, query.engine_params(), FEATURES, None, query.threshold)
+def _table(cur: duckdb.DuckDBPyConnection, held: TableCache, query: CohortWindow) -> CohortTable:
+    """The table for `query`, built once while the app runs. Asked for the first time a bad zone
+    or scope raises ValueError, and nothing is kept."""
+    params = query.engine_params()
+    return held.get(
+        query.table_key(),
+        lambda: build_cohort_table(cur, params, FEATURES, None, query.threshold),
+    )

@@ -113,6 +113,11 @@ class CohortWindow(BaseModel):
         check_zone(self.tz)
         return EngineParams(tz=self.tz, window=_window(self.since, self.until), scope=self.scope)
 
+    def table_key(self) -> tuple:
+        """What the cohort table depends on, which is every parameter but the ones that only
+        choose how it is shown."""
+        return (self.since, self.until, self.tz, self.scope, self.threshold)
+
 
 class CohortQuery(CohortWindow):
     sort: str | None = Field(

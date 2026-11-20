@@ -22,6 +22,7 @@ from heartline.web.routes import (
     runs,
     sessions,
 )
+from heartline.web.tables import TableCache
 
 
 def create_app(db: Path, frontend: Path = BUNDLED) -> FastAPI:
@@ -39,6 +40,7 @@ def create_app(db: Path, frontend: Path = BUNDLED) -> FastAPI:
             if not has_schema_version(con):
                 raise ValueError(f"{db} is not a heartline database")
             app.state.con = con
+            app.state.tables = TableCache()
             yield
         finally:
             con.close()

@@ -421,6 +421,63 @@ class TestFlags:
         assert get(served_flags, self.path, **params).status_code == 422
 
 
+class TestTheTableIsKept:
+    """The app builds a table once per window and the page asks for it three times (to show it, to
+    sort it, to look for its outliers), at about half a second a subject. Each test has an app of
+    its own, so none starts with another's table."""
+
+    @pytest.fixture
+    def builds(self, monkeypatch):
+        """`build_cohort_table` as the routes call it, recording the parameters of each call."""
+        calls = []
+        real = cohort_routes.build_cohort_table
+
+        def counted(*args, **kwargs):
+            calls.append(args[1])
+            return real(*args, **kwargs)
+
+        monkeypatch.setattr(cohort_routes, "build_cohort_table", counted)
+        return calls
+
+    @pytest.fixture
+    def client(self, four):
+        with TestClient(create_app(four)) as client:
+            yield client
+
+    def test_sorting_and_looking_for_outliers_use_the_table_already_built(self, client, builds):
+        for params in ({}, {"sort": "sessions"}, {"sort": "heartbeats"}):
+            assert get(client, **params).status_code == 200
+        assert get(client, "/api/cohort/outliers").status_code == 200
+        assert get(client, "/api/cohort/outliers", z_limit=2).status_code == 200
+        assert len(builds) == 1
+
+    def test_another_window_zone_scope_or_threshold_is_another_table(self, client, builds):
+        for params in ({}, {"since": 1}, {"until": 2e9}, {"tz": "Asia/Kolkata"}):
+            get(client, **params)
+        get(client, scope="coding_only")
+        get(client, threshold=60)
+        assert len(builds) == 6
+
+    def test_a_bad_scope_keeps_nothing(self, client, builds):
+        assert get(client, scope="nope").status_code == 400
+        assert get(client, scope="nope").status_code == 400
+        assert get(client).status_code == 200
+        assert get(client).status_code == 200
+        assert len(builds) == 3  # the bad scope twice, the good one once
+
+    def test_each_app_has_its_own_tables(self, four, builds):
+        for _ in range(2):
+            with TestClient(create_app(four)) as client:
+                get(client)
+        assert len(builds) == 2
+
+    def test_the_table_kept_is_the_table_a_fresh_one_would_be(self, client, four):
+        first, second = get(client).json(), get(client).json()
+        assert first == second
+        with TestClient(create_app(four)) as fresh:
+            assert get(fresh).json() == first
+
+
 class TestOutliersRefusals:
     path = "/api/cohort/outliers"
 

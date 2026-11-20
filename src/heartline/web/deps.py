@@ -6,6 +6,8 @@ from typing import Annotated
 import duckdb
 from fastapi import Depends, Request
 
+from heartline.web.tables import TableCache
+
 
 def cursor(request: Request) -> Iterator[duckdb.DuckDBPyConnection]:
     """A cursor on the app's read-only connection, closed after the request. A connection is not
@@ -19,3 +21,11 @@ def cursor(request: Request) -> Iterator[duckdb.DuckDBPyConnection]:
 
 
 Cursor = Annotated[duckdb.DuckDBPyConnection, Depends(cursor)]
+
+
+def tables(request: Request) -> TableCache:
+    """The cohort tables the app has built so far."""
+    return request.app.state.tables
+
+
+Tables = Annotated[TableCache, Depends(tables)]

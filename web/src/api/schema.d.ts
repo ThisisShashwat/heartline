@@ -230,7 +230,8 @@ export interface paths {
          * Cohort
          * @description What `heartline cohort table --json` prints without the feature columns, with the thresholds
          *     and flag settings the flags have by default (the API has no `heartline.toml`). Each subject
-         *     costs about half a second.
+         *     costs about half a second the first time a window is asked for, and nothing after that: the
+         *     app keeps the last few tables, and `sort` only puts the rows in order.
          */
         get: operations["cohort"];
         put?: never;
@@ -251,9 +252,9 @@ export interface paths {
         /**
          * Cohort Outliers
          * @description What `heartline cohort outliers --json` prints, over the table `/api/cohort` has (no
-         *     feature columns). A cohort of none or one subject is a 400, and fewer than 8 subjects with a
-         *     value say nothing about what is usual, so the answer gives each column's spread and no outlier
-         *     (`note` says so).
+         *     feature columns, and the same table when the window is the same). A cohort of none or one
+         *     subject is a 400, and fewer than 8 subjects with a value say nothing about what is usual, so
+         *     the answer gives each column's spread and no outlier (`note` says so).
          */
         get: operations["cohort_outliers"];
         put?: never;
