@@ -17,6 +17,7 @@ few non-ASCII letters (the Kelvin sign matches `k`).
 
 import re
 from dataclasses import dataclass
+from functools import lru_cache
 
 FAILED = "failed to parse user agent string"
 
@@ -831,13 +832,28 @@ def parse(user_agent: str | None, category: object = None) -> ParsedAgent:
 
     `err` is set when the editor could not be told. Like upstream, an unexpected failure inside the
     parser is reported as a failed parse and never raised.
+
+    A file has a few dozen distinct user agents and millions of rows, and parsing one takes about
+    0.7 ms, so a result is kept for the last `PARSE_CACHE` pairs of user agent and category (T076:
+    1 million rows took 6 minutes, 90 percent of it here). A category that is not text is not a
+    key, because it may not be hashable, and is parsed each time.
     """
     if blank(user_agent):
         return ParsedAgent("", "", None, FAILED)
+    if category is None or isinstance(category, str):
+        return _parse_kept(user_agent, category)
+    return _parse_guarded(user_agent, category)
+
+
+def _parse_guarded(user_agent: str, category: object) -> ParsedAgent:
     try:
         return parse_unguarded(user_agent, category)
     except Exception:  # upstream's `rescue => e`
         return ParsedAgent("", "", None, FAILED)
+
+
+PARSE_CACHE = 4096
+_parse_kept = lru_cache(maxsize=PARSE_CACHE)(_parse_guarded)
 
 
 def parse_unguarded(user_agent: str, category: object) -> ParsedAgent:

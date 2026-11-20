@@ -9,6 +9,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from heartline.ingest import useragent
 from heartline.ingest.useragent import (
     FAILED,
     decorator_product,
@@ -443,3 +444,56 @@ def check_result(result):
     assert result.err in (None, FAILED)
     if result.err:
         assert (result.editor, result.ai_model) == ("", None)
+
+
+# `parse` keeps what it found for the last 4,096 pairs of user agent and category (T076): a file has
+# a few dozen distinct user agents, and parsing one takes about 0.7 ms.
+CLAUDE = f"{CLI} (linux-6.8.0-amd64) go1.25.0 opus/4-5 claude-code/2.1.5 claude-code-wakatime/4.1.0"
+
+
+@given(
+    tokens=st.lists(st.sampled_from(TOKENS), max_size=9),
+    text=st.text(max_size=60),
+    category=st.sampled_from(CATEGORIES),
+)
+def test_what_is_kept_is_what_the_parser_found(tokens, text, category):
+    for agent in (" ".join(tokens), text):
+        found = useragent._parse_guarded(agent, category)
+        assert parse(agent, category) == found  # the first call parses
+        assert parse(agent, category) == found  # the second is the kept one
+
+
+def test_the_category_is_part_of_what_is_kept():
+    # The same text is the editor `claude-code` with a model in `ai coding` and `opus` in `coding`,
+    # so one kept result must not serve the other category.
+    for category, expected in [(AI, "claude-code"), ("coding", "opus"), (AI, "claude-code")]:
+        assert parse(CLAUDE, category).editor == expected
+    assert parse(CLAUDE, AI).ai_model == "opus/4-5"
+    assert parse(CLAUDE, "coding").ai_model is None
+
+
+def test_an_agent_that_repeats_is_parsed_once(monkeypatch):
+    calls = []
+    real = useragent.parse_unguarded
+    monkeypatch.setattr(
+        useragent,
+        "parse_unguarded",
+        lambda text, category: calls.append(text) or real(text, category),
+    )
+    useragent._parse_kept.cache_clear()
+    for _ in range(5):
+        parse(CLAUDE, AI)
+    assert calls == [CLAUDE]
+    parse(CLAUDE + " extra", AI)
+    parse(CLAUDE, "coding")
+    assert len(calls) == 3
+
+
+@pytest.mark.parametrize("category", [["ai coding"], {"a": 1}, 5, True])
+def test_a_category_that_is_not_text_is_parsed_and_not_kept(category):
+    # A list cannot be a key. The row is rejected or derived like any other, not a TypeError.
+    assert parse(CLAUDE, category) == useragent._parse_guarded(CLAUDE, category)
+
+
+def test_the_kept_results_are_bounded():
+    assert useragent._parse_kept.cache_info().maxsize == useragent.PARSE_CACHE == 4096
