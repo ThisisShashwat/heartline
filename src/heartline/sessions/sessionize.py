@@ -9,14 +9,18 @@ where one stint of work ends and the next begins (decisions.md says why 15 minut
 """
 
 import math
+from collections.abc import Iterator
+from contextlib import contextmanager
 from importlib.resources import files
 
 import duckdb
 
 from heartline.durations.base import EngineParams
+from heartline.durations.report import temp_table
 from heartline.durations.scoped import double, scoped_rows
 
 DEFAULT_THRESHOLD_S = 900.0
+SESSIONIZED = "heartline_sessionized"
 
 
 def sessionize_sql(
@@ -42,6 +46,20 @@ def sessionize(
     exactly `threshold_s` stays in the session.
     """
     return con.sql(sessionize_sql(relation, params, threshold_s))
+
+
+@contextmanager
+def sessionized(
+    con: duckdb.DuckDBPyConnection,
+    relation: str,
+    params: EngineParams,
+    threshold_s: float = DEFAULT_THRESHOLD_S,
+) -> Iterator[str]:
+    """The name of a temporary table with `sessionize`'s rows, for a caller that reads them more
+    than once: the heartbeats are sorted and numbered once and not at every read (T050a). The
+    table is dropped when the block ends, and a block must not be nested in another."""
+    with temp_table(con, SESSIONIZED, sessionize_sql(relation, params, threshold_s)) as table:
+        yield table
 
 
 def sessions(

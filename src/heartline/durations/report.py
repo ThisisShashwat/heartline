@@ -97,6 +97,22 @@ def subject_relation(con: duckdb.DuckDBPyConnection, subject: str) -> Iterator[s
         con.execute(f"DROP VIEW IF EXISTS {VIEW}")
 
 
+@contextmanager
+def temp_table(con: duckdb.DuckDBPyConnection, name: str, query: str) -> Iterator[str]:
+    """A temporary table `name` holding the rows of `query`, dropped when the block ends.
+
+    A caller that reads the same rows more than once pays for the query once. Unlike a view the
+    rows are stored, and DuckDB writes them to its temporary folder when they are past the memory
+    limit. A table of the same name is replaced, so blocks of one name must not be nested.
+    """
+    table = quote_identifier(name)
+    con.execute(f"CREATE OR REPLACE TEMP TABLE {table} AS {query}")
+    try:
+        yield name
+    finally:
+        con.execute(f"DROP TABLE IF EXISTS {table}")
+
+
 def _total(credits: duckdb.DuckDBPyRelation) -> Total:
     return Total(*credits.aggregate(f"{TOTALS}, {LOST}").fetchall()[0])
 

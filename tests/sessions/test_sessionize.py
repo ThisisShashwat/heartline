@@ -19,7 +19,7 @@ from heartline.durations.base import EngineParams
 from heartline.durations.hackatime import Hackatime
 from heartline.durations.wakatime import WakaTime
 from heartline.ingest.runner import import_file
-from heartline.sessions.sessionize import DEFAULT_THRESHOLD_S, sessionize, sessions
+from heartline.sessions.sessionize import DEFAULT_THRESHOLD_S, sessionize, sessionized, sessions
 
 ALL = EngineParams()
 EXAMPLES = Path(__file__).parents[2] / "docs" / "examples"
@@ -310,3 +310,55 @@ def test_at_the_wakatime_timeout_a_session_is_the_time_wakatime_credits(
         assert inside.get(session, 0.0) == end - start
         if session > 0:
             assert credit[first[session]] == (0.0, "dropped")
+
+
+def temp_tables(con):
+    return con.execute("SELECT table_name FROM duckdb_tables() WHERE temporary").fetchall()
+
+
+@given(rows=heartbeat_lists(), threshold=THRESHOLDS)
+def test_the_materialized_rows_are_the_rows_of_sessionize(shared, load_bare, rows, threshold):
+    # A caller that reads the sessions more than once reads them from the table; they have to be
+    # the rows, the columns and the types it would have got from `sessionize`.
+    load_bare(rows)
+    direct = sessionize(shared, BARE, ALL, threshold)
+    with sessionized(shared, BARE, ALL, threshold) as table:
+        held = shared.table(table)
+        assert held.types == direct.types
+        assert held.columns == direct.columns
+        assert held.order("time, seq").fetchall() == direct.fetchall()
+
+
+def test_the_materialized_table_is_dropped_when_the_block_ends(shared, load):
+    load(beats(0, 10, 2000))
+    with sessionized(shared, "heartbeats", ALL, 900.0) as table:
+        assert (table,) in temp_tables(shared)
+    assert temp_tables(shared) == []
+
+
+def test_the_materialized_table_is_dropped_when_the_block_fails(shared, load):
+    load(beats(0, 10, 2000))
+    with pytest.raises(ZeroDivisionError), sessionized(shared, "heartbeats", ALL, 900.0):
+        1 / 0  # noqa: B018
+    assert temp_tables(shared) == []
+
+
+@pytest.mark.parametrize("threshold", [0.0, -1.0, math.inf, math.nan])
+def test_a_threshold_that_is_refused_leaves_no_table(shared, load, threshold):
+    load(beats(0, 10))
+    with (
+        pytest.raises(ValueError, match="threshold"),
+        sessionized(shared, "heartbeats", ALL, threshold),
+    ):
+        pytest.fail("the block must not run")
+    assert temp_tables(shared) == []
+
+
+def test_a_scope_that_does_not_exist_leaves_no_table(shared, load):
+    load(beats(0, 10))
+    with (
+        pytest.raises(ValueError, match="unknown scope"),
+        sessionized(shared, "heartbeats", EngineParams(scope="nope"), 900.0),
+    ):
+        pytest.fail("the block must not run")
+    assert temp_tables(shared) == []
