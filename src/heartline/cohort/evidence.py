@@ -132,7 +132,7 @@ def _ordered(
         return sorted(found, key=lambda item: (item.label is None, item.label or "", item.subject))
     if sort in flag_ids:
         return sorted(found, key=lambda item: _by_flag(item, sort))
-    return sorted(found, key=lambda item: (-_value(item, sort), item.subject))
+    return sorted(found, key=lambda item: (-_numbers(item)[sort], item.subject))
 
 
 def _by_flag(item: SubjectEvidence, flag_id: str) -> tuple:
@@ -140,16 +140,14 @@ def _by_flag(item: SubjectEvidence, flag_id: str) -> tuple:
     return (-count.sessions, -count.rows, item.subject)
 
 
-def _value(item: SubjectEvidence, column: str) -> float:
-    """The number a flag column holds for a subject."""
+def _numbers(item: SubjectEvidence) -> dict[str, float]:
+    """The number each flag column holds for a subject, by column name."""
+    numbers: dict[str, float] = {}
     for flag_id, count in item.counts.items():
-        if column == flag_rows_name(flag_id):
-            return count.rows
-        if column == flag_sessions_name(flag_id):
-            return count.sessions
-        if column == flag_credited_name(flag_id):
-            return count.credited_s
-    raise ValueError(f"no column {column!r}")
+        numbers[flag_rows_name(flag_id)] = count.rows
+        numbers[flag_sessions_name(flag_id)] = count.sessions
+        numbers[flag_credited_name(flag_id)] = count.credited_s
+    return numbers
 
 
 def as_dict(table: EvidenceTable) -> dict:
