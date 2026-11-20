@@ -153,7 +153,7 @@ src/heartline/
   flags/             {evaluate, registry, report, thresholds}  rules/
   flags/rules/       {activity, clock, timing}
   privacy/           {export, fields, pseudonymize, salt, scan, sessions, tables, useragent}
-  report/            {build, document, format, html, limits, markdown, markup, model, prose, style, svg}
+  report/            {build, document, format, html, limits, markdown, markup, model, prose, redact, style, svg}
                      the reviewer's report as one typed object, built from the builders below it (T069), written once as a document of sentences and tables (prose, document) that two renderers format: Markdown, and one HTML file with inline SVG figures and a policy that forbids everything but its own style (html, svg, style, markup; T071)
   web/               {app, deps, frontend, models, params}  routes/  static/ (built frontend, not committed)
   web/routes/        {database, durations, features, flags, heartbeats, runs, sessions}
@@ -398,6 +398,8 @@ Gate before every commit: `uv run pytest`, `uv run ruff check .`, `uv run ruff f
 ## 9. Privacy and redaction
 
 **Threat model.** Data leaves the machine in three ways: a heartbeat or feature export shared with a reviewer or a model trainer, a dashboard screenshot, and a fixture committed to a repo. Heartline protects those three. It does not protect the local DuckDB file (it is the user's machine), and the dashboard binds to `127.0.0.1` only and has no authentication.
+
+**A report is the fourth way (T072).** `heartline report` is raw by default and says so in its first lines. With `--redact` it is built from the export read back (`report/redact.py`): the subject goes through `privacy.export` with the leak gate of the export, the file is imported into a throwaway in-memory database by the T068 reader, and `build_report` runs on that, so the report of someone who holds only the shared export is this report and there is no second code path that could name something the first did not. The strings of the finished report that the data can reach are then scanned (`FIXED` lists the fields the code alone writes; a test fails for a new text field nobody has decided), and a hit writes nothing. `docs/privacy.md` ("Reports") has the details and the one known false-positive path.
 
 **Principle: redact at the export boundary, never in place.** The database keeps raw data. Export functions read raw rows and write redacted output. The `privacy` package never issues `UPDATE` or `DELETE` on stored heartbeats.
 

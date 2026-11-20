@@ -4,7 +4,7 @@ heartline reads heartbeats, which name your projects, your files, your machines 
 
 ## What it protects, and what it does not
 
-Data leaves your machine in three ways: a **heartbeat or feature export** you share with a reviewer or a person training a model, a **screenshot of the dashboard**, and a **fixture committed to a repository**. heartline protects the first, and the second only if you do not take the screenshot of your own data: the dashboard shows what is stored, names included, and so does anything copied out of `heartline inspect`. Fixtures in this repository are synthetic and say so.
+Data leaves your machine in four ways: a **heartbeat or feature export** you share with a reviewer or a person training a model, a **report** (`heartline report`) you send to a reviewer, a **screenshot of the dashboard**, and a **fixture committed to a repository**. heartline protects the first, the second when you ask for it (`--redact`, see "Reports"), and the third only if you do not take the screenshot of your own data: the dashboard shows what is stored, names included, and so does anything copied out of `heartline inspect` and a report made without `--redact`. Fixtures in this repository are synthetic and say so.
 
 It does **not** protect the DuckDB file. The database keeps raw data on purpose (redaction happens at the export boundary, never in place, and the `privacy` package never updates or deletes a stored row), the dashboard binds to `127.0.0.1` and has no login, and `heartline serve` warns when you point it elsewhere.
 
@@ -17,6 +17,7 @@ heartline privacy init                                    # once, keeps the salt
 heartline privacy export shared.parquet --subject-label person-7 --shift-weeks 52 --whole-seconds
 heartline features export features.parquet --subject-label person-7 --shift-weeks 52
 heartline privacy scan shared.parquet --db heartline.duckdb   # a second look at the file itself
+heartline report --redact --subject-label person-7 --shift-weeks 52 --out review.md   # review.md and review.html, no names
 ```
 
 1. **Run `privacy init` once.** It writes `heartline.salt` (32 random bytes as hex) beside the database, refuses to replace one that exists, and does not open the database. Back it up somewhere private: a new salt cannot reproduce the pseudonyms of an old export.
@@ -34,6 +35,7 @@ An export that the scan objects to is not written: you get an `error:` line, no 
 - **`heartline.salt`.** Without it a pseudonym cannot be turned back into a name. With it, anyone can check a guess ("is the project `acme-billing`?") by computing its pseudonym, and project and file names are easy to guess. `privacy init` says this when it writes the file. On Windows the file mode is not enforced, so any account that can open the folder can read it. The report's `salt_id` (the first 8 hex characters of the salt's SHA-256) is safe: it only tells you whether two exports were made with the same salt.
 - **A `--raw` export.** It is the stored rows, `subject`, `dedupe_key` and every name included, and the command prints a warning for that reason. A raw feature table has the subject and the absolute times.
 - **The DuckDB file**, and any copy or backup of it. It holds raw heartbeats, the file names and SHA-256 sums of what you imported (`imports`), the rows that failed to parse with their raw text (`rejects`) and the saved runs (`runs`).
+- **A report made without `--redact`.** It is raw: project, file and machine names are in its text, and it says so in its first lines.
 - **A screenshot or copy of the dashboard or of command output** on raw data.
 
 The same salt makes the exports of one person linkable to each other, which is what you want when you send several. It also links across people: the pseudonym of a name does not depend on whose heartbeats it came from, so two subjects who worked in a project of the same name get the same pseudonym under one salt. Use a salt per audience if that matters, and look at the `salt_id` in each report.
@@ -168,6 +170,42 @@ Before an export writes anything, the redacted rows are scanned in two passes, a
 A long hex token is 32 or more hex digits and a long base64 token 40 or more characters of that alphabet. These thresholds and the 4 character minimum are judgement, not measurements: no real export was available to tune them.
 
 **What it cannot see.** A name of fewer than 4 characters. Anything in a numeric column. The user and host name are those of the machine running the export, which is not necessarily the machine the data came from. A name your `--subject-label` holds is yours, not a leak. And a false positive blocks the export, with no override.
+
+## Reports
+
+`heartline report` writes a reviewer's report as an HTML page and as Markdown. It is **raw by default**: it names the subject's projects, files and machines, and its first lines say so and say not to forward it. `heartline report --redact` writes one that can be sent.
+
+<!-- report-options:start -->
+- `--redact`: build the report from the redacted export instead of the stored rows
+- `--salt-file`: the salt, as for `privacy export`
+- `--subject-label`: the subject under a label you chose
+- `--keep-branch`: a branch name to leave as it is, repeatable
+- `--shift-weeks`: move every time by whole weeks
+- `--whole-seconds`: cut every time to a whole second
+<!-- report-options:end -->
+
+The five options after `--redact` mean what they mean for `privacy export`, and are an error without it.
+
+**How it is built.** Not by replacing names in the finished report. The subject is exported exactly as `privacy export` does it (the pseudonyms, the options and the export's own leak scan), the file is read back into a throwaway in-memory database by the importer that anyone who is sent it would use, and the report is built from that database like any other. The temporary folder is gone when the command returns. So **someone who is given only the export, runs `heartline import` on it and then `heartline report`, gets the same report**: the same two files byte for byte, less the notice at the top (`tests/commands/test_report_redacted.py` compares them), with the subject they chose in `--subject` set to the one the export wrote. Every number of it is the raw report's (`tests/report/test_redact.py`), except those of the `Source` section, which describes the one file that was read and not the files you imported.
+
+**What it checks.** The text of the finished report is then scanned with the two passes of the leak scan, against the names stored for the original subject and this computer's user and host name. Every string of the report is scanned except those that the code writes and the data cannot reach: the engines' names and descriptions, the sentences that explain a difference, the flags' registered texts, the zone, the scope, the dates and the section of what the report cannot tell you (`FIXED` in `report/redact.py`; a test fails when the report model gains a text field that nobody has decided about). One hit and nothing is written: the error names the field (`detail`, say) and the kind, never the value, and there is no override. A stored name that is also a word of those fixed sentences (a project called `heartbeats`) is not looked for, since it says nothing by appearing in one; a name that only contains such a word still is. **A false hit is possible**: a flag's detail reads "0 of 41 heartbeats that say are writes", and a stored name of four letters or more that is inside a sentence of that kind and is no word of the fixed ones stops the report.
+
+**The notice.** In place of the raw warning a redacted report opens with this one (`--shift-weeks` given, no label, only the default branches, and the salt of the examples above):
+
+<!-- notice:start -->
+> **Redacted report.** Project, file, branch and machine names are pseudonyms made with salt `630dcd29`, which is the salt's id and not the salt. Branches kept as they are: dev, develop, main, master, trunk. Every time was moved by whole weeks: the dates are not the real ones. Hours, gaps and the rhythm of the day are as they were, and can still identify a person to someone who knows their habits.
+<!-- notice:end -->
+
+It names the salt's id and each option that changes what a reader sees, and says that the times were moved and never by how many weeks.
+
+**What differs from an export.**
+
+- `--project`, `--since`, `--until` and `--as-of` are written in the stored subject's terms: a real project name and real times. The report looks the project up by its pseudonym and moves the window and the as-of time by the shift. A project that no heartbeat has is listed as unmatched by its pseudonym, and never by what you typed.
+- `--json` prints the same model a raw report has, pseudonyms in it, and no field that says it was redacted: the notice is a property of the two files.
+- The hours of the day grid are read in `--tz` after the shift, so a shift that crosses a daylight saving change moves the local hour by one, as for an export (the credit does not change).
+- The command prints, after the files, how many strings its own scan checked.
+
+**What a redacted report still says.** The credit of each engine, every gap, the sessions and their lengths, the days with work and the day by hour grid: when the person works, to the hour, in the zone you chose. A shift moves the dates and not the hours. See "What stays identifying" below, which applies to a report as it does to an export.
 
 ## What stays identifying
 

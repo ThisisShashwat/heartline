@@ -25,8 +25,14 @@ interop. Each item lands here as it is built.
   a histogram of gaps and a day by hour grid, each with a text description and its data as a table.
   The Markdown and the HTML are made from one document, so they say the same. `--project NAME` puts a
   project first, `--as-of` sets the day the streak is counted at (the last heartbeat by default), and
-  `--json` prints the data. It is raw: it names projects and files and says not to forward it. The
-  redacted mode follows.
+  `--json` prints the data. It is raw: it names projects and files and says not to forward it.
+- `heartline report --redact` (with `--salt-file`, `--subject-label`, `--keep-branch`,
+  `--shift-weeks` and `--whole-seconds`, which mean what they mean for `privacy export`) builds the
+  report from the subject's redacted export read back, scans every string of it that the data can
+  reach for the names stored for the original subject, and writes nothing when it finds one. Both
+  files open with a notice that names the salt's id and the options, never the salt or the number of
+  weeks. Someone who is given only the export and imports it makes the same report, and every number
+  is the raw report's. `docs/privacy.md` has a "Reports" section held by a test.
 
 ### Runs
 

@@ -7,12 +7,14 @@ when the code moves on without it.
 """
 
 import re
+from contextlib import closing
 from pathlib import Path
 
 import pytest
 import typer
 
 from heartline.cli import app
+from heartline.durations.base import EngineParams
 from heartline.features.groups import all_features
 from heartline.model.time import EPOCH_MAX, EPOCH_MIN
 from heartline.privacy.export import TREATMENTS
@@ -20,6 +22,10 @@ from heartline.privacy.fields import CLASSES
 from heartline.privacy.pseudonymize import DEFAULT_BRANCHES, PLAIN_EXTENSION, TAGS, Pseudonymizer
 from heartline.privacy.salt import SALT_BYTES, salt_id
 from heartline.privacy.scan import COMMON_SEGMENTS, MIN_NEEDLE, PATTERNS
+from heartline.report.build import build_report
+from heartline.report.markdown import render_markdown
+from heartline.report.prose import redacted_banner
+from report.named import stored
 
 ROOT = Path(__file__).parents[2]
 DOC = ROOT / "docs" / "privacy.md"
@@ -109,13 +115,34 @@ def test_the_allow_listed_branches_are_the_code_s():
         assert f"`{branch}`" in TEXT
 
 
+def options_of(command) -> set[str]:
+    return {opt for param in command.params for opt in param.opts}
+
+
 def option_names() -> set[str]:
     """Every option of the commands the page is about."""
     root = typer.main.get_command(app)
     commands = [root.commands["privacy"].commands[name] for name in ("init", "export", "scan")] + [
-        root.commands["features"].commands["export"]
+        root.commands["features"].commands["export"],
+        root.commands["report"],
     ]
-    return {opt for command in commands for param in command.params for opt in param.opts}
+    return set().union(*map(options_of, commands))
+
+
+def test_the_report_options_listed_are_the_commands_and_each_is_an_option_of_report():
+    lines = block("report-options").splitlines()
+    listed = [line.removeprefix("- ").split(": ")[0].strip("`") for line in lines]
+    expected = ["--redact", "--salt-file", "--subject-label", "--keep-branch"]
+    assert listed == [*expected, "--shift-weeks", "--whole-seconds"]
+    assert set(listed) <= options_of(typer.main.get_command(app).commands["report"])
+
+
+def test_the_notice_shown_is_the_one_the_code_writes():
+    banner = redacted_banner(salt_id(DEMO_SALT), DEFAULT_BRANCHES, False, True, False)
+    with closing(stored()) as con:
+        report = build_report(con, None, EngineParams())
+    written = render_markdown(report, banner).split("\n\n")[1]
+    assert block("notice").strip() == written
 
 
 def test_every_option_the_page_names_exists():
