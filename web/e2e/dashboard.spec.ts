@@ -1,5 +1,6 @@
-import { type Page, expect, test as base } from "@playwright/test";
+import { type Page, expect } from "@playwright/test";
 import { clickRun, hex, paintedRuns } from "./canvas";
+import { test } from "./fixtures";
 
 const SHOTS = "e2e-output/shots";
 
@@ -11,22 +12,6 @@ const THEMES = {
 
 /** The band of the canvas the session lane is drawn in, as a fraction of its height. */
 const SESSION_LANE: [number, number] = [0, 0.45];
-
-/** Every test fails on a script error or a console error, whatever else it checks. */
-const test = base.extend<{ errors: string[] }>({
-  errors: [
-    async ({ page }, use) => {
-      const errors: string[] = [];
-      page.on("pageerror", (error) => errors.push(error.message));
-      page.on("console", (message) => {
-        if (message.type() === "error") errors.push(message.text());
-      });
-      await use(errors);
-      expect(errors).toEqual([]);
-    },
-    { auto: true },
-  ],
-});
 
 const chartOf = (page: Page) => page.locator(".chart");
 

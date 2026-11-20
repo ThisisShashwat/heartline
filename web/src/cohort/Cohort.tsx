@@ -97,7 +97,7 @@ function Loaded({ answer, pending, sort, onSort, api, tz, onOpen }: LoadedProps)
                         </button>
                       </th>
                     ) : (
-                      <td key={c.name} className={isNumeric(c) ? "num" : undefined}>
+                      <td key={c.name} className={isNumeric(c) ? "num nowrap" : "nowrap"}>
                         {cellText(c, row[c.name], tz)}
                       </td>
                     ),

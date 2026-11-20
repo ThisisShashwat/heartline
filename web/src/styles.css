@@ -148,8 +148,8 @@ button[aria-pressed="true"] { outline: 2px solid var(--series-1); outline-offset
    head that says so has an arrow. The subject stays in view while the other columns scroll. */
 th button.sort, button.link { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; }
 th button.sort { text-decoration: underline dotted; }
-th[aria-sort="descending"] button.sort::after { content: " \25BC"; }
-th[aria-sort="ascending"] button.sort::after { content: " \25B2"; }
+th[aria-sort="descending"] button.sort::after { content: "\00a0\25BC"; }
+th[aria-sort="ascending"] button.sort::after { content: "\00a0\25B2"; }
 button.link { color: var(--series-1); text-decoration: underline; font-weight: 600; }
 .table-scroll[aria-busy="true"] { opacity: 0.6; }
 .table-scroll th:first-child { position: sticky; left: 0; background: var(--surface); }
