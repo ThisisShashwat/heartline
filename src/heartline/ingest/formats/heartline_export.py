@@ -116,7 +116,7 @@ def read_meta(path: Path) -> dict:
         return {}
     try:
         data = json.loads(report.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, RecursionError) as error:  # the last: nested very deep
         return {"export_report_error": f"{report.name}: {error}"}
     if not isinstance(data, dict):
         return {"export_report_error": f"{report.name} is not a JSON object"}

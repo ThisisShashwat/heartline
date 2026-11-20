@@ -80,8 +80,8 @@ def load_user_agents(path: str | Path) -> dict[str, UserAgent]:
     with open_dump(path) as stream:
         try:
             document = json.load(stream)
-        except json.JSONDecodeError as error:
-            raise UserAgentFileError(f"not valid JSON: {error}") from None
+        except (ValueError, RecursionError) as error:  # bad text, an integer of 5,000 digits, a
+            raise UserAgentFileError(f"not valid JSON: {error}") from None  # deeply nested value
     items = document.get("data", document) if isinstance(document, dict) else document
     items = [items] if isinstance(items, dict) else items
     if not isinstance(items, list) or not all(isinstance(i, dict) and "id" in i for i in items):

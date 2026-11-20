@@ -86,7 +86,7 @@ def _event(text: str) -> dict | None:
     try:
         event = json.loads(text)
         at = parse_timestamp(event["at"])
-    except (ValueError, KeyError, TypeError):
+    except (ValueError, KeyError, TypeError, RecursionError):  # the last: a line nested very deep
         return None
     run_id = event.get("run_id")
     if event.get("event") not in (START, END) or not isinstance(run_id, str) or not run_id:

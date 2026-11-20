@@ -7,6 +7,10 @@ from pathlib import Path
 
 import duckdb
 
+# Stored where a value is nested deeper than Python's JSON encoder goes (a `RecursionError`, which
+# only a hostile file reaches), so that the reject or the import is still recorded.
+UNSTORABLE = "nested too deeply to keep"
+
 
 def create_import(
     con: duckdb.DuckDBPyConnection,
@@ -40,10 +44,34 @@ def finish_import(
             inserted,
             duplicate,
             rejected,
-            None if meta is None else json.dumps(meta),
+            None if meta is None else _meta_text(meta),
             import_id,
         ],
     )
+
+
+def _meta_text(meta: dict) -> str:
+    """The meta as JSON, with each value that cannot be encoded replaced by `UNSTORABLE`."""
+    try:
+        return json.dumps(meta)
+    except RecursionError:
+        return json.dumps({key: _storable(value) for key, value in meta.items()})
+
+
+def _storable(value: object) -> object:
+    try:
+        json.dumps(value)
+    except RecursionError:
+        return UNSTORABLE
+    return value
+
+
+def _raw_text(raw: object) -> str:
+    """A rejected row as JSON text, or `UNSTORABLE` as JSON when it is nested too deeply."""
+    try:
+        return json.dumps(raw, default=str)
+    except RecursionError:
+        return json.dumps(UNSTORABLE)
 
 
 def record_rejects(
@@ -62,7 +90,7 @@ def record_rejects(
             import_id,
             [index for index, _, _ in rows],
             [error for _, error, _ in rows],
-            [json.dumps(raw, default=str) for _, _, raw in rows],
+            [_raw_text(raw) for _, _, raw in rows],
         ],
     )
 
