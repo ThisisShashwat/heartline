@@ -19,6 +19,7 @@ from collections.abc import Callable, Collection
 from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
+from typing import NamedTuple
 
 import duckdb
 
@@ -134,8 +135,9 @@ def export_heartbeats(
     pseudonymizer = Pseudonymizer(redaction.salt, redaction.branches)
     written = redaction.subject_label or pseudonymizer.whole("subject", subject)
     with closing(con.cursor()) as cursor:
-        _redact(cursor, subject, pseudonymizer, written, redaction)
-        columns = _column_report(cursor, _treatments(redaction))
+        query = _redaction_query(cursor, subject, pseudonymizer, written, redaction)
+        columns = _column_report(cursor, _treatments(redaction), query)  # before the table exists
+        _redact(cursor, query, redaction)
         scan = scan_redacted(cursor, REDACTED, subject, redaction)  # raises before the first byte
         rows = _write(cursor, f"SELECT * FROM {REDACTED} ORDER BY time, seq", path)
     report = {
@@ -205,14 +207,28 @@ def _export_raw(
     return Exported(subject, path, report_path, rows, False)
 
 
-def _redact(
+class RedactedRows(NamedTuple):
+    """The query that treats a subject's rows, in two halves so that it can be both stored and
+    counted: `columns` maps each exported column to its SQL expression and `source` is the `FROM`
+    and `WHERE` they read, with `h` as the stored heartbeat."""
+
+    columns: dict[str, str]
+    source: str
+
+    @property
+    def select(self) -> str:
+        return ", ".join(f"{expression} AS {column}" for column, expression in self.columns.items())
+
+
+def _redaction_query(
     cursor: duckdb.DuckDBPyConnection,
     subject: str,
     pseudonymizer: Pseudonymizer,
     written_subject: str,
     redaction: Redaction,
-) -> None:
-    """`REDACTED`, a temporary table of the subject's rows with each column treated."""
+) -> RedactedRows:
+    """Load the mapping tables (`hl_map_*`, one pseudonym for each distinct stored value) and
+    return the query that applies them to the subject's rows."""
     where = f"subject = {_literal(subject)}"
     map_values(
         cursor,
@@ -245,11 +261,11 @@ def _redact(
         "user_agent": "hl_map_user_agent.v",
     } | {column: f"hl_map_{column}.v" for column in WHOLE_VALUE_FIELDS}
     expressions |= {column: redaction.time_sql(f"h.{column}") for column in TIME_COLUMNS}
-    select = ", ".join(
-        f"{expressions.get(column, f'h.{column}')} AS {column}"
+    columns = {
+        column: expressions.get(column, f"h.{column}")
         for column, treatment in TREATMENTS.items()
         if treatment != "dropped"
-    )
+    }
     joins = " ".join(
         f"LEFT JOIN hl_map_{column} ON h.{column} = hl_map_{column}.k1"
         for column in (*WHOLE_VALUE_FIELDS, "user_agent")
@@ -257,10 +273,16 @@ def _redact(
     entity_join = "LEFT JOIN hl_map_entity ON h.entity = hl_map_entity.k1"
     entity_join += " AND h.type IS NOT DISTINCT FROM hl_map_entity.k2"
     dependencies = "SELECT map(list(k1), list(v)) AS mapping FROM hl_map_dependency"
-    cursor.execute(
-        f"CREATE TEMP TABLE {REDACTED} AS SELECT {select} FROM heartbeats h {entity_join} {joins} "
+    source = (
+        f"FROM heartbeats h {entity_join} {joins} "
         f"CROSS JOIN ({dependencies}) hl_dependencies WHERE h.{where}"
     )
+    return RedactedRows(columns, source)
+
+
+def _redact(cursor: duckdb.DuckDBPyConnection, rows: RedactedRows, redaction: Redaction) -> None:
+    """`REDACTED`, a temporary table of the subject's rows with each column treated."""
+    cursor.execute(f"CREATE TEMP TABLE {REDACTED} AS SELECT {rows.select} {rows.source}")
     if redaction.shift_weeks:
         check_times_in_band(cursor, REDACTED, TIME_COLUMNS, redaction)
 
@@ -309,19 +331,20 @@ def _treatments(redaction: Redaction) -> dict[str, str]:
 
 
 def _column_report(
-    cursor: duckdb.DuckDBPyConnection, treatments: dict[str, str]
+    cursor: duckdb.DuckDBPyConnection, treatments: dict[str, str], rows: RedactedRows
 ) -> dict[str, dict]:
     """For each exported column: its treatment, how many rows have a value, how many distinct
-    values, and how many differ from what is stored (what the treatment changed)."""
+    values, and how many differ from what is stored (what the treatment changed). Counted over the
+    query that makes the rows, in one pass: the stored table and the redacted one are never
+    joined (10 million rows against 10 million took 49 s and 2 GB more than the pass itself)."""
     columns = [column for column, treatment in treatments.items() if treatment != "dropped"]
     aggregates = []
     for column in columns:
-        aggregates += [f"count(r.{column})", f"count(DISTINCT r.{column})"]
-        changed = f"count(*) FILTER (WHERE r.{column} IS DISTINCT FROM h.{column})"
+        redacted = rows.columns[column]
+        aggregates += [f"count({redacted})", f"count(DISTINCT {redacted})"]
+        changed = f"count(*) FILTER (WHERE {redacted} IS DISTINCT FROM h.{column})"
         aggregates.append("0" if treatments[column] == "kept" else changed)
-    (row,) = cursor.execute(
-        f"SELECT {', '.join(aggregates)} FROM {REDACTED} r JOIN heartbeats h USING (seq)"
-    ).fetchall()
+    (row,) = cursor.execute(f"SELECT {', '.join(aggregates)} {rows.source}").fetchall()
     return {
         column: dict(
             zip(
