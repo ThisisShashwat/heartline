@@ -16,12 +16,17 @@ interop. Each item lands here as it is built.
   streak, projects under both attributions, sessions, gaps, flags with evidence, the credited time by
   local day and hour, and the fixed list of what a report cannot tell you. Each part equals the
   `--json` of the command that shows the same thing.
-- `heartline report --out PATH` writes the report as Markdown (a `.md` file, or `report.md` in an
-  existing folder; `--overwrite` to replace one): a summary of at most 120 words, then each part
-  opened by a plain sentence, ending with what the report cannot tell you. `--project NAME` puts a
-  project first, `--as-of` sets the day the streak is counted at (the last heartbeat by default),
-  and `--json` prints the data. It is raw: it names projects and files and says not to forward it.
-  The HTML rendering and the redacted mode follow.
+- `heartline report --out PATH` writes the report as one HTML page and as Markdown, side by side
+  (`--format html|md|both`, `both` by default; `PATH` is an existing folder, which gets `report.html`
+  and `report.md`, or a file whose name the other shares; `--overwrite` to replace; every file is
+  checked before any is written): a summary of at most 120 words, then each part opened by a plain
+  sentence, ending with what the report cannot tell you. The HTML is one file with no script and
+  nothing fetched, in light, dark and print styles, with a bar of what each engine credits and loses,
+  a histogram of gaps and a day by hour grid, each with a text description and its data as a table.
+  The Markdown and the HTML are made from one document, so they say the same. `--project NAME` puts a
+  project first, `--as-of` sets the day the streak is counted at (the last heartbeat by default), and
+  `--json` prints the data. It is raw: it names projects and files and says not to forward it. The
+  redacted mode follows.
 
 ### Runs
 

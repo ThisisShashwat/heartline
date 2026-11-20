@@ -29,6 +29,8 @@ Read these in order to get caught up:
 
 24. [phase2.md](phase2.md): the plan for milestones 10 to 14 (a reviewer report, hardening, cohort analysis, a detector baseline, interop and accessibility): who hits what first, what changed from the scheduler's proposal and why, the risks and the questions for the author. Written by run 019. The items are in [backlog.md](backlog.md) from T067 on.
 
+25. [transcript-check.md](transcript-check.md): the scheduler's first run of heartline on this repository's own transcripts (2026-11-20): the predicted Hackatime credit of each run, 82 percent of 21 hours, and how to read it. A prediction, not a comparison with observed data. Added by the scheduler; indexed by run 021.
+
 The documentation site is built from this folder with `uv run sphinx-build -W --keep-going -b html docs site` (T063, decisions.md). `index.md` is its home page and holds the table of contents; this file is the same list in reading order, for GitHub, and a test fails when a page is in neither.
 
 Ground truth for the dataset:

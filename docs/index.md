@@ -61,6 +61,7 @@ README
 releasing
 changelog
 phase2
+transcript-check
 backlog
 worklog
 scheduling

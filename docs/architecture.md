@@ -154,7 +154,7 @@ src/heartline/
   flags/rules/       {activity, clock, timing}
   privacy/           {export, fields, pseudonymize, salt, scan, sessions, tables, useragent}
   report/            {build, document, format, html, limits, markdown, markup, model, prose, style, svg}
-                     the reviewer's report as one typed object, built from the builders below it (T069)
+                     the reviewer's report as one typed object, built from the builders below it (T069), written once as a document of sentences and tables (prose, document) that two renderers format: Markdown, and one HTML file with inline SVG figures and a policy that forbids everything but its own style (html, svg, style, markup; T071)
   web/               {app, deps, frontend, models, params}  routes/  static/ (built frontend, not committed)
   web/routes/        {database, durations, features, flags, heartbeats, runs, sessions}
 web/                 frontend source (Vite, React, TypeScript), repo root, outside the Python package
