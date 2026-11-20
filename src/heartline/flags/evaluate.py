@@ -5,7 +5,8 @@ Every flag reads the same input, `flag_rows`: the heartbeats the scope and windo
 SQL returns, counted in full and fetched in time order up to a limit.
 """
 
-from collections.abc import Callable, Iterator, Mapping
+import re
+from collections.abc import Callable, Collection, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 
@@ -57,15 +58,18 @@ def flag_rows(
     params: EngineParams,
     threshold_s: float = DEFAULT_THRESHOLD_S,
     sessions: bool = False,
+    stored: Collection[str] | None = None,
 ) -> str:
     """The input of a flag as a parenthesised SELECT: the rows of `relation` that the scope and
     window of `params` leave, and `imported_at_s`. With `sessions` each row also has the
-    sessionizer's `session`, `gap_s` and `starts` at `threshold_s`.
+    sessionizer's `session`, `gap_s` and `starts` at `threshold_s`. `stored` names the stored
+    columns to keep, all of them when None.
 
     Raises ValueError for a scope that does not exist or a threshold that is not positive.
     """
     plain = replace(params, group_by=(), timeout_s=None)
-    columns = "h.*, epoch(i.imported_at) AS imported_at_s"
+    kept = "h.*" if stored is None else ", ".join(f"h.{quote_identifier(c)}" for c in stored)
+    columns = f"{kept}, epoch(i.imported_at) AS imported_at_s"
     joins = "LEFT JOIN imports AS i ON i.id = h.import_id"
     if sessions:
         members = sessionize_sql(relation, plain, threshold_s)
@@ -124,13 +128,24 @@ def _inputs(
     A lone flag reads straight from the heartbeats. Several flags, one of them about sessions, read
     one temporary table made once, with the sessionizer's columns that a flag which does not need
     them ignores: each session flag used to sessionize the whole subject again, 11 to 20 s each at
-    10 million heartbeats (T076).
+    10 million heartbeats (T076). The table keeps only the stored columns that a flag's SQL names:
+    all 36 of them took 5 GB to build at 10 million heartbeats, and the flags name 10.
     """
     if len(flags) < 2 or not any(flag.sessions for flag in flags):
         yield lambda flag: flag_rows(relation, params, threshold_s, flag.sessions)
         return
-    with temp_table(con, SHARED_ROWS, flag_rows(relation, params, threshold_s, True)) as table:
+    named = stored_columns_named(flags, con.table(relation).columns)
+    rows = flag_rows(relation, params, threshold_s, True, named)
+    with temp_table(con, SHARED_ROWS, rows) as table:
         yield lambda flag: quote_identifier(table)
+
+
+def stored_columns_named(flags: list[Flag], stored: list[str]) -> list[str]:
+    """The columns in `stored`, in their order, that the SQL of any of `flags` has as a word, and
+    `seq` and `time`, which every piece of evidence is made of. A column named only in a comment is
+    kept too: a column that a flag needs and this misses is a binder error, never a wrong answer."""
+    words = set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", " ".join(flag.sql for flag in flags)))
+    return [column for column in stored if column in words or column in ("seq", "time")]
 
 
 def _evaluate(

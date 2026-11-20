@@ -17,7 +17,7 @@ from flags.evaluation import T
 from heartline.durations.base import EngineParams
 from heartline.flags import evaluate
 from heartline.flags.evaluate import build_flag_report
-from heartline.flags.rules import all_flags
+from heartline.flags.rules import all_flags, get_flag
 
 SECOND_SESSION = T + 590 + 2000
 
@@ -110,3 +110,39 @@ def test_the_rows_are_made_once_and_only_when_flags_share_them(con, store, made,
     put_two_sessions(store)
     together(con, ids)
     assert made == [evaluate.SHARED_ROWS] * tables
+
+
+STORED = ["seq", "time", "entity", "user_agent", "ai_model", "created_at", "is_write", "branch"]
+
+
+def test_the_shared_table_keeps_the_stored_columns_a_flag_names_and_seq_and_time():
+    flags = [get_flag("future_time"), get_flag("write_ratio_extreme")]
+    named = evaluate.stored_columns_named(flags, STORED)
+    # future_time reads created_at, write_ratio_extreme reads is_write; nothing else is named.
+    assert named == ["seq", "time", "created_at", "is_write"]
+
+
+def test_a_column_that_is_named_by_one_flag_only_is_kept_for_all(con):
+    flags = [get_flag("future_time"), get_flag("single_entity_loop")]
+    assert "entity" in evaluate.stored_columns_named(flags, STORED)
+    assert "entity" not in evaluate.stored_columns_named(flags[:1], STORED)
+
+
+def test_the_shared_query_names_the_kept_columns_and_not_the_rest(con, store, monkeypatch):
+    # The table that made 10 million heartbeats peak at 5 GB had every stored column, and the flags
+    # name 10 of 36 (T076). The SQL given to `temp_table` has the kept ones and not the others.
+    put_two_sessions(store)
+    queries = []
+    real = evaluate.temp_table
+
+    def spy(con, name, query):
+        queries.append(query)
+        return real(con, name, query)
+
+    monkeypatch.setattr(evaluate, "temp_table", spy)
+    together(con)
+    (query,) = queries
+    assert 'h."entity"' in query
+    assert 'h."user_agent"' not in query
+    assert 'h."dedupe_key"' not in query
+    assert "h.*" not in query
