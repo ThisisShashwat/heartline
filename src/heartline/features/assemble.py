@@ -36,6 +36,7 @@ from heartline.sessions.sessionize import DEFAULT_THRESHOLD_S, sessionize
 
 SLICE_HEARTBEATS = 500_000  # about how many heartbeats `chunked_feature_table` computes at once
 ROWS_TABLE = "heartline_feature_rows"
+TIMELINE_STORED = ("seq", "time")  # the stored columns `_timeline` has itself
 RESULT_TABLE = "heartline_feature_table"
 
 # The columns `feature_table` puts in front of the features. None of them is a feature: a model
@@ -82,6 +83,16 @@ def _stored_rows(
     stored = con.sql(f"SELECT * FROM {quote_identifier(relation)}").set_alias("h")
     kept = "h.*" if only is None else ", ".join(f"h.{quote_identifier(c)}" for c in only)
     rows = members.join(stored, "m.seq = h.seq").project(f"m.session, m.gap_s, m.starts, {kept}")
+    return _credited(con, relation, plain, rows)
+
+
+def _credited(
+    con: duckdb.DuckDBPyConnection,
+    relation: str,
+    plain: EngineParams,
+    rows: duckdb.DuckDBPyRelation,
+) -> duckdb.DuckDBPyRelation:
+    """`rows` (which have a `seq`) with each engine's `credit_<engine>` joined on."""
     for engine in ENGINES.values():
         column = credit_column(engine.name)
         credit = engine.credits(con, relation, plain).project(
@@ -92,6 +103,26 @@ def _stored_rows(
             f"* EXCLUDE (credit_seq, {column}), coalesce({column}, 0.0) AS {column}"
         )
     return rows
+
+
+def _timeline(
+    con: duckdb.DuckDBPyConnection, relation: str, plain: EngineParams, threshold_s: float
+) -> duckdb.DuckDBPyRelation:
+    """A row per heartbeat with only the numbers that cannot be cut by session: `seq`, `time`,
+    `session`, `gap_s`, `starts` and each engine's credit. No stored column is in it, so it is
+    narrow, and `_with_stored` adds the others to the part of it one slice reads (T076a)."""
+    members = sessionize(con, relation, plain, threshold_s)
+    return _credited(con, relation, plain, members)
+
+
+def _with_stored(
+    rows: duckdb.DuckDBPyRelation, stored: duckdb.DuckDBPyRelation, named: list[str]
+) -> duckdb.DuckDBPyRelation:
+    """The rows of `_timeline` with the stored columns in `named` (except the two it has) joined
+    on by `seq`: the columns `_stored_rows` gives, in another order."""
+    others = ", ".join(f"h.{quote_identifier(c)}" for c in named if c not in TIMELINE_STORED)
+    joined = rows.set_alias("m").join(stored.set_alias("h"), "m.seq = h.seq")
+    return joined.project(f"m.*, {others}" if others else "m.*")
 
 
 def _within(
@@ -186,21 +217,29 @@ def chunked_feature_table(
     into a temporary table that is dropped when the block ends (T076).
 
     A feature is an aggregate over one session, and every window of the input columns stays inside
-    one, so a slice gives the rows `feature_table` gives for its sessions. The per-heartbeat
-    columns are built once, into a temporary table, and each slice of about `SLICE_HEARTBEATS`
-    heartbeats sorts and windows only its own: memory follows the slice and not the subject, where
-    one query over 10 million heartbeats ran out of memory after five minutes.
+    one, so a slice gives the rows `feature_table` gives for its sessions. What cannot be cut by
+    session is built once, into a temporary table: `_timeline`, the sessionizer's columns and each
+    engine's credit, all numbers. Each slice of about `SLICE_HEARTBEATS` heartbeats then joins on
+    the stored columns the features name (the heartbeats are read for them a slice at a time) and
+    sorts and windows only its own, so the memory follows the slice and not the subject. One query
+    over 10 million heartbeats ran out of memory after five minutes (T076); a timeline that also
+    held the stored columns needed 3 to 4 GB; this one finishes inside 1 GB (T076a).
     """
     check_zone(params.tz)
     plain = replace(params, group_by=(), timeout_s=None)
     named = _columns_named(features, con.table(relation).columns)
-    stored = _stored_rows(con, relation, plain, threshold_s, named)
-    with temp_table(con, ROWS_TABLE, stored.sql_query()) as rows_name:
-        rows = con.table(rows_name)
-        empty = _table(rows.filter("false"), subject, params, features)
-        with temp_table(con, RESULT_TABLE, empty.sql_query()) as result:
-            for first, last in _slices(con, rows_name, SLICE_HEARTBEATS):
-                part = _table(_within(rows, (first, last)), subject, params, features)
+    stored = con.sql(f"SELECT * FROM {quote_identifier(relation)}")
+    with temp_table(
+        con, ROWS_TABLE, _timeline(con, relation, plain, threshold_s).sql_query()
+    ) as name:
+        rows = con.table(name)
+
+        def table_of(part: duckdb.DuckDBPyRelation) -> duckdb.DuckDBPyRelation:
+            return _table(_with_stored(part, stored, named), subject, params, features)
+
+        with temp_table(con, RESULT_TABLE, table_of(rows.filter("false")).sql_query()) as result:
+            for first, last in _slices(con, name, SLICE_HEARTBEATS):
+                part = table_of(_within(rows, (first, last)))
                 con.execute(f"INSERT INTO {quote_identifier(result)} {part.sql_query()}")
             yield con.table(result).order("session_id")
 

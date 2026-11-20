@@ -150,9 +150,11 @@ def test_one_session_is_the_row_of_the_whole_table(stored):
     assert_tables_agree((columns, got), (columns, want))
 
 
-def test_the_per_heartbeat_table_keeps_the_stored_columns_the_features_name(stored, monkeypatch):
-    # With all 36 stored columns it made a 10 million heartbeat subject peak at 6 GB, and the
-    # features name 11 (T076). The SQL given to `temp_table` has those and not the rest.
+def test_the_table_made_once_holds_numbers_and_no_stored_column(stored, monkeypatch):
+    # With all 36 stored columns it made a 10 million heartbeat subject peak at 6 GB, with the 11
+    # the features name it still needed 3 to 4 GB (T076), and with numbers only the same subject
+    # runs inside 1 GB (T076a). The SQL given to `temp_table` first is the timeline: the
+    # sessionizer's columns and the credits, and no stored column but `seq` and `time`.
     queries = []
     real = assemble.temp_table
 
@@ -163,11 +165,51 @@ def test_the_per_heartbeat_table_keeps_the_stored_columns_the_features_name(stor
     monkeypatch.setattr(assemble, "temp_table", spy)
     chunked(stored)
     rows_query = queries[0]
-    assert 'h."entity"' in rows_query
-    assert 'h."ai_input_tokens"' in rows_query
-    assert 'h."user_agent"' not in rows_query
-    assert 'h."dedupe_key"' not in rows_query
+    assert "credit_hackatime" in rows_query
+    assert "credit_wakapi" in rows_query
+    for column in ("entity", "project", "ai_input_tokens", "user_agent", "dedupe_key"):
+        assert f'"{column}"' not in rows_query
     assert "h.*" not in rows_query
+
+
+def test_a_slice_joins_only_the_stored_columns_the_features_name(stored, monkeypatch):
+    # The stored columns come from the heartbeats a slice at a time: the 11 the features name,
+    # not the 36 stored, and the same ones for every slice.
+    monkeypatch.setattr(assemble, "SLICE_HEARTBEATS", 13)
+    joined = []
+    real = assemble._with_stored
+
+    def spy(rows, stored_rows, named):
+        joined.append(named)
+        return real(rows, stored_rows, named)
+
+    monkeypatch.setattr(assemble, "_with_stored", spy)
+    chunked(stored)
+    assert len(joined) > 2  # the empty table's and then one for each slice
+    assert all(named == joined[0] for named in joined)
+    assert {"entity", "ai_input_tokens"} <= set(joined[0])
+    assert not {"user_agent", "dedupe_key"} & set(joined[0])
+    assert len(joined[0]) < 36
+
+
+def test_the_timeline_with_its_stored_columns_is_the_stored_rows(stored):
+    # `_stored_rows` is the one query the lazy table reads; the slices read the timeline and join
+    # the stored columns on, which must give the same rows (the columns are in another order).
+    plain = EngineParams()
+    with subject_relation(stored, "me") as relation:
+        named = assemble._columns_named(all_features(), stored.table(relation).columns)
+        whole = assemble._stored_rows(stored, relation, plain, 900.0, named)
+        joined = assemble._with_stored(
+            assemble._timeline(stored, relation, plain, 900.0),
+            stored.sql(f"SELECT * FROM {relation}"),
+            named,
+        )
+        columns = sorted(whole.columns)
+        assert sorted(joined.columns) == columns
+        project = ", ".join(f'"{column}"' for column in columns)
+        assert joined.project(project).order("seq").fetchall() == (
+            whole.project(project).order("seq").fetchall()
+        )
 
 
 def test_the_columns_named_are_in_the_order_stored_and_always_have_seq_and_time():
