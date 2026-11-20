@@ -73,9 +73,7 @@ def flags(
         raise ValueError("choose one of --json and --markdown")
     check_zone(tz)
     settings = thresholds_for(config)
-    if threshold is None:
-        configured = settings.session_threshold_s
-        threshold = DEFAULT_THRESHOLD_S if configured is None else configured
+    threshold = settings.threshold(threshold)
     params = EngineParams(tz=tz, window=window(since, until, tz), scope=scope)
     with open_readonly(db) as con:
         report = build_flag_report(

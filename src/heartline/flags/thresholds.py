@@ -17,6 +17,8 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from heartline.sessions.sessionize import DEFAULT_THRESHOLD_S
+
 DEFAULT_FILE = Path("heartline.toml")
 
 
@@ -25,6 +27,12 @@ class Thresholds:
     # flag id -> parameter -> value
     flags: dict[str, dict[str, float]] = field(default_factory=dict)
     session_threshold_s: float | None = None
+
+    def threshold(self, asked: float | None) -> float:
+        """The gap that ends a session: the one asked for, else the file's, else the default."""
+        if asked is not None:
+            return asked
+        return DEFAULT_THRESHOLD_S if self.session_threshold_s is None else self.session_threshold_s
 
 
 def thresholds_for(config: Path | None) -> Thresholds:

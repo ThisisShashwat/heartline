@@ -43,7 +43,6 @@ from heartline.report.markdown import render_markdown
 from heartline.report.model import as_dict
 from heartline.report.prose import RAW
 from heartline.report.redact import notice, redacted_report
-from heartline.sessions.sessionize import DEFAULT_THRESHOLD_S
 
 FORMATS = ("html", "md", "both")
 STEM = "report"
@@ -129,9 +128,7 @@ def report(
     )
     check_zone(tz)
     settings = thresholds_for(config)
-    if threshold is None:
-        configured = settings.session_threshold_s
-        threshold = DEFAULT_THRESHOLD_S if configured is None else configured
+    threshold = settings.threshold(threshold)
     targets = {} if out is None else destinations(out, fmt, overwrite)
     params = EngineParams(tz=tz, window=window(since, until, tz), scope=scope)
     moment = None if as_of is None else bound(as_of, tz, "--as-of")

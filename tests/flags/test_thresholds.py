@@ -35,6 +35,13 @@ max_cv = 0.05
     )
 
 
+def test_the_session_threshold_asked_for_beats_the_files_which_beats_the_default():
+    assert Thresholds().threshold(None) == 900.0
+    assert Thresholds(session_threshold_s=450.0).threshold(None) == 450.0
+    assert Thresholds(session_threshold_s=450.0).threshold(60.0) == 60.0
+    assert Thresholds().threshold(60.0) == 60.0
+
+
 def test_an_empty_file_sets_nothing(tmp_path):
     assert load_thresholds(write(tmp_path, "")) == Thresholds({}, None)
 
