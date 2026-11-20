@@ -13,7 +13,8 @@ must not be shared. `rewrite` is how the redacting export gets between the table
 """
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -23,7 +24,7 @@ from heartline import __version__
 from heartline.durations.base import EngineParams
 from heartline.durations.report import resolve_subject, subject_relation
 from heartline.durations.scoped import text
-from heartline.features.assemble import feature_table
+from heartline.features.assemble import chunked_feature_table
 from heartline.features.groups import all_columns, all_features
 from heartline.features.labels import RunWindow, labelled_table
 from heartline.features.registry import Feature, fingerprint
@@ -73,16 +74,35 @@ def export_features(
     check_threshold(threshold_s)
     subject = resolve_subject(con, subject)
     version = fingerprint(features, all_columns())
-    with subject_relation(con, subject) as relation:
-        if windows is None:
-            table = feature_table(con, relation, subject, params, features, threshold_s)
-        else:
-            table = labelled_table(con, relation, subject, params, features, windows, threshold_s)
+    with (
+        subject_relation(con, subject) as relation,
+        _table(con, relation, subject, params, features, windows, threshold_s) as table,
+    ):
         query = table.sql_query() if rewrite is None else rewrite(con, subject, table.sql_query())
         options = _options(version, features, params, threshold_s)
         copy = f"COPY ({query}) TO {text(path.as_posix())} {options}"
         ((rows,),) = con.execute(copy).fetchall()
     return Exported(subject, path, rows, len(features), version)
+
+
+@contextmanager
+def _table(
+    con: duckdb.DuckDBPyConnection,
+    relation: str,
+    subject: str,
+    params: EngineParams,
+    features: list[Feature],
+    windows: list[RunWindow] | None,
+    threshold_s: float,
+) -> Iterator[duckdb.DuckDBPyRelation]:
+    """The table to write. The sessions of a whole subject are computed in slices, so that memory
+    follows the slice and not the heartbeats (T076); the sessions inside each run's window are
+    few and `labelled_table` stays one query."""
+    if windows is None:
+        with chunked_feature_table(con, relation, subject, params, features, threshold_s) as table:
+            yield table
+    else:
+        yield labelled_table(con, relation, subject, params, features, windows, threshold_s)
 
 
 def _options(

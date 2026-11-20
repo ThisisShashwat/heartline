@@ -20,8 +20,11 @@ def features(cur: Cursor, query: FeaturesParams) -> SessionFeatures:
     listed = all_features()
     subject = resolve_subject(cur, query.subject)
     with subject_relation(cur, subject) as relation:
-        found = session_features(cur, relation, query.engine_params(), listed, query.threshold)
-        rows = found.filter(f"session = {query.session}").fetchall()
+        wanted = (query.session, query.session)  # cut before the windows: see `feature_rows`
+        found = session_features(
+            cur, relation, query.engine_params(), listed, query.threshold, sessions=wanted
+        )
+        rows = found.fetchall()
     if not rows:
         raise ValueError(
             f"subject {subject!r} has no session {query.session} at a threshold of "

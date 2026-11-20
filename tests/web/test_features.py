@@ -30,6 +30,7 @@ from heartline.features.export import export_features
 from heartline.features.groups import all_columns, all_features
 from heartline.features.registry import fingerprint
 from heartline.store.connect import connect
+from heartline.web.routes import features as route
 
 START = 1699952400.0
 
@@ -101,6 +102,21 @@ class TestTheFeaturesOfASession:
     def test_the_last_session_of_the_subject_is_found_by_its_number(self, demo_client):
         assert values(demo_client, session=1)["heartbeats"] == 3
         assert values(demo_client, session=1)["write_ratio"] == pytest.approx(1 / 3)
+
+    def test_only_the_session_asked_for_is_computed(self, demo_client, monkeypatch):
+        # A filter on the output of a window is not taken below it, so asking for one session
+        # computed every one (it ran out of memory on 10 million heartbeats, T076): the route cuts
+        # the sessions before the windows and the answer is the same.
+        asked = []
+        real = route.session_features
+
+        def spy(*args, **kwargs):
+            asked.append(kwargs.get("sessions"))
+            return real(*args, **kwargs)
+
+        monkeypatch.setattr(route, "session_features", spy)
+        assert values(demo_client, session=2)["heartbeats"] == 2
+        assert asked == [(2, 2)]
 
 
 class TestWhatChangesTheAnswer:

@@ -24,6 +24,7 @@ from factories import heartbeat
 from features.evaluation import NINE
 from heartline import __version__
 from heartline.durations.base import EngineParams
+from heartline.features import assemble
 from heartline.features.assemble import META_COLUMNS
 from heartline.features.export import export_features
 from heartline.features.groups import all_columns, all_features, timing
@@ -180,3 +181,19 @@ def test_a_missing_directory_is_refused(stored, tmp_path):
 def test_the_only_subject_is_used_when_none_is_named(stored, tmp_path):
     done = export_features(stored, None, tmp_path / "f.parquet", EngineParams())
     assert done.subject == "me"
+
+
+def test_a_file_written_in_slices_of_one_session_is_the_same_file(
+    stored, tmp_path, monkeypatch, exported
+):
+    # The export computes a subject's sessions a slice at a time (T076); a slice of one heartbeat
+    # puts each of the two sessions in a slice of its own.
+    monkeypatch.setattr(assemble, "SLICE_HEARTBEATS", 1)
+    cut, real = [], assemble._slices
+    monkeypatch.setattr(assemble, "_slices", lambda *args: cut.append(real(*args)) or cut[-1])
+    path = tmp_path / "sliced.parquet"
+    export_features(stored, "me", path, EngineParams())
+    assert cut == [[(0, 0), (1, 1)]]
+    _, names, types, rows, meta = exported
+    assert read(path.as_posix()) == (names, types, rows, meta)
+    assert stored.execute("SELECT count(*) FROM duckdb_tables() WHERE temporary").fetchone() == (0,)
