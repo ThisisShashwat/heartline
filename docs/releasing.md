@@ -98,7 +98,13 @@ The suite runs in parallel and has two Hypothesis profiles (T096, run 028). Whic
 - **The machine decides the clock.** Timings here swing by a factor of 2 or more with whatever else the
   machine is doing (Windows Defender, drivers): a fixed pure Python loop of 30 million additions took
   6.9 s in the quiet hours of run 028 and 16 s in the slow ones. Compare two runs only with that loop
-  timed beside them, before and after.
+  timed beside them, before and after. **The loop alone is not enough** (run 029): it read 7.1 and
+  6.1 s around a suite that took 1,298 s, where run 028's took 1,081 s with the loop at 6.6 and
+  6.8 s, because a test run is two processes and file work, which the loop does not measure. Use
+  `uv run python scripts/clock_probe.py` (the loop, small files and DuckDB files, each alone and two
+  at once); on this machine a second process added between almost nothing and two thirds of a core, and
+  DuckDB file work (a checkpoint waits for the disk) slowed 1.5 to 3 times. To judge a change to one
+  test file, run the file alone with `-n0` before and after, twice, and quote the probe beside each.
 
 ### The coverage gate
 
