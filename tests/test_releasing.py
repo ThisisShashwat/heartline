@@ -46,9 +46,15 @@ class TestTheChecklist:
     def test_every_gate_ci_runs_is_in_it(self, command):
         assert command in checklist()
 
-    def test_it_runs_the_suite_with_the_coverage_gate(self):
-        assert "uv run pytest --cov" in checklist()
+    def test_it_runs_the_suite_with_the_coverage_gate_and_the_ci_profile(self):
+        assert "uv run pytest --cov --hypothesis-profile=ci" in checklist()
         assert "uv run pytest --cov" in ci_commands("test")
+
+    def test_the_profile_it_names_is_the_one_ci_sets_and_conftest_registers(self):
+        (named,) = re.findall(r"--hypothesis-profile=(\w+)", " ".join(checklist()))
+        assert WORKFLOW["env"]["HYPOTHESIS_PROFILE"] == named
+        conftest = (ROOT / "tests" / "conftest.py").read_text(encoding="utf-8")
+        assert f'register_profile("{named}"' in conftest
 
     def test_it_builds_the_dashboard_before_the_package(self):
         commands = checklist()
@@ -63,6 +69,29 @@ class TestTheChecklist:
     def test_it_installs_the_wheel_of_the_version_in_pyproject(self):
         version = PYPROJECT["project"]["version"]
         assert f"dist/heartline-{version}-py3-none-any.whl" in " ".join(checklist())
+
+
+class TestTheCommandsTable:
+    """docs/releasing.md "The commands" describes the options that pyproject.toml sets."""
+
+    ADDOPTS = PYPROJECT["tool"]["pytest"]["ini_options"]["addopts"]
+
+    def test_the_suite_runs_in_parallel_by_module(self):
+        assert "-n auto" in self.ADDOPTS
+        assert "--dist loadscope" in self.ADDOPTS
+        assert "`-n auto --dist loadscope`" in RELEASING
+
+    def test_each_command_in_the_table_is_written_out(self):
+        for command in [
+            "`uv run pytest`",
+            "`uv run pytest -n0 path::test -x`",
+            "`uv run pytest --cov --hypothesis-profile=ci`",
+            "`uv run pytest -m slow -n0`",
+        ]:
+            assert command in RELEASING
+
+    def test_the_slow_tests_stay_out_of_the_default_run(self):
+        assert "-m 'not slow'" in self.ADDOPTS
 
 
 class TestThePostgresOracle:

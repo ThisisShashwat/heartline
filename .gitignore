@@ -51,3 +51,4 @@ site/
 
 # Worker temp files (scripts/agent.sh points TMP/TEMP here so nothing lands on C:)
 .tmp/
+.coverage.*

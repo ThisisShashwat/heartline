@@ -42,7 +42,7 @@ uv sync --locked                   # the lock file is what the tests ran on
 uv run ruff check .                # lint
 uv run ruff format --check .       # formatting (it also formats the code blocks in the docs)
 uv run lint-imports                # the layering contract
-uv run pytest --cov                # the whole suite and the coverage gate (below)
+uv run pytest --cov --hypothesis-profile=ci   # the whole suite at 200 examples a property, and the coverage gate (below)
 npm --prefix web ci                # the dashboard's packages, from its lock file
 npm --prefix web test              # the dashboard's tests
 npm --prefix web run build         # the dashboard, into the package (needed before uv build)
@@ -52,7 +52,10 @@ uv run --with twine twine check dist/*   # the metadata and the README render on
 uv run --isolated --no-project --with dist/heartline-0.1.0-py3-none-any.whl heartline --version
 ```
 
-- `uv run pytest` is the whole Python suite (about 17 minutes here). It includes the wheel and
+- The release command is the whole Python suite with the `ci` Hypothesis profile (200 examples a
+  property, derandomised: the profile CI runs) and the coverage gate. The everyday `uv run pytest`
+  runs the same tests with 20 examples a property; see "The commands" below for which is which.
+  Both include the wheel and
   clean-environment smoke test (`tests/test_packaging.py`, which needs the package index), the guide's
   commands (`tests/test_guide.py`), the docs build (`tests/test_docs_site.py`) and the browser tests
   (`tests/web/test_browser.py`, which skip, saying why, without Playwright and its Chromium:
@@ -64,6 +67,38 @@ uv run --isolated --no-project --with dist/heartline-0.1.0-py3-none-any.whl hear
   server: `uv sync --group oracle`, then `HEARTLINE_PG_DSN=postgresql://... uv run pytest tests/oracle
   -v`, on a database you can create a temporary table in.
 - The wheel's file name carries the version: `0.1.0` above is the one in `pyproject.toml`.
+
+### The commands
+
+The suite runs in parallel and has two Hypothesis profiles (T096, run 028). Which command to use:
+
+| Command | Examples a property | Processes | For |
+| --- | --- | --- | --- |
+| `uv run pytest` | 20 (`default`) | one per physical core | every day, before each commit |
+| `uv run pytest -n0 path::test -x` | 20 | one | a single test, `-k`, a debugger |
+| `uv run pytest --cov --hypothesis-profile=ci` | 200, derandomised (`ci`) | one per physical core | the release checklist; CI runs it with `HYPOTHESIS_PROFILE=ci` |
+| `uv run pytest -m slow -n0` | 20 | one | the benchmarks, which are never part of the gate and write big files to `.tmp/` |
+
+- **Same tests everywhere.** Both profiles collect the same tests; only how hard a property tries
+  differs. A property that names its own count (`tests/budget.py`: `examples(25)`) runs 25 under `ci`
+  and a fifth of that, never under 5, by default; the import cuts of `tests/robustness/test_import.py`
+  step 4 times further apart by default. Nothing is skipped and no assertion changed.
+- **How it runs in parallel.** `pyproject.toml` has `-n auto --dist loadscope` (pytest-xdist, with
+  psutil so that `auto` counts physical cores). `tests/conftest.py` makes the scope of a test its
+  module, so a module's own fixtures are built once and a file whose tests build on each other
+  (`tests/test_guide.py`) stays on one worker; the cohort tests (`tests/cohort/` and
+  `tests/features/test_subject_labels.py`) are one group, because the twelve subject database and its
+  table are slow to build. The longest groups are handed out first (`LONGEST` in `tests/conftest.py`).
+  Measure again after the suite changes: `uv run pytest --durations=0`, sum the lines by file, and move
+  what is on top. `@pytest.mark.xdist_group` does nothing here (pytest 9.2 with pytest-xdist 3.8), which
+  is why the groups are made by a scheduler subclass.
+- **The dashboard is built once, before the workers start** (`tests/dashboard.py`), when it is missing
+  or older than `web/src`; no test runs `npm run build`, because a build empties the folder that other
+  workers read. After editing `web/`, the next run builds it.
+- **The machine decides the clock.** Timings here swing by a factor of 2 or more with whatever else the
+  machine is doing (Windows Defender, drivers): a fixed pure Python loop of 30 million additions took
+  6.9 s in the quiet hours of run 028 and 16 s in the slow ones. Compare two runs only with that loop
+  timed beside them, before and after.
 
 ### The coverage gate
 
