@@ -23,6 +23,7 @@ from pathlib import Path
 import duckdb
 from pydantic import BaseModel
 
+from heartline.cohort.table import CohortTable, build_cohort_table
 from heartline.durations.base import EngineParams
 from heartline.ingest.runner import import_file
 from heartline.privacy.export import WEEK_S, Redaction, export_heartbeats
@@ -77,6 +78,7 @@ FIXED = {
 class Redacted:
     report: Report
     scan: Scan  # what the report's own scan checked: it found nothing
+    row: CohortTable | None = None  # the subject's table of one row, when asked for (`with_row`)
 
 
 def redacted_report(
@@ -89,13 +91,16 @@ def redacted_report(
     limit: int = DEFAULT_LIMIT,
     threshold: float = DEFAULT_THRESHOLD_S,
     overrides: Mapping[str, Mapping[str, float]] | None = None,
+    with_row: bool = False,
 ) -> Redacted:
     """The report of `subject`, built from its redacted export read back. `params`, `projects` and
     `as_of` are in the stored subject's terms (a window in the real times, a project by its real
-    name) and are moved into the export's. Raises ValueError for what the export refuses (an
-    unknown subject, a shift that leaves the times heartline reads) and `LeakFound` when the
-    export's scan or the report's finds a name. Nothing is written anywhere but a temporary folder
-    that is gone when this returns."""
+    name) and are moved into the export's. `with_row` also gives the subject's table of one row,
+    with no features and no label, built from the same export read back (the index of
+    `report --all` is made of these). Raises ValueError for what the export refuses (an unknown
+    subject, a shift that leaves the times heartline reads) and `LeakFound` when the export's scan
+    or the report's finds a name. Nothing is written anywhere but a temporary folder that is gone
+    when this returns."""
     subject = resolve_subject(con, subject)
     with tempfile.TemporaryDirectory(prefix="heartline-report-") as folder:
         exported = export_heartbeats(con, subject, Path(folder) / EXPORT_NAME, redaction)
@@ -113,7 +118,22 @@ def redacted_report(
                 overrides,
             )
             scan = scan_report(con, subject, memory, built, redaction)
-    return Redacted(built, scan)
+            row = None
+            if with_row:
+                row = cohort_row(memory, in_export(params, redaction), threshold, overrides)
+    return Redacted(built, scan, row)
+
+
+def cohort_row(
+    memory: duckdb.DuckDBPyConnection,
+    params: EngineParams,
+    threshold: float,
+    overrides: Mapping[str, Mapping[str, float]] | None,
+) -> CohortTable:
+    """The cohort table of what `memory` holds (one subject), with no features. Its labels are
+    given as none: a label is what its author wrote about a stored subject, and the export does
+    not carry it."""
+    return build_cohort_table(memory, params, [], {}, threshold, overrides)
 
 
 def scan_report(
