@@ -49,8 +49,9 @@ test("the table is in the name order, and a column's button puts it in that colu
 
 test("a sort button is in every column's head", async ({ page }) => {
   await openCohort(page);
+  // Two for the subject, five facts, three engines' credit and two for each of the ten flags.
   const count = await heads(page).count();
-  expect(count).toBeGreaterThan(20);
+  expect(count).toBe(2 + 5 + 3 + 2 * 10);
   await expect(heads(page).getByRole("button")).toHaveCount(count);
 });
 
@@ -113,7 +114,7 @@ test.describe("on a phone", () => {
     expect(await scrollsSideways(page)).toBe(false);
     const box = page.locator("#cohort-title ~ .table-scroll");
     const wider = await box.evaluate((element) => element.scrollWidth > element.clientWidth);
-    expect(wider, "31 columns do not fit in 390 px, so the box scrolls").toBe(true);
+    expect(wider, "30 columns do not fit in 390 px, so the box scrolls").toBe(true);
     await page.getByRole("button", { name: "first time" }).click();
     await expect(rows(page)).toHaveText(BY_FIRST_TIME);
     await page.getByRole("button", { name: "Show the flag evidence" }).click();

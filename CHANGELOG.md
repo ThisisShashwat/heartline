@@ -96,6 +96,15 @@ interop. Each item lands here as it is built.
   never the name; the index is the report's page, with no script, the same escaping and policy. With
   `--redact` one salt makes every pseudonym, the file names and the index are made from them, and one
   scan hit stops the folder (docs/cohort.md "A folder of reports", docs/guide/cohort.md).
+- `GET /api/cohort`, `/api/cohort/outliers` and `/api/cohort/flags` serve the cohort over HTTP
+  (docs/web.md): the table without its feature columns, in name order or the order of one column or
+  flag, the spread and outliers of each numeric column, and where each flag found evidence with what
+  else could explain it. The app keeps the last four tables it built, so sorting and looking for
+  outliers do not read every subject again.
+- The dashboard has a **Cohort** view (docs/cohort.md "In the dashboard"): the table with a sort
+  button in every column head and `aria-sort` on the one head the rows are in the order of, who stands
+  out, the flags' evidence when asked for, and a link from a row to that subject's overview. It reads
+  nothing until it is first opened.
 
 ### Performance
 

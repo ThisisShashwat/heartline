@@ -274,8 +274,18 @@ the folder. `--all` takes no `--subject` and no `--json`, since it writes files 
 **It takes time and prints nothing while it works.** A subject costs what `heartline report` costs
 for it plus about 1.2 s for its row of the table; T083 measures a cohort at scale.
 
+## In the dashboard
+
+`heartline serve` shows the cohort as the **Cohort** view of the dashboard (`web/src/cohort/`, T082), over three endpoints ([web.md](web.md)): `/api/cohort`, `/api/cohort/outliers` and `/api/cohort/flags`.
+
+- **The table** has every column of `cohort table` except the features' medians and 90th percentiles, which are most of what a subject costs and which a dashboard has no use for (`cohort table --json` has them). Each column head is a button: it puts the rows in the order of that column, numbers largest first and a subject with no value last, text A to Z, and a second click on the same column goes back to the name order. The head of the column the rows are in the order of has `aria-sort` and an arrow, and no other head has either. **The order is the library's** (`cohort.order.ordered`, asked for with `sort`), not a second copy of it in the browser, and a browser test compares the page's order with the API's. The subject's name is a button that opens that subject's overview.
+- **Who stands out** is `cohort outliers` over the same table: one sentence for each subject beyond the limit in a column (what its value is and how far from the median in robust z, nothing about why), and, for the columns with no test, the API's reason once and the columns it applies to. With fewer than 8 subjects every column has none, and the page says so. A database of one subject is not asked: a sentence says an outlier needs a rest of the cohort to be unusual against.
+- **Where each flag found evidence** waits for a button, because it reads every subject again. It shows each flag, what it looks for, what else could explain it and the subjects with evidence, each with its pieces of evidence, its sessions and the Hackatime credit inside them, never a number that combines two flags.
+- **It reads nothing until the viewer first opens it**, and then stays mounted like the other views: switching away and back asks for nothing again. The table costs about half a second a subject, so a dashboard that read it on load would charge every viewer of the overview for a page they may never open.
+
 ## Decisions
 
+- **The dashboard's table has no feature columns, and the server keeps the tables it builds (T082).** Every subject costs about half a second with no feature (3 subjects: 1.4 to 1.7 s for the table, 1.6 s for the evidence table, 3 s with every feature, one run of run 030 with the loop at 6.2 s), and the page asks for one table three times: to show it, to sort it and to look for outliers. `web/tables.py` keeps the last four by window, zone, scope and threshold. That is safe because the app opens the database read-only for its whole life, so nothing it was built from can change, and one lock covers a build so the requests of one page load share it. Rejected: sorting in the browser (a second copy of the order that could drift, though cheaper), no cache (a click on a sort button would read every subject again) and a cache that never forgets (a viewer who moves a window by a second at a time would fill memory).
 - **`active_days` is the number of local calendar days with at least one heartbeat**, in the zone
   of `--tz` (UTC by default). `heartline days` counts something else, the days that reach 900 s of
   credit, and the two should not be confused: a day of one stray heartbeat is an active day here
