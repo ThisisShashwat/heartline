@@ -252,6 +252,35 @@ class Gaps(Model):
     engines: list[EngineGaps]
 
 
+class Evidence(Model):
+    seq: int
+    start_time: float
+    end_time: float
+    value: float
+    detail: str  # the rule's own sentence about this row; it can name an entity or a project
+
+
+class FlagResult(Model):
+    id: str
+    description: str
+    caveat: str  # the innocent explanations, always beside the flag
+    settings: dict[str, float]  # every parameter with the value that was used
+    evidence_count: int  # all the evidence, whatever the limit
+    evidence: list[Evidence]  # the first ones in time order, at most the report's limit
+
+
+class Flags(Model):
+    """The JSON of `heartline flags`: evidence a reviewer may want to look at, never a verdict."""
+
+    subject: str
+    note: str  # the fixed sentence that says a flag is not a verdict
+    scope: str
+    window: list[float | None] | None
+    evidence_span: list[float] | None
+    session_threshold_s: float
+    flags: list[FlagResult]
+
+
 class Report(Model):
     schema_: str = Field(SCHEMA, alias="schema")
     subject: str
@@ -262,6 +291,7 @@ class Report(Model):
     projects: Projects
     sessions: Sessions
     gaps: Gaps
+    flags: Flags
     limits: list[str]  # what this report cannot tell you
 
 

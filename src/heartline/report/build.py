@@ -6,6 +6,7 @@ gives the scope, the window and the zone) and the fixed text of `limits`.
 """
 
 import math
+from collections.abc import Mapping
 from dataclasses import replace
 from itertools import combinations
 
@@ -17,6 +18,8 @@ from heartline.durations.registry import ENGINES
 from heartline.durations.report import as_dict as engine_dict
 from heartline.durations.report import build_comparison
 from heartline.durations.report import build_report as build_engine_report
+from heartline.flags.evaluate import build_flag_report
+from heartline.flags.report import as_dict as flags_dict
 from heartline.report.limits import LIMITS
 from heartline.report.model import (
     Breakdown,
@@ -24,6 +27,7 @@ from heartline.report.model import (
     Count,
     Days,
     EngineHours,
+    Flags,
     Gaps,
     Hours,
     Projects,
@@ -58,6 +62,7 @@ def build_report(
     as_of: float | None = None,
     limit: int = DEFAULT_LIMIT,
     threshold: float = DEFAULT_THRESHOLD_S,
+    overrides: Mapping[str, Mapping[str, float]] | None = None,
 ) -> Report:
     """The report of one subject. `projects` are names to put first in the project tables (a name
     that no heartbeat has is listed as unmatched). `as_of` (epoch seconds) is the moment the
@@ -76,8 +81,24 @@ def build_report(
         projects=_projects(con, subject, params, projects),
         sessions=_sessions(con, subject, params, threshold, limit),
         gaps=_gaps(con, subject, params, limit),
+        flags=_flags(con, subject, params, limit, overrides, threshold),
         limits=list(LIMITS),
     )
+
+
+def _flags(
+    con: duckdb.DuckDBPyConnection,
+    subject: str,
+    params: EngineParams,
+    limit: int,
+    overrides: Mapping[str, Mapping[str, float]] | None,
+    threshold: float,
+) -> Flags:
+    ungrouped = replace(params, group_by=())
+    built = build_flag_report(
+        con, subject, None, ungrouped, limit, overrides, threshold_s=threshold
+    )
+    return Flags.model_validate(flags_dict(built))
 
 
 def _gaps(con: duckdb.DuckDBPyConnection, subject: str, params: EngineParams, limit: int) -> Gaps:
