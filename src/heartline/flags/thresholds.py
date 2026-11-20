@@ -27,6 +27,12 @@ class Thresholds:
     session_threshold_s: float | None = None
 
 
+def thresholds_for(config: Path | None) -> Thresholds:
+    """The thresholds of `config`, or of `./heartline.toml` when it exists, else none."""
+    path = config or (DEFAULT_FILE if DEFAULT_FILE.exists() else None)
+    return Thresholds() if path is None else load_thresholds(path)
+
+
 def load_thresholds(path: Path) -> Thresholds:
     """The thresholds in the TOML file `path`. Raises ValueError, naming the file, for text that is
     not TOML, a section or key this version does not know, or a value that is not a number."""

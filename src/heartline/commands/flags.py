@@ -22,7 +22,7 @@ from heartline.flags.evaluate import DEFAULT_LIMIT, FlagReport, FlagResult, buil
 from heartline.flags.registry import NOT_A_VERDICT
 from heartline.flags.report import render_json, render_markdown
 from heartline.flags.rules import all_flags
-from heartline.flags.thresholds import DEFAULT_FILE, Thresholds, load_thresholds
+from heartline.flags.thresholds import DEFAULT_FILE, thresholds_for
 from heartline.sessions.sessionize import DEFAULT_THRESHOLD_S
 
 FLAG_IDS = ", ".join(flag.id for flag in all_flags())
@@ -72,7 +72,7 @@ def flags(
     if as_json and as_markdown:
         raise ValueError("choose one of --json and --markdown")
     check_zone(tz)
-    settings = _thresholds(config)
+    settings = thresholds_for(config)
     if threshold is None:
         configured = settings.session_threshold_s
         threshold = DEFAULT_THRESHOLD_S if configured is None else configured
@@ -87,12 +87,6 @@ def flags(
         typer.echo(render_markdown(report), nl=False)
     else:
         _print(report, tz)
-
-
-def _thresholds(config: Path | None) -> Thresholds:
-    """The thresholds of `config`, or of `./heartline.toml` when it exists, else none."""
-    path = config or (DEFAULT_FILE if DEFAULT_FILE.exists() else None)
-    return Thresholds() if path is None else load_thresholds(path)
 
 
 def _print(report: FlagReport, tz: str) -> None:
