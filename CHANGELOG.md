@@ -59,6 +59,21 @@ interop. Each item lands here as it is built.
   from, and the credit, sessions and features of a redacted export equal those of the data it was made
   from. The overlap check now compares the kind of import and not the format of the rows.
 
+### Hardening
+
+- Every place the code reads a file somebody else wrote is listed in `docs/robustness.md` with the test
+  that holds it, and a test fails for a reader that has no row. A file that is a corrupt gzip or zip, an
+  encrypted zip, a zip with a method or a name Python cannot read, or a text file that is not UTF-8 is
+  an `error:` line and exit status 1 at `import`, `verify` and `--user-agents`, where several of them
+  were a traceback. The error is the first line of the parser's message, and a zip that needs a password
+  says so.
+- A value nested a thousand levels deep in a row, an `export_info`, `runs.jsonl`, the report beside an
+  export, the user agents file or `heartline.toml` no longer raises `RecursionError`: a reject or a meta
+  that cannot be stored is kept as a note, and the two config readers raise an error that names the file.
+- A `heartline.toml` that is not UTF-8 names the file in its error.
+- Known limits: ijson refuses an integer beyond 2^63 - 1 (the file is refused whole), and a file nested
+  100,000 levels deep is not refused quickly (`docs/robustness.md`, backlog T074b).
+
 ### Changed
 
 - `heartline days --as-of` reads a date or a time with no offset in `--tz`, as `--since` and `--until`

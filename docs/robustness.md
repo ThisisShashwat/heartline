@@ -114,6 +114,9 @@ Add the function, then a row to the table above and a Hypothesis test for it, wi
 if it takes a file, a case in `tests/robustness/test_cli.py`. The table test names the function that
 has no row.
 
-The exhaustive imports of a file cut at every byte offset are `slow` tests (`uv run pytest -m slow
-tests/robustness/test_import.py`): about SLOWMINUTES minutes. The same imports at a stride of 37 bytes,
-with both ends of each file tried byte by byte, run by default.
+The exhaustive imports of a file cut at every byte offset (and of the Parquet file with each byte
+inverted in turn) are `slow` tests (`uv run pytest -m slow tests/robustness/test_import.py`). An
+import that fails costs about 20 ms for a JSON file and about 100 ms for a Parquet one on the
+author's machine, and there are about 42,000 offsets, so the pair takes the best part of an hour. The
+same imports at a stride of 37 bytes, with both ends of each file tried byte by byte, run by default
+(about 90 seconds), and the readers alone see every offset of every JSON source in about 10 seconds.
