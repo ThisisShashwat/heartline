@@ -29,6 +29,22 @@ JSON_VALUES = st.recursive(
 )
 
 
+# The same without what JSON text has no spelling for, and with the integers ijson reads (it refuses
+# one beyond plus or minus 2**63 - 1, the lower limit itself included), for the files the tests
+# write.
+FINITE_JSON = st.recursive(
+    st.none()
+    | st.booleans()
+    | st.integers(-(2**63) + 1, 2**63 - 1)
+    | st.floats(allow_nan=False, allow_infinity=False)
+    | st.text(max_size=20),
+    lambda inner: (
+        st.lists(inner, max_size=3) | st.dictionaries(st.text(max_size=8), inner, max_size=3)
+    ),
+    max_leaves=10,
+)
+
+
 def load(path: Path) -> object:
     return json.loads(path.read_text(encoding="utf-8"))
 
