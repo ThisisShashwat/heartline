@@ -88,7 +88,9 @@ interop. Each item lands here as it is built.
 - `heartline cohort flags` shows where each flag found evidence, subject by subject, with what else
   could explain each flag. `--sort` takes one flag id or one column; there is no rank and no number
   that combines two flags.
-- Each takes about a second a subject, so 200 subjects take minutes (backlog T083).
+- Each takes a second or two a subject and subjects are read one after another, so 200 subjects of
+  5,000 heartbeats take 157 s without features and 340 s with them, and 20 subjects of 500,000
+  take 47 and 115 s (measured in T083, architecture.md section 5).
 - `heartline report --all --out DIR [--sort KEY]` writes the report of every subject
   (`report-<name>.html` and `.md`) and an index (`index.html` and `index.md`): the cohort table in the
   order of one flag id or one column (by name when left out), a link on each subject's name, and each

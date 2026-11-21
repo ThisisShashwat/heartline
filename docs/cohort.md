@@ -272,7 +272,10 @@ Every report is built before the first file is written, so an error leaves nothi
 the folder. `--all` takes no `--subject` and no `--json`, since it writes files for every subject.
 
 **It takes time and prints nothing while it works.** A subject costs what `heartline report` costs
-for it plus about 1.2 s for its row of the table; T083 measures a cohort at scale.
+for it plus its row of the table, which T083 measured (architecture.md section 5): without
+features 0.4 to 0.8 s for a subject of 5,000 heartbeats and 2.4 s for one of 500,000, with every
+feature 1.7 and 5.7 s. 200 subjects of 5,000 heartbeats took 157 s without features and 340 s with
+them, 20 subjects of 500,000 took 47 and 115 s.
 
 ## In the dashboard
 
@@ -285,7 +288,7 @@ for it plus about 1.2 s for its row of the table; T083 measures a cohort at scal
 
 ## Decisions
 
-- **The dashboard's table has no feature columns, and the server keeps the tables it builds (T082).** Every subject costs about half a second with no feature (3 subjects: 1.4 to 1.7 s for the table, 1.6 s for the evidence table, 3 s with every feature, one run of run 030 with the loop at 6.2 s), and the page asks for one table three times: to show it, to sort it and to look for outliers. `web/tables.py` keeps the last four by window, zone, scope and threshold. That is safe because the app opens the database read-only for its whole life, so nothing it was built from can change, and one lock covers a build so the requests of one page load share it. Rejected: sorting in the browser (a second copy of the order that could drift, though cheaper), no cache (a click on a sort button would read every subject again) and a cache that never forgets (a viewer who moves a window by a second at a time would fill memory).
+- **The dashboard's table has no feature columns, and the server keeps the tables it builds (T082).** Every subject costs about half a second with no feature (3 subjects: 1.4 to 1.7 s for the table, 1.6 s for the evidence table, 3 s with every feature, one run of run 030 with the loop at 6.2 s), and the page asks for one table three times: to show it, to sort it and to look for outliers. `web/tables.py` keeps the last four by window, zone, scope and threshold. That is safe because the app opens the database read-only for its whole life, so nothing it was built from can change, and one lock covers a build so the requests of one page load share it. At scale (T083) the first table of 200 subjects of 5,000 heartbeats takes 157 s, so the page says "Loading…" for that long once. Rejected: sorting in the browser (a second copy of the order that could drift, though cheaper), no cache (a click on a sort button would read every subject again) and a cache that never forgets (a viewer who moves a window by a second at a time would fill memory).
 - **`active_days` is the number of local calendar days with at least one heartbeat**, in the zone
   of `--tz` (UTC by default). `heartline days` counts something else, the days that reach 900 s of
   credit, and the two should not be confused: a day of one stray heartbeat is an active day here
