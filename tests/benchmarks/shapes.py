@@ -116,8 +116,9 @@ PROMPTED = Shape(
 SHAPES = {"human": HUMAN, "autonomous": AUTONOMOUS, "prompted": PROMPTED}
 
 
-def insert_sql(shape: Shape, import_id: int, start: int, stop: int) -> str:
-    """The statement that inserts rows `start` to `stop` of the shape, with their dedupe keys."""
+def insert_sql(shape: Shape, import_id: int, start: int, stop: int, subject: str = SUBJECT) -> str:
+    """The statement that inserts rows `start` to `stop` of the shape for `subject`, with their
+    dedupe keys."""
     names = ["time", *shape.columns]
     parts = ", ".join(_key_part(c) if c in names else "NULL" for c in KEY_COLUMNS)
     expressions = ", ".join(
@@ -127,8 +128,8 @@ def insert_sql(shape: Shape, import_id: int, start: int, stop: int) -> str:
     return f"""
         INSERT INTO heartbeats
             (seq, subject, import_id, dedupe_key, source_format, {", ".join(names)})
-        SELECT nextval('seq'), '{SUBJECT}', {import_id},
-               dedupe_key([CAST('{SUBJECT}' AS VARCHAR), {parts}]),
+        SELECT nextval('seq'), '{subject}', {import_id},
+               dedupe_key([CAST('{subject}' AS VARCHAR), {parts}]),
                'hackatime-export', {", ".join(names)}
         FROM (
             SELECT {expressions}
