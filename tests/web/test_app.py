@@ -62,6 +62,9 @@ def test_each_operation_is_named_by_its_function(client):
         "/api/flags": {"flags"},
         "/api/runs": {"runs"},
         "/api/runs/validation": {"runs_validation"},
+        "/api/cohort": {"cohort"},
+        "/api/cohort/outliers": {"cohort_outliers"},
+        "/api/cohort/flags": {"cohort_flags"},
     }
 
 
