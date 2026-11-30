@@ -13,6 +13,7 @@ tests/fixtures/runs, so every view has something to show. `perf` is the benchmar
 subject. None of it is real data.
 """
 
+import os
 import random
 import sys
 import tempfile
@@ -33,6 +34,7 @@ from heartline.store.insert import insert_batch  # noqa: E402
 from heartline.store.migrate import migrate  # noqa: E402
 from heartline.transcripts.runs import read_runs, save_runs  # noqa: E402
 from heartline.web.app import create_app  # noqa: E402
+from heartline.web.frontend import BUNDLED  # noqa: E402
 
 TMP = ROOT / ".tmp"  # gitignored, on the checkout's drive: the database never lands on C:
 DAY = ROOT / "docs" / "examples" / "synthetic-day.json"
@@ -124,7 +126,10 @@ def main(kind: str, port: int) -> None:
     with tempfile.TemporaryDirectory(dir=TMP, ignore_cleanup_errors=True) as tmp:
         path = Path(tmp) / f"{kind}.duckdb"
         build(kind, path)
-        uvicorn.run(create_app(path), host="127.0.0.1", port=port, log_level="warning")
+        # E2E_FRONTEND names another built dashboard than the packaged one, so that a run can use
+        # a build of its own while another run reads the package's.
+        frontend = Path(os.environ.get("E2E_FRONTEND", BUNDLED))
+        uvicorn.run(create_app(path, frontend), host="127.0.0.1", port=port, log_level="warning")
 
 
 if __name__ == "__main__":
