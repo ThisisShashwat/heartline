@@ -212,6 +212,7 @@ Flags are evidence for a human reviewer, not verdicts.
 │ autonomous-1 │ autonomous │ ai_coding_only_time  │ 5        │ 5        │ 74245.0    │
 │              │            │ sparse_prompts       │ 5        │ 5        │ 74245.0    │
 │              │            │ round_the_clock_days │ 1        │ 1        │ 17533.0    │
+│              │            │ agent_tool_only      │ 5        │ 5        │ 74245.0    │
 └──────────────┴────────────┴──────────────────────┴──────────┴──────────┴────────────┘
 2 subjects have no evidence of these flags.
 evidence: the pieces of evidence. sessions: the sessions that hold some. credited s: what Hackatime
@@ -224,6 +225,9 @@ session that had none, so a session needs at least one prompt to count.
 round_the_clock_days: could also be: An all-nighter, a travel day across zones and a recording left
 running look the same, and a day on which an editor's heartbeats fill the other hours is not counted
 by this flag.
+agent_tool_only: could also be: Every session of a person who prompts Claude Code by hand looks the
+same, and so does a recording or an import, so this says which tool sent the rows and nothing about
+whether anyone was attending.
 ```
 
 The listing is for reading. The numbers of every subject and flag, with each flag's settings and

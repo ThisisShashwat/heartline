@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 
 from heartline.model.time import EPOCH_MAX, EPOCH_MIN
-from heartline.synth import ai, autonomous, human, prompted
+from heartline.synth import ai, autonomous, human, prompted, source
 from heartline.synth.generator import DEFAULT_START, MAX_DAYS, NOTE, PROFILES, write_export
 
 DOC = Path(__file__).parents[2] / "docs" / "synthetic.md"
@@ -44,6 +44,17 @@ def test_the_numbers_the_profile_section_states_are_the_constants():
     assert [text for text in stated if text not in TEXT] == []
     assert human.BREAK_CHANCE == 0.01
     assert human.WORKED[:4] == (human.WORKED[0],) * 4
+
+
+def test_the_arrival_numbers_the_doc_states_are_the_constants():
+    stated = [
+        f"is stored {source.EDITOR_LAG_S} s after its time",
+        f"stored at least {source.AGENT_LAG_MIN_S} s late",
+        f"median of {source.AGENT_LAG_EXTRA_MEDIAN_S:g} s",
+        f"a sigma of {source.AGENT_LAG_SPREAD}",
+    ]
+    assert [text for text in stated if text not in TEXT] == []
+    assert source.AGENT_EDITOR == ai.EDITOR
 
 
 def test_the_projects_and_files_are_the_ones_it_names():

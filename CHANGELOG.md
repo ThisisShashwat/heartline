@@ -36,6 +36,10 @@ real Hackatime export, which found and fixed four defects (see Import and Runs b
   (how often each flag fires on each) and `real_separation.py` (the AUC of each feature, with a
   bootstrap interval, against the control that holds the tool constant). No flag's default or role
   changed: the rule of docs/phase3.md section 4 left every evidence flag where it was.
+- `heartline synth`: an agent's heartbeats (the `autonomous` profile and the agent's rows of the
+  `prompted` one) are stored at least a minute after their time, median about two minutes, as the
+  Claude Code plugin's sync does; an editor's rows stay one second late. Nothing else a profile writes
+  moved (`synth/source.py`, docs/synthetic.md "When each heartbeat is stored").
 
 ### Report
 

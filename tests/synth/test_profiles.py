@@ -239,3 +239,32 @@ class TestTheAiProfilesLookLikeAClaudeCodeSession:
         hand = [row for row in rows["prompted"] if row["editor"] == "vscode"]
         assert all(row["category"] in {"coding", "debugging"} for row in hand)
         assert all(row["human_line_changes"] for row in hand)
+
+
+class TestWhenTheRowsAreStored:
+    """The arrival and editor-field features (T114): they separate the profiles by construction,
+    because the profiles were written to differ in exactly these (docs/synthetic.md)."""
+
+    def test_a_person_at_an_editor_is_a_second_late_with_an_editor_field_on_every_row(
+        self, sessions
+    ):
+        human = sessions["human"]
+        for name in ("lag_min_s", "lag_median_s", "live_heartbeat_share", "editor_field_share"):
+            assert {row[name] for row in human} == {1.0}
+
+    def test_an_agent_left_alone_is_a_minute_or_more_late_and_has_no_editor_field(self, sessions):
+        autonomous = sessions["autonomous"]
+        assert min(known(autonomous, "lag_min_s")) >= 60
+        assert 100 <= median(autonomous, "lag_median_s") <= 140
+        assert {row["live_heartbeat_share"] for row in autonomous} == {0.0}
+        assert {row["editor_field_share"] for row in autonomous} == {0.0}
+
+    def test_a_prompted_session_is_late_except_for_the_hand_edits_that_are_the_editor_s(
+        self, sessions
+    ):
+        prompted = sessions["prompted"]
+        assert {row["lag_min_s"] for row in prompted} == {1.0}  # a hand edit in every session
+        assert 100 <= median(prompted, "lag_median_s") <= 140
+        shares = known(prompted, "live_heartbeat_share")
+        assert 0 < max(shares) <= 0.1
+        assert shares == known(prompted, "editor_field_share")  # the same rows: the hand edits

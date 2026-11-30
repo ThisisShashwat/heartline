@@ -58,6 +58,16 @@ A person working with an agent one prompt at a time, labelled `human-prompted`. 
 - The hours of the `human` profile: the same days and blocks, in UTC. A block is one session.
 - A cycle: the person writes a prompt (a median 90 s), a heartbeat carries its length (10 characters and a median 90 more); the agent then works 3 to 25 tool results, a median 12 s apart as in the `autonomous` profile; the person reads the result (a median 150 s) and, four times in ten, edits a file by hand (1 to 12 lines) before the next prompt. The hand edit is a `coding` heartbeat from `vscode`.
 
+## When each heartbeat is stored
+
+`created_at` is the moment the server stored a heartbeat, and how long after its `time` that is depends on the tool that sent it (`synth/source.py`, T114). **Invented, in the shape phase 3 found in a real account (docs/signals.md "Arrival and editor fields"), and measured from nobody.**
+
+- A row of an editor (every row of the `human` profile, and the hand edits of the `prompted` one) is stored 1 s after its time, as every row was before T114. A real editor's median is 15 to 35 s, so this is the cleanest case, and the arrival features separate a person at an editor from an agent by more than any real account would. It carries the editor's own fields: a `lineno` and a `cursorpos` (the `human` profile writes them for every row, and the hand edits of the `prompted` one carry them too).
+- A row of the Claude Code plugin (every row of the `autonomous` profile, and the agent's rows of the `prompted` one) is stored at least 60 s late, because the plugin syncs a session at most once a minute (docs/claude-parser-rules.md section 2). The lag beyond that is log-normal with a median of 60 s, so about two minutes in all, and a sigma of 0.7. It has no `lineno`, `cursorpos` or `human_line_changes`. A real account also has Claude Code rows stored within a minute (22 percent of its prompts), which no profile models.
+- The lag comes from a generator of its own (the seed under the key `arrival`), so the profile's random stream is untouched: every time, entity and field of the three profiles is what it was before T114, and only `created_at` and `updated_at` of an agent's rows moved (`tests/synth/test_source.py` compares them). `lineno`, `cursorpos` and the session of each prompted block (`synthetic-session-N`, the Claude session of a conversation) were already there.
+
+**These separate the profiles by construction.** `lag_min_s`, `lag_median_s`, `live_heartbeat_share` and `editor_field_share` (docs/features.md) tell the three profiles apart because the profiles were written to differ in exactly these, so a detector that reads them from this data learns the generator, and the real account's finding is the opposite one: the same arrival and the same empty fields on `heartline` and on the other Claude Code work.
+
 ## How the three differ
 
 Each profile is imported and its sessions' features are computed by the real code in `tests/synth/test_profiles.py`, which holds the directions below within wide margins. The numbers are medians over sessions (the night share is a mean), measured over 14 days of seeds 1, 2 and 3 when this was written (run 017):
@@ -74,6 +84,10 @@ Each profile is imported and its sessions' features are computed by the real cod
 | session length, seconds | 5,700 to 7,300 | 14,900 to 15,500 | 9,900 to 11,800 |
 | a person's line changes in a session | 0 | 0 | 48 to 55 |
 | heartbeats between 22:00 and 06:00 (mean) | 0 to 0.007 | 0.33 to 0.40 | 0 to 0.04 |
+| shortest lag from a heartbeat to its storage, seconds (`lag_min_s`) | 1 | 65.5 to 66 | 1 (the hand edits) |
+| median lag, seconds (`lag_median_s`) | 1 | 119 to 120 | 117 to 119 |
+| share stored within a minute (`live_heartbeat_share`) | 1.0 | 0.0 | 0.025 to 0.027 |
+| share with an editor field (`editor_field_share`) | 1.0 | 0.0 | 0.025 to 0.027 |
 
 The directions: an agent left alone has about one prompt a session and a long one, gaps that are tight and never near the cap, so Hackatime credits all of it, and it works at night; a person prompting has many short prompts, bursts with long pauses between them, a hand edit in most sessions and no night; a person typing has no prompts and a throttled cadence that lands many gaps at the cap. These are properties of the generators and say nothing about real people or agents.
 
