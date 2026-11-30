@@ -49,9 +49,9 @@ test("the table is in the name order, and a column's button puts it in that colu
 
 test("a sort button is in every column's head", async ({ page }) => {
   await openCohort(page);
-  // Two for the subject, five facts, three engines' credit and two for each of the ten flags.
+  // Two for the subject, five facts, three engines' credit and two for each of the fourteen flags.
   const count = await heads(page).count();
-  expect(count).toBe(2 + 5 + 3 + 2 * 10);
+  expect(count).toBe(2 + 5 + 3 + 2 * 14);
   await expect(heads(page).getByRole("button")).toHaveCount(count);
 });
 

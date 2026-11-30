@@ -80,7 +80,7 @@ class TestTheAnswer:
     def test_every_flag_by_default_in_registry_order(self, flags_client):
         ids = [found["id"] for found in get(flags_client).json()["flags"]]
         assert ids == [flag.id for flag in all_flags()]
-        assert len(ids) == 10
+        assert len(ids) == len(set(ids))
 
 
 class TestParameters:

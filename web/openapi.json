@@ -2072,6 +2072,15 @@
             "type": "string",
             "title": "Id"
           },
+          "role": {
+            "type": "string",
+            "enum": [
+              "evidence",
+              "context"
+            ],
+            "title": "Role",
+            "default": "evidence"
+          },
           "description": {
             "type": "string",
             "title": "Description"

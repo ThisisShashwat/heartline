@@ -8,6 +8,7 @@ import pytest
 from typer.testing import CliRunner
 
 from heartline.cli import app
+from heartline.flags.rules import all_flags
 
 runner = CliRunner(env={"COLUMNS": "200"})
 
@@ -75,7 +76,7 @@ def test_no_flag_fires_on_the_human_profile(tmp_path):
     result = runner.invoke(app, ["flags", "--json", "--db", str(db)])
     assert result.exit_code == 0, result.output
     found = {flag["id"]: flag["evidence_count"] for flag in json.loads(result.output)["flags"]}
-    assert len(found) == 10
+    assert len(found) == len(all_flags())
     assert set(found.values()) == {0}, found
 
 

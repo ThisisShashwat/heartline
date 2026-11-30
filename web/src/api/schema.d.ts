@@ -499,6 +499,12 @@ export interface components {
         FlagResult: {
             /** Id */
             id: string;
+            /**
+             * Role
+             * @default evidence
+             * @enum {string}
+             */
+            role: "evidence" | "context";
             /** Description */
             description: string;
             /** Caveat */

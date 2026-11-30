@@ -137,6 +137,7 @@ describe("featureRows", () => {
 describe("flagSections", () => {
   const flag = (id: string, count: number, rows: number) => ({
     id,
+    role: "evidence" as const,
     description: `${id} finds something`,
     caveat: `${id} could be innocent`,
     settings: {},
