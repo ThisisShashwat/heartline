@@ -15,14 +15,9 @@ been checked ([docs/export-check.md](docs/export-check.md)); the rest is synthet
 
 ## See it first
 
-```bash
-uv sync
-npm --prefix web ci
-uv run heartline demo build
-```
-
-That builds a static site over made-up data into `build/demo` (about 3 minutes): the dashboard, a
-sample report and the documentation. Open `build/demo/index.html` from disk; no server is needed
+After `uv sync` and `npm --prefix web ci`, `uv run heartline demo build` builds a static site over
+made-up data into `build/demo` (about 3 minutes): the dashboard, a sample report and the
+documentation. Open `build/demo/index.html` from disk; no server is needed
 ([docs/demo.md](docs/demo.md)).
 
 ## Try it on generated data

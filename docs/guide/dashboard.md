@@ -36,6 +36,11 @@ says so and serves the API alone.
   with their definitions ([Flags](flags.md), [Features for a detector](features.md)).
 - **Runs.** The second view compares predicted Claude Code heartbeats with what the server recorded,
   run by run. It needs saved runs and two subjects, and has only been tried on synthetic ones.
+- **The keyboard.** The first Tab stop is a link that skips to the view. Every control shows a ring
+  when it has the keyboard, a table that is wider than the screen can be scrolled with the arrow
+  keys once it has focus, and pressing **Details** moves the keyboard to the session's heading. The
+  dashboard is checked with axe against WCAG 2.2 level A and AA in both colour schemes
+  ([web.md](../web.md) "Accessibility").
 
 ## The API
 
