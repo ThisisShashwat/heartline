@@ -33,6 +33,7 @@ from heartline.detect.checks import (
     group_overlap,
     identity_columns,
     label_shuffle,
+    source_features,
     time_of_day,
     time_shift,
 )
@@ -216,6 +217,7 @@ def evaluate(
             overlap,
             construction_features(data, names, auc),
             time_of_day(data, names, auc),
+            source_features(data, names, auc),
             identity,
             time_shift(data, shifted, names),
         ]

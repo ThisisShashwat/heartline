@@ -2,11 +2,12 @@
 
 An evaluation can be high for a reason that has nothing to do with telling behaviour apart: a column
 that names the group, the same group on both sides of a fold, a feature that only records how a
-worker was launched, hours of the day, or a pipeline that looked at its test labels. Each check here
-asks one of those questions of the table and the folds, and the answer is printed beside every
-evaluation. Two of them stop it: a group on both sides of a fold and an identity column as a
-feature make every number meaningless, so they raise `LeakageError`. The rest report `pass`, `fail`
-or `skipped` (the check could not be asked) and leave the numbers to the reader.
+worker was launched, hours of the day, which tool sent the rows, or a pipeline that looked at its
+test labels. Each check here asks one of those questions of the table and the folds, and the answer
+is printed beside every evaluation. Two of them stop it: a group on both sides of a fold and an
+identity column as a feature make every number meaningless, so they raise `LeakageError`. The rest
+report `pass`, `fail` or `skipped` (the check could not be asked) and leave the numbers to the
+reader.
 
 A check that has to evaluate again is given the function that does it, `Scorer`, so this module sits
 below `detect.evaluate` and a test can hand it a pipeline that leaks on purpose.
@@ -141,6 +142,15 @@ def time_of_day(data: Dataset, names: Sequence[str], auc: Scorer) -> Check:
     """The score with the hours-of-the-day features and without them: a detector that keys on
     night hours flags the students of another time zone."""
     return _ablation("time_of_day", TIME_OF_DAY, data, names, auc, "of the hours of the day")
+
+
+def source_features(data: Dataset, names: Sequence[str], auc: Scorer) -> Check:
+    """The score with the features that say which tool sent the rows (`SOURCE`) and without them: a
+    person prompting the tool an agent uses looks the same, so a score that gains from them has
+    learned the tool and a pair of labels that differ by tool will pass for a detector."""
+    return _ablation(
+        "source_features", SOURCE, data, names, auc, "that say which tool sent the rows"
+    )
 
 
 def time_shift(data: Dataset, shifted: Dataset | None, names: Sequence[str]) -> Check:

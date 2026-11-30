@@ -26,6 +26,7 @@ from heartline.detect.checks import (
     group_overlap,
     identity_columns,
     label_shuffle,
+    source_features,
     time_of_day,
     time_shift,
 )
@@ -192,9 +193,14 @@ def test_a_run_id_among_the_default_features_is_refused_too():
 # --- construction features and the hours of the day ------------------------------------------
 
 
-@pytest.mark.parametrize(
-    ("check", "column"), [(construction_features, CONSTRUCTION[0]), (time_of_day, TIME_OF_DAY[0])]
-)
+ABLATIONS = [
+    (construction_features, CONSTRUCTION[0]),
+    (time_of_day, TIME_OF_DAY[0]),
+    (source_features, SOURCE[0]),
+]
+
+
+@pytest.mark.parametrize(("check", "column"), ABLATIONS)
 def test_a_feature_that_is_the_label_fails_the_ablation_it_belongs_to(check, column):
     data = with_columns(table(False), **{column: label_of(table(False))})
     found = check(data, ["signal", "noise", column], HONEST)
@@ -205,15 +211,24 @@ def test_a_feature_that_is_the_label_fails_the_ablation_it_belongs_to(check, col
     assert f"more than {ABLATION_GAIN}" in found.detail
 
 
-@pytest.mark.parametrize(
-    ("check", "column"), [(construction_features, CONSTRUCTION[0]), (time_of_day, TIME_OF_DAY[0])]
-)
+@pytest.mark.parametrize(("check", "column"), ABLATIONS)
 def test_the_same_feature_as_noise_passes_and_the_signal_elsewhere_is_not_blamed(check, column):
     data = with_columns(table(True), **{column: noise(table(True), 1)[:, 0]})
     found = check(data, ["signal", "noise", column], HONEST)
     assert found.status == "pass"
     assert abs(found.numbers["gain"]) < ABLATION_GAIN
     assert found.numbers["without"] == 1.0  # the signal is in `signal`, which stays
+
+
+def test_the_source_check_asks_about_features_the_model_does_not_read_too():
+    """The default set leaves the source features out, and the check still says what reading them
+    would add: that is how a table whose labels differ by tool shows it."""
+    data = with_columns(table(False), **{SOURCE[0]: label_of(table(False))})
+    found = source_features(data, ["signal", "noise"], HONEST)
+    assert found.status == "fail"
+    assert found.numbers["features"] == 1
+    assert found.numbers["with"] == 1.0
+    assert "that say which tool sent the rows" in found.detail
 
 
 def test_an_ablation_the_table_cannot_ask_is_skipped_and_says_why():
@@ -296,6 +311,7 @@ ORDER = [
     "group_overlap",
     "construction_features",
     "time_of_day",
+    "source_features",
     "identity_columns",
     "time_shift",
 ]
@@ -307,6 +323,7 @@ def test_an_evaluation_carries_the_checks_in_a_fixed_order_and_prints_them():
     assert [c.status for c in found.checks] == [
         "pass",
         "pass",
+        "skipped",
         "skipped",
         "skipped",
         "pass",

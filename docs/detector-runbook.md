@@ -46,6 +46,7 @@ The label belongs to the group, never to a session picked afterwards: a run or a
 
    - *label shuffle*: the mean of the shuffled AUCs is not near a half, so something other than the link between behaviour and label is getting a score. Stop and find it.
    - *construction features* or *time of day*: the score rises by more than 0.05 when they are added, so a model that reads them is leaning on how a worker was launched or on the clock. Compare the default set with `--features all`.
+   - *source features*: the score rises by more than 0.05 when the features that say which tool sent the rows (how late they arrived, whether an editor filled in a field) are added to the default set, so the two labels differ by tool, and a model that read them would learn the tool and not the behaviour. The default set leaves them out for this reason; do not put them back (`--features all`) to chase a better score.
    - *time shift*: a feature the model reads moves when the same behaviour happens four weeks later, so it has the date in it.
    - *group overlap* and *identity columns* do not appear as results: they stop the evaluation with an error.
 

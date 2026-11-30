@@ -170,6 +170,7 @@ def test_evaluate_prints_the_evaluation_as_json_with_every_check_passing(cohort)
         "group_overlap",
         "construction_features",
         "time_of_day",
+        "source_features",
         "identity_columns",
         "time_shift",
     ]

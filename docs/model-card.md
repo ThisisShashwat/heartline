@@ -55,6 +55,7 @@ The numbers below are the pooled held-out sessions of 4 folds of whole subjects 
 | group overlap | pass | 12 groups, each in one test set and never in its own evaluation set |
 | construction features | pass | ROC AUC 1.000 with the 7 features the launch fixes and 1.000 without: adding them raises it by +0.000. |
 | time of day | pass | ROC AUC 1.000 with the 4 features of the hours of the day and 1.000 without: adding them raises it by +0.000. |
+| source features | pass | ROC AUC 1.000 with the 5 features that say which tool sent the rows and 1.000 without: adding them raises it by +0.000. |
 | identity columns | pass | none of the 25 features is a subject, a run, a session or a time |
 | time shift | pass | 121 sessions recomputed 28 days later: every feature the model reads is equal. |
 <!-- evaluation:end -->
@@ -63,8 +64,8 @@ How to read it:
 
 - **The profiles were written knowing the features, so a high score measures the generators.** An ROC AUC of 1 and a Brier score of 0 for the logistic model mean that two generators differ in some of the numbers the features were made from, which they were built to. It is the ceiling of a harness check and not a result.
 - **The tree is a stump here and scores at chance (a little under, 0.471).** Twelve subjects give a minimum leaf of about fifty sessions, so a depth 3 tree cannot split more than once or twice and what it learns does not carry to a held-out subject. The logistic model is the baseline; a tree needs many more groups.
-- **The label shuffle is weak at this size.** With four subjects of each label, dealing the labels out again gives AUCs from 0.123 to 0.790 and a mean of 0.411, so the check allows 0.117 around a half; its allowance is three standard errors of the shuffled mean or 0.05, whichever is larger, and falls towards 0.05 as more groups narrow the spread. It still says that none of the 20 shuffled tables reached the real score and that the pipeline does not score a half by looking at its test labels (a test makes a pipeline that does and the check fails it).
-- **The two ablations pass**: adding the seven launch-fixed features or the four hours-of-the-day features to the default set changes the ROC AUC by 0.000, because the default set already separates the profiles. On a real table a gain above 0.05 is a `fail` and means the score leans on how a worker was launched or on the clock.
+- **The label shuffle is weak at this size.** With four subjects of each label, dealing the labels out again gives AUCs from 0.118 to 0.785 and a mean of 0.408, so the check allows 0.117 around a half; its allowance is three standard errors of the shuffled mean or 0.05, whichever is larger, and falls towards 0.05 as more groups narrow the spread. It still says that none of the 20 shuffled tables reached the real score and that the pipeline does not score a half by looking at its test labels (a test makes a pipeline that does and the check fails it).
+- **The three ablations pass**: adding the seven launch-fixed features, the four hours-of-the-day features or the five source features to the default set changes the ROC AUC by 0.000, because the default set already separates the profiles. On a real table a gain above 0.05 is a `fail` and means the score leans on how a worker was launched, on the clock or on which tool sent the rows.
 - **The time shift passes at four whole weeks.** At an hour, `credited_s_wakapi` and `credit_ratio_wakapi` move (Wakapi cuts a duration at local midnight), which `tests/detect/test_checks.py` pins.
 
 ## What the checks cannot see
