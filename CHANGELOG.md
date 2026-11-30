@@ -48,7 +48,9 @@ real Hackatime export, which found and fixed four defects (see Import and Runs b
   detector on real sessions"). A seventh check, `source_features`, reports what they would add to any
   table. The model card has a table of the score with and without each group; its numbers did not
   move (the cohort is separated perfectly by any set). `scripts/real_separation.py --cohort` scores
-  the real units with models fitted on a synthetic cohort.
+  the real units with models fitted on a synthetic cohort: one AUC row per model, and (T116) a table
+  of the share of each kind of unit scored as autonomous. The model card has "What a score on real
+  data means" and the runbook the same advice for a user's own table.
 
 ### Report
 

@@ -64,6 +64,17 @@ The label belongs to the group, never to a session picked afterwards: a run or a
 
    The model file is JSON with a status sentence and what it was trained on. `score` names what moved each session's probability; it is not a finding about the person, and the model card lists the uses it must not have.
 
+## What a score on real data means
+
+A score from the baseline, or from a model fitted on a table you made, is a probability that a session looks like the sessions labelled `autonomous` to a model that only knows those sessions. The [model card](model-card.md) has the numbers of the one real account the baseline was scored on (T116) and what they cannot show. Before quoting a share of sessions "scored as autonomous", write down:
+
+- **Who labelled the rest.** A share of unlabelled sessions is an upper bound on false alarms only if all of them are honest; a share of sessions somebody labelled human is a false positive rate, of those people.
+- **How many groups and how many accounts.** One account and one agent fleet is an anecdote about that agent fleet, whatever the share.
+- **Which tool sent the rows.** If the two labels differ by tool, a model that reads how the rows arrived and whether an editor spoke (`--features all`) will separate them and has learned the tool. The *source features* check says how much it adds; the default set leaves them out.
+- **That the level is not calibrated.** Balanced class weights and the proportion of each label in the table move it. Read the distribution of the scores, not one cut.
+
+`scripts/real_separation.py --cohort` shows the shape of this on a real account (units scored by models fitted on a cohort the account was never part of: a table of AUCs and a table of shares and percentiles).
+
 ## What to write down for every surprise
 
 The number of groups and sessions per label, the folds and seed, which checks passed, failed or were skipped, and the sentence of each `fail`; the top five of the importance table; anything about the data that could make the two sides differ other than behaviour (plugin, editor, machine, time zone, project kind). Add a synthetic table that reproduces each surprise to `tests/` before changing the code, as [reviewing.md](reviewing.md) does for a surprise in an export.

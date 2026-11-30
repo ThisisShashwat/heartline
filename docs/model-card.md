@@ -75,6 +75,7 @@ How to read it:
 - **The tree is a stump here and scores at chance (a little under, 0.471).** Twelve subjects give a minimum leaf of about fifty sessions, so a depth 3 tree cannot split more than once or twice and what it learns does not carry to a held-out subject. The logistic model is the baseline; a tree needs many more groups.
 - **The label shuffle is weak at this size.** With four subjects of each label, dealing the labels out again gives AUCs from 0.118 to 0.785 and a mean of 0.408, so the check allows 0.117 around a half; its allowance is three standard errors of the shuffled mean or 0.05, whichever is larger, and falls towards 0.05 as more groups narrow the spread. It still says that none of the 20 shuffled tables reached the real score and that the pipeline does not score a half by looking at its test labels (a test makes a pipeline that does and the check fails it).
 - **The three ablations pass**: adding the seven launch-fixed features, the four hours-of-the-day features or the five source features to the default set changes the ROC AUC by 0.000, because the default set already separates the profiles. On a real table a gain above 0.05 is a `fail` and means the score leans on how a worker was launched, on the clock or on which tool sent the rows.
+- **All seven checks pass** on the cohort (the block above, which the card test regenerates). On real labelled data a `fail` is the finding and the runbook says what each one means.
 - **The time shift passes at four whole weeks.** At an hour, `credited_s_wakapi` and `credit_ratio_wakapi` move (Wakapi cuts a duration at local midnight), which `tests/detect/test_checks.py` pins.
 
 ## What the checks cannot see
@@ -82,6 +83,18 @@ How to read it:
 - A feature that is a copy of the label under an ordinary name scores perfectly on every check, because the shuffle moves the label and not the copy. The importance table of `heartline detect evaluate` (one feature carrying everything) is where it shows.
 - Few groups. With fewer than about five groups of a label every number is an anecdote, whatever the checks say; the evaluation refuses fewer groups than folds.
 - Labels. A score is only as good as the labels it was fitted against: if the autonomous label is a launch setting and not a behaviour, the model learns the setting.
+
+## What a score on real data means
+
+The models above have never seen a real session. [signals.md](signals.md) ("Scored", T116) gives them the author's own account, aggregates only: the default set's probability is 0.5 or more on 71 percent of the autonomous agent fleet's Claude sessions (31), on 10 percent of the account's other Claude Code sessions (77) and on 27 percent of its editor sessions at 900 s (115); with the five source features read it is 77, 34 and 22 percent. What those shares are and are not:
+
+- **They are not a false positive rate.** There is no labelled human or prompted-by-hand data: the rest of the account is unlabelled, so 10 percent is an upper bound on false alarms only if all of that work is honest, which nobody has checked. The 27 percent of editor sessions is on work a person typed, and the invented `human` profile has nothing like those hours-long sessions.
+- **They are one account and one agent fleet.** `heartline` is one scheduler, one prompt template and one machine, and it is the data the defaults of phase 3 were read from. Nothing says the model generalises to another agent fleet or another person.
+- **The "prompted like a human" side is invented.** The `prompted` profile was written by the people who wrote the features; what the model does on a person who prompts Claude Code by hand is unmeasured.
+- **The source features identify the tool, and a model that reads them says so**: alone they score the agent fleet and the other Claude Code work alike (100 and 84 to 88 percent at 0.5) and almost no editor session (4 percent), and added to the default set they raise the share of ordinary Claude Code work called autonomous from 10 to 34 percent for 6 points more of the agent fleet. This is why they are left out of the default set.
+- **The levels are not calibrated.** "71 percent at 0.5" is not "71 percent recall": the cohort is a third autonomous by construction and the model is balanced by class weights.
+
+So a score on real data reads "how much this session looks like the agent fleet to a model that learned two generators", and the checks of the evaluation cannot say more because they were asked of the invented cohort. It is a place to look, never evidence that anyone was absent.
 
 ## Known failure modes
 

@@ -39,6 +39,27 @@ def test_the_evaluation_block_is_the_evaluation_of_the_cohort(tables):
     assert held == made, f"docs/model-card.md is out of date; its block should be:\n\n{made}\n"
 
 
+def test_the_card_says_how_many_checks_ran_and_that_each_passed():
+    block = CARD.split(START)[1].split(END)[0]
+    results = re.findall(r"^\| [a-z ]+ \| (pass|fail|skipped) \|", block, re.MULTILINE)
+    assert len(results) == 7
+    assert set(results) == {"pass"}
+    assert "All seven checks pass" in CARD
+
+
+def test_the_card_gives_the_scores_on_real_data_and_says_what_they_are_not():
+    section = CARD.split("## What a score on real data means")[1].split("\n## ")[0]
+    for claim in (
+        "not a false positive rate",
+        "unlabelled",
+        "one account and one agent fleet",
+        "is invented",
+        "identify the tool",
+        "not calibrated",
+    ):
+        assert claim in section
+
+
 def test_the_card_names_the_table_it_evaluated(tables):
     data, _ = tables
     sessions = f"{data.sessions} sessions"
