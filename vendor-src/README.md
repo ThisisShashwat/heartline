@@ -24,3 +24,4 @@ Files:
 - claude-code-wakatime: `src/*.ts`, `hooks/hooks.json`
 
 All four licenses are permissive. When code is ported or quoted into heartline, keep the upstream copyright notice in the file header, as the license requires.
+- added for run 033: wakapi `models/compat/wakatime/v1/data_dump.go`, `models/compat/wakatime/v1/json_export.go`, `routes/settings.go`, `routes/api/heartbeat.go`; wakatime-cli `pkg/windows/windows.go`, `windows_api_stub.go`, `windows_api_windows.go`. Note: `routes/settings.go` has no "export" handler at this commit. Wakapi's dump models appear to describe WakaTime's format for importing, not an export of Wakapi's own. Check this before building T092.
