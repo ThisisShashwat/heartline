@@ -18,6 +18,7 @@ from flags.evaluation import T
 from heartline.durations.base import EngineParams
 from heartline.flags.evaluate import build_flag_report
 from heartline.flags.report import as_dict, render_json, render_markdown
+from heartline.flags.rules import all_flags
 
 LOWERED = {"single_entity_loop": {"min_heartbeats": 3}}
 
@@ -61,7 +62,7 @@ def test_the_markdown_starts_with_the_fixed_sentence_and_lists_every_flag(con, s
         "# Flag report\n\nFlags are evidence for a human reviewer, not verdicts.\n\n"
     )
     assert text.endswith("\n")
-    assert text.count("\n## `") == 10  # every flag has a section, with or without evidence
+    assert text.count("\n## `") == len(all_flags())  # a section for each, evidence or none
 
 
 def test_a_changed_threshold_is_marked_and_an_unchanged_one_is_not(con, store):
@@ -100,7 +101,7 @@ def test_the_json_report_has_the_context_the_settings_and_the_evidence(con, stor
     assert data["window"] == [T, None]
     assert data["session_threshold_s"] == 900.0
     by_id = {entry["id"]: entry for entry in data["flags"]}
-    assert len(by_id) == 10
+    assert len(by_id) == len(all_flags())
     assert by_id["single_entity_loop"]["settings"] == {"min_heartbeats": 3.0, "min_share": 1.0}
     assert by_id["future_time"]["evidence_count"] == 2  # the ai coding row is out of scope
     assert by_id["future_time"]["settings"] == {"tolerance_s": 300.0}

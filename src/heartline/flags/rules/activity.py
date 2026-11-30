@@ -8,7 +8,9 @@ and a rule never counts NULL as evidence: a source with no line changes does not
 session without edits to anything but the first rule, whose caveat says so.
 
 The input has `session`, `gap_s` and `starts` besides the stored columns (`Flag.sessions`), and the
-evidence is the session.
+evidence is the session. `sparse_prompts` is the exception: its unit is a Claude session (the rows
+that share an `ai_session`), which can be part of a session at the threshold or span several, and
+its input is the plain rows.
 """
 
 from heartline.durations.registry import get_engine
@@ -189,5 +191,67 @@ AI_CODING_ONLY_TIME = Flag(
     sessions=True,
 )
 
-FLAGS = [PROMPTS_WITHOUT_EDITS, WRITE_RATIO_EXTREME, SINGLE_ENTITY_LOOP, AI_CODING_ONLY_TIME]
+SPARSE_PROMPTS = Flag(
+    "sparse_prompts",
+    "Claude sessions (the heartbeats that share an ai_session) with at least the given credited "
+    "time in which the prompts come no more often than the given rate per credited hour, with the "
+    "prompts, the credited minutes and the rate.",
+    "One large task given to an agent that then runs for an hour, plan mode and a long refactor "
+    "look the same, and a source that reports no prompt at all looks like a session that had none, "
+    "so a session needs at least one prompt to count.",
+    (
+        Param(
+            "cap_s",
+            HACKATIME_CAP_S,
+            "The longest gap credited in full, Hackatime's 120 seconds.",
+            minimum=1.0,
+        ),
+        Param(
+            "min_credited_s",
+            1800.0,
+            "The fewest credited seconds a Claude session needs, half an hour, so that one prompt "
+            "and a short tool run is not a pattern.",
+            minimum=1.0,
+        ),
+        Param(
+            "max_per_hour",
+            2.0,
+            "The most prompts for each credited hour, one every half hour: a person who drives a "
+            "session types that often, and one who does not is not driving it.",
+        ),
+    ),
+    """
+    WITH gaps AS (
+        SELECT seq, time, ai_session, ai_prompt_length > 0 AS is_prompt,
+               time - lag(time) OVER (PARTITION BY ai_session ORDER BY time, seq) AS gap_s
+        FROM {rows}
+        WHERE ai_session IS NOT NULL
+    ),
+    stats AS (
+        SELECT arg_min(seq, struct_pack(t := time, s := seq)) AS seq, min(time) AS start_time,
+               max(time) AS end_time, count(*) FILTER (WHERE is_prompt) AS prompts,
+               coalesce(sum(least(gap_s, {cap_s})) FILTER (WHERE gap_s IS NOT NULL), 0.0)
+                   AS credited
+        FROM gaps
+        GROUP BY ai_session
+    )
+    SELECT seq, start_time, end_time, prompts / (credited / 3600.0) AS value,
+           CAST(prompts AS VARCHAR)
+           || CASE WHEN prompts = 1 THEN ' prompt heartbeat' ELSE ' prompt heartbeats' END
+           || ' in ' || printf('%.1f', credited / 60.0) || ' credited minutes ('
+           || printf('%.2f', prompts / (credited / 3600.0)) || ' an hour) in one Claude session'
+           AS detail
+    FROM stats
+    WHERE prompts >= 1 AND credited >= {min_credited_s}
+      AND prompts / (credited / 3600.0) <= {max_per_hour}
+    """,
+)
+
+FLAGS = [
+    PROMPTS_WITHOUT_EDITS,
+    WRITE_RATIO_EXTREME,
+    SINGLE_ENTITY_LOOP,
+    AI_CODING_ONLY_TIME,
+    SPARSE_PROMPTS,
+]
 check_unique([flag.id for flag in FLAGS])

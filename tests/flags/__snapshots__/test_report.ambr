@@ -25,6 +25,7 @@
   | `write_ratio_extreme` | 0 |
   | `single_entity_loop` | 0 |
   | `ai_coding_only_time` | 0 |
+  | `sparse_prompts` | 0 |
   
   ## `future_time`: 1 evidence row
   
@@ -140,6 +141,18 @@
   - `min_credited_s` = 600 (default)
   - `min_share` = 1 (default)
   
+  ## `sparse_prompts`: no evidence
+  
+  Claude sessions (the heartbeats that share an ai_session) with at least the given credited time in which the prompts come no more often than the given rate per credited hour, with the prompts, the credited minutes and the rate.
+  
+  Could also be: One large task given to an agent that then runs for an hour, plan mode and a long refactor look the same, and a source that reports no prompt at all looks like a session that had none, so a session needs at least one prompt to count.
+  
+  Thresholds used:
+  
+  - `cap_s` = 120 (default)
+  - `min_credited_s` = 1800 (default)
+  - `max_per_hour` = 2 (default)
+  
   '''
 # ---
 # name: test_the_markdown_report_matches_its_golden
@@ -168,6 +181,7 @@
   | `write_ratio_extreme` | 0 |
   | `single_entity_loop` | 1 |
   | `ai_coding_only_time` | 0 |
+  | `sparse_prompts` | 0 |
   
   ## `future_time`: 2 evidence rows
   
@@ -292,6 +306,18 @@
   - `cap_s` = 120 (default)
   - `min_credited_s` = 600 (default)
   - `min_share` = 1 (default)
+  
+  ## `sparse_prompts`: no evidence
+  
+  Claude sessions (the heartbeats that share an ai_session) with at least the given credited time in which the prompts come no more often than the given rate per credited hour, with the prompts, the credited minutes and the rate.
+  
+  Could also be: One large task given to an agent that then runs for an hour, plan mode and a long refactor look the same, and a source that reports no prompt at all looks like a session that had none, so a session needs at least one prompt to count.
+  
+  Thresholds used:
+  
+  - `cap_s` = 120 (default)
+  - `min_credited_s` = 1800 (default)
+  - `max_per_hour` = 2 (default)
   
   '''
 # ---

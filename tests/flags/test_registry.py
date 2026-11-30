@@ -36,6 +36,7 @@ def test_the_registered_flags_have_unique_ids_and_can_be_fetched():
         "write_ratio_extreme",
         "single_entity_loop",
         "ai_coding_only_time",
+        "sparse_prompts",
     ]
     assert [get_flag(i).id for i in ids] == ids
 

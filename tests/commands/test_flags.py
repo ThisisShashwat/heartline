@@ -15,6 +15,7 @@ from typer.testing import CliRunner
 
 from factories import heartbeat
 from heartline.cli import app
+from heartline.flags.rules import all_flags
 from heartline.store.connect import connect
 from heartline.store.imports import create_import
 from heartline.store.insert import insert_batch
@@ -53,21 +54,14 @@ def test_the_summary_says_how_much_evidence_each_flag_has_and_that_it_is_not_a_v
     result = flags(db)
     assert result.exit_code == 0, result.output
     lines = result.output.splitlines()
-    assert lines[0] == "subject me, 10 flags checked"
+    assert lines[0] == f"subject me, {len(all_flags())} flags checked"
     assert lines[1] == "Flags are evidence for a human reviewer, not verdicts."
-    summary = [row for row in table_rows(result.output) if row[0]][:11]  # not wrapped lines
+    rows = [row for row in table_rows(result.output) if row[0]]
+    summary = rows[: len(all_flags()) + 1]  # not the wrapped lines
+    found = {"future_time": "7", "late_arrival": "1"}  # the rest have none
     assert [row[:2] for row in summary] == [
         ["flag", "evidence"],
-        ["future_time", "7"],
-        ["late_arrival", "1"],
-        ["whole_second_times", "0"],
-        ["metronomic_cadence", "0"],
-        ["gaps_just_above_cap", "0"],
-        ["continuous_coverage", "0"],
-        ["prompts_without_edits", "0"],
-        ["write_ratio_extreme", "0"],
-        ["single_entity_loop", "0"],
-        ["ai_coding_only_time", "0"],
+        *([flag.id, found.get(flag.id, "0")] for flag in all_flags()),
     ]
 
 
@@ -127,18 +121,7 @@ def test_json_has_every_flag_with_its_settings_and_evidence(db):
     assert report["subject"] == "me"
     assert report["note"] == "Flags are evidence for a human reviewer, not verdicts."
     by_id = {entry["id"]: entry for entry in report["flags"]}
-    assert list(by_id) == [
-        "future_time",
-        "late_arrival",
-        "whole_second_times",
-        "metronomic_cadence",
-        "gaps_just_above_cap",
-        "continuous_coverage",
-        "prompts_without_edits",
-        "write_ratio_extreme",
-        "single_entity_loop",
-        "ai_coding_only_time",
-    ]
+    assert list(by_id) == [flag.id for flag in all_flags()]
     future = by_id["future_time"]
     assert future["settings"] == {"tolerance_s": 300.0}
     assert future["evidence_count"] == 7
