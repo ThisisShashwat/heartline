@@ -258,6 +258,13 @@ it holds summaries. They do not describe the `heartbeats` file. The layout read 
 importer parses: `{"range": {"start", "end"}, "days": [{"date", "heartbeats": [...]}]}`, rows from
 `days.item.heartbeats.item`, numbered across days from 0.
 
+**What the Wakapi source shows (T092, run 033).** The files of Wakapi at the pinned commit are in `vendor-src/wakapi/` and say this, read from their text and not from a summary:
+
+- `models/compat/wakatime/v1/json_export.go` is the structure Wakapi parses for a WakaTime JSON export: `range` with integer `start` and `end`, and `days`, a list of objects with a text `date` and `heartbeats`. That is the layout above, now confirmed from the Go struct (the type of one heartbeat there, `HeartbeatEntry`, is not among the files, so the keys of a row are still not shown by this source).
+- `models/compat/wakatime/v1/data_dump.go` is the answer of WakaTime's data dump status request (`id`, `type`, `download_url`, `status`, `percent_complete`, `expires`, `created_at`, `has_failed`, `is_stuck`, `is_processing`, in a list with `total` and `total_pages`): the way a dump's `download_url` is found. Nothing in heartline reads it; the file is downloaded by its user.
+- Wakapi has no export of its own at this commit. `routes/api/heartbeat.go` registers `POST` routes only (`/heartbeat`, `/heartbeats`, `/users/{user}/heartbeats` and `.bulk`, and the `/v1` and `/compat/wakatime/v1` forms of them), and `routes/settings.go` has an `import_wakatime` action and none that exports. So there is no Wakapi file to read, and a Wakapi user's heartbeats reach heartline as the WakaTime dump above or as what their wakatime-cli sent (`wakatime-cli-json`).
+- What `POST ... heartbeats.bulk` accepts is the JSON of `models.Heartbeat`, whose tags include `editor`, `ai_model`, `operating_system`, `machine`, `created_at`, `line_additions` and `line_deletions` beside the keys of wakatime-cli. A file of heartbeats serialised by Wakapi's model would therefore have keys the `wakatime-cli-json` reader rejects, but no Wakapi route returns such a file.
+
 **Rows.** The fields of the documented `GET /users/current/heartbeats` example (`entity`, `type`,
 `category`, `time`, `project`, `project_root_count`, `branch`, `language`, `dependencies`,
 `machine_name_id`, `ai_line_changes`, `human_line_changes`, `ai_session`, `ai_input_tokens`,
