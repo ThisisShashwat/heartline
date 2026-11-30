@@ -246,7 +246,6 @@ class TestWhatIsLookedFor:
             "feature/acme",
             "alice-laptop",
             "sess-1111",
-            "row-77",
             "numpy",
             "acme-core",
             "demo",  # the factory's project for the other rows

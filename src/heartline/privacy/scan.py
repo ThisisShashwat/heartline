@@ -19,6 +19,7 @@ report cannot spread what it found. Any hit is a failure (`LeakFound`).
 """
 
 import getpass
+import re
 import socket
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
@@ -26,8 +27,16 @@ from pathlib import Path
 
 import duckdb
 
-from heartline.privacy.pseudonymize import HOST_TYPES, PATH_TYPES, SEPARATORS, TAGS, host_of
+from heartline.privacy.pseudonymize import (
+    DRIVE,
+    HOST_TYPES,
+    PATH_TYPES,
+    SEPARATORS,
+    TAGS,
+    host_of,
+)
 from heartline.privacy.tables import create_table
+from heartline.privacy.useragent import reduce_user_agent
 
 MIN_NEEDLE = 4  # a shorter name is in too many ordinary words to be told apart from them
 NEEDLES = "hl_needles"
@@ -55,6 +64,8 @@ VOCABULARY_COLUMNS = (
     "source_format",
     "ai_subscription_plan",
 )
+WORD = re.compile(r"[a-z0-9]+")
+EXTENSION = r"\.([A-Za-z0-9]{1,10})$"  # what the redaction keeps of a file name (pseudonymize.py)
 
 PATTERNS = {
     "an email address": r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}",
@@ -128,11 +139,15 @@ def stored_names(
 ) -> dict[str, set[str]]:
     """The literals to look for, by kind, from what is stored for `subject`. `kept` are values the
     redaction leaves as they are on purpose (`main`, the last-project placeholder), and
-    `vocabulary` are words of the trade that a folder may be called."""
+    `vocabulary` are the words the export keeps (`kept_words`). A file or library name is not looked
+    for when it is a folder name of the trade or only a part of those words: a file called
+    `claude.py` is no leak beside the editor `claude-code`. A source row id is not looked for at
+    all, since no export holds it."""
     names: dict[str, set[str]] = {"a stored value": {subject}, "a path segment": set()}
     names["a stored value"] |= _distinct(cursor, subject, "project", "branch", "machine")
-    names["a stored value"] |= _distinct(cursor, subject, "ai_session", "source_row_id")
-    names["a stored value"] |= {
+    names["a stored value"] |= _distinct(cursor, subject, "ai_session")
+    words = {token for word in vocabulary for token in WORD.findall(word.lower())}
+    libraries = {
         value
         for (value,) in cursor.execute(
             "SELECT DISTINCT unnest(dependencies) FROM heartbeats WHERE subject = ?", [subject]
@@ -143,13 +158,16 @@ def stored_names(
         [subject],
     ).fetchall()
     allowed = COMMON_SEGMENTS | {word.lower() for word in vocabulary}
+    segments: set[str] = set()
     for entity, kind in rows:
         if kind in PATH_TYPES:
-            names["a path segment"] |= _segments(entity) - allowed
+            segments |= _segments(entity) - allowed
         elif kind in HOST_TYPES:
             names["a stored value"].add(host_of(entity))
         else:
             names["a stored value"].add(entity)
+    names["a stored value"] |= {name for name in libraries if not _inside(name, words)}
+    names["a path segment"] = {name for name in segments if not _inside(name, words)}
     names["a stored value"] -= set(kept)
     return names
 
@@ -188,7 +206,9 @@ def scan_relation(
 
 
 def kept_words(cursor: duckdb.DuckDBPyConnection, relation: str) -> set[str]:
-    """The distinct values of the structural columns of `relation`: the words of the trade."""
+    """The words of the trade in `relation`: the distinct values of its structural columns, the
+    user agents as an export keeps them (the products and the platform, `useragent.py`) and the
+    extensions of its entities, which the redaction keeps."""
     present = {name for name, *_ in cursor.execute(f"DESCRIBE {relation}").fetchall()}
     words: set[str] = set()
     for column in (c for c in VOCABULARY_COLUMNS if c in present):
@@ -196,6 +216,19 @@ def kept_words(cursor: duckdb.DuckDBPyConnection, relation: str) -> set[str]:
             f"SELECT DISTINCT {column} FROM {relation} WHERE {column} IS NOT NULL"
         )
         words |= {str(value) for (value,) in rows.fetchall()}
+    if "user_agent" in present:
+        rows = cursor.execute(
+            f"SELECT DISTINCT user_agent FROM {relation} WHERE user_agent IS NOT NULL"
+        )
+        words |= {reduced for (text,) in rows.fetchall() if (reduced := reduce_user_agent(text))}
+    if "entity" in present:
+        rows = cursor.execute(
+            f"SELECT DISTINCT regexp_extract(entity, ?, 1) FROM {relation} "
+            "WHERE entity IS NOT NULL",
+            [EXTENSION],
+        )
+        words |= {extension for (extension,) in rows.fetchall() if extension}
+        words.add(DRIVE)  # the redaction's own stand-in for a drive, kept in every path
     return words
 
 
@@ -234,6 +267,12 @@ def _segments(path: str) -> set[str]:
     return {part for part in (*parts, *stems) if len(part) >= MIN_NEEDLE}
 
 
+def _inside(name: str, words: Collection[str]) -> bool:
+    """Whether every alphanumeric part of `name` is inside one of `words` (lower case): `time` is
+    in `wakatime`, and `claude-code-wakatime` in `claude`, `code` and `wakatime`."""
+    return all(any(part in word for word in words) for part in WORD.findall(name.lower()))
+
+
 def _user_names() -> set[str]:
     try:
         return {getpass.getuser()}
@@ -270,7 +309,11 @@ def _load_values(cursor: duckdb.DuckDBPyConnection, relation: str) -> int:
 
 def _load_needles(cursor: duckdb.DuckDBPyConnection, names: Mapping[str, Collection[str]]) -> int:
     pairs = {(kind, name.lower()) for kind, values in names.items() for name in values}
-    rows = [[kind, name] for kind, name in sorted(pairs) if len(name) >= MIN_NEEDLE]
+    rows = [
+        [kind, name]
+        for kind, name in sorted(pairs)
+        if len(name) >= MIN_NEEDLE and not name.isdigit()  # a number names nobody
+    ]
     cursor.execute(f"DROP TABLE IF EXISTS {NEEDLES}")
     create_table(cursor, NEEDLES, ["kind", "needle"], rows)
     return len({name for _, name in rows})

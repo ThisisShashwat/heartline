@@ -232,7 +232,7 @@
     'salt_id': '630dcd29',
     'scan': dict({
       'hits': 0,
-      'literals': 15,
+      'literals': 13,
       'patterns': 9,
       'values_checked': 17,
     }),
