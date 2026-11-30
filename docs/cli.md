@@ -91,26 +91,29 @@ The three `cohort` commands read every subject in the database, so none takes `-
 
 ```text
 $ heartline inspect head --limit 2 --json
-[
-  {
-    "time": 1699952400.0,
-    "category": "coding",
-    "type": "file",
-    "entity": "/src/app.py",
-    "project": "demo",
-    "editor": null,
-    "source_format": "wakatime-cli-json"
-  },
-  {
-    "time": 1699952430.0,
-    "category": "coding",
-    "type": "file",
-    "entity": "/src/app.py",
-    "project": "demo",
-    "editor": null,
-    "source_format": "wakatime-cli-json"
-  }
-]
+{
+  "schema": "heartline.inspect-head/1",
+  "rows": [
+    {
+      "time": 1699952400.0,
+      "category": "coding",
+      "type": "file",
+      "entity": "/src/app.py",
+      "project": "demo",
+      "editor": null,
+      "source_format": "wakatime-cli-json"
+    },
+    {
+      "time": 1699952430.0,
+      "category": "coding",
+      "type": "file",
+      "entity": "/src/app.py",
+      "project": "demo",
+      "editor": null,
+      "source_format": "wakatime-cli-json"
+    }
+  ]
+}
 ```
 
 ## Errors and exit status

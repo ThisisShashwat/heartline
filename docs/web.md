@@ -77,6 +77,7 @@ GET /api/subjects
 ```text
 GET /api/summary?subject=demo
 {
+  "schema": "heartline.api.summary/1",
   "subject": "demo",
   "heartbeats": 11,
   "first": 1699952400.0,
@@ -117,6 +118,7 @@ The synthetic day has 11 heartbeats over 13,650 s, so a limit of 4 thins them to
 ```text
 GET /api/heartbeats?subject=demo&limit=4
 {
+  "schema": "heartline.api.heartbeats/1",
   "subject": "demo",
   "total": 11,
   "first": 1699952400.0,
@@ -148,6 +150,7 @@ Hackatime's credit of the day, grouped by local day in Kolkata (the same total a
 ```text
 GET /api/durations?subject=demo&engine=hackatime&group_by=day&tz=Asia/Kolkata
 {
+  "schema": "heartline.api.durations/1",
   "subject": "demo",
   "tz": "Asia/Kolkata",
   "engines": [
@@ -187,6 +190,7 @@ Where each flag found evidence, over a cohort of the one subject `demo` and one 
 ```text
 GET /api/cohort/flags?flag=future_time
 {
+  "schema": "heartline.cohort-flags/1",
   "note": "Flags are evidence for a human reviewer, not verdicts.",
   "sort": null,
   "flags": [
