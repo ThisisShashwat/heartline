@@ -110,6 +110,27 @@ The two kinds of label are not mixed in one table: a session table from `feature
 
 **`prompt_count == 1` is fixed by construction.** An autonomous agent run is launched with one prompt, so a count of 1 separates its sessions from prompted ones trivially. The feature stays in the table with this warning, and the detector author decides what to do with it.
 
+## Which features a model reads
+
+The detector baseline (`heartline.detect`, backlog T084 to T089) reads **every feature but the ones below**, which the default set leaves out because a session's value says how the run was set up or where the person lives and not how the work went. `--features all` puts them back and an ablation drops any one more by name. The table is the constant `heartline.detect.models.EXCLUDED` and a test fails when the two differ.
+
+<!-- excluded:start -->
+| feature | why it is left out |
+|---|---|
+| `start_hour_local` | time of day is a proxy for where a person lives, and a detector that keys on night hours flags students in other time zones |
+| `night_share` | time of day is a proxy for where a person lives, and a detector that keys on night hours flags students in other time zones |
+| `start_weekday_local` | time of day is a proxy for where a person lives, and a detector that keys on night hours flags students in other time zones |
+| `active_hours_fraction` | time of day is a proxy for where a person lives, and a detector that keys on night hours flags students in other time zones |
+| `prompt_count` | a worker launched with one prompt has a count of 1 by construction |
+| `first_prompt_offset_s` | a worker launched with one prompt has its prompt in the first heartbeat |
+| `ai_line_changes_sum` | a worker's own setup fixes it: the model, the plugin and the prompt decide what is reported, and so the lines the AI changed |
+| `human_line_changes_sum` | a worker's own setup fixes it: the model, the plugin and the prompt decide what is reported, and so the lines a human changed |
+| `ai_input_tokens_sum` | a worker's own setup fixes it: the model, the plugin and the prompt decide what is reported, and so the input tokens |
+| `ai_output_tokens_sum` | a worker's own setup fixes it: the model, the plugin and the prompt decide what is reported, and so the output tokens |
+<!-- excluded:end -->
+
+A model is a JSON file read without scikit-learn, and a missing feature is never a 0 in it: it becomes the median of the rows the model was fitted on, and a feature that was ever missing in them has a column that says so. A model refuses a table whose feature versions or fingerprint differ from its own.
+
 ## What is not verified
 
 - Every definition is checked on sessions worked out by hand, not on real data. A real Hackatime export of a run window would show whether the prompt features see what the transcripts say they should (backlog T034b).
