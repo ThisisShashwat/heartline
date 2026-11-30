@@ -50,8 +50,27 @@ interop. Each item lands here as it is built.
   line of the transcript that started with it, stores where each end came from (`runs.end_source`, a new
   migration), and `runs`, `runs validate` and `/api/runs` say so. Without a transcript the window runs to
   the next run's start, and the output says that too. The status word `no end` is now `incomplete`.
+- A run keeps its first start event and its first end event. A later one is ignored, and `runs load`
+  and `runs validate` warn about it, naming the run (the count is stored in `runs.repeats`, a new
+  migration). `runs.jsonl` has one: a second end line (exit 127, no session) for a run that
+  already had its real end.
+- An empty `session_id` in an end line (a run killed by SIGTERM) is no session id.
+- `heartline transcripts predict --os windows` stores a `file` entity with forward slashes, as a real
+  Hackatime export does, and `--sync-times-from SUBJECT` takes the syncs of the rewrite from the
+  `created_at` of an observed subject. Together they made the prediction match a real export:
+  Hackatime credit within 0.16 percent over 30 runs and precision and recall of 0.91 at 10 s
+  (docs/export-check.md).
 
 ### Import
+
+- **A source row id is part of the dedupe key** (a new migration re-keys the stored rows that have
+  one). A real Hackatime export writes `time` in whole seconds, so two server rows of one second that
+  differ only by `id` were merged (764 of N rows in the first real export). A fresh import now
+  reads and inserts all of them. A row with an id never equals one with none, so the same heartbeat
+  seen through an export and a wakatime-cli queue is stored twice.
+- A real export of one account was imported with no reject and no unknown key, and its own
+  `total_duration_seconds` is within 10 s of the engine's total (docs/export-check.md,
+  docs/formats.md).
 
 - `heartline import` reads heartline's own export: the `.json` or `.parquet` file of `heartline privacy
   export`, raw or redacted, as the format `heartline-export`. A Parquet file is found by its first bytes

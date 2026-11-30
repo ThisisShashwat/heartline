@@ -67,6 +67,7 @@ releasing
 changelog
 phase2
 transcript-check
+export-check
 backlog
 worklog
 scheduling

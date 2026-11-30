@@ -98,7 +98,7 @@ Value rules, applied by the model for every source:
 
 | Canonical | `hackatime-export` | `hackatime-api` | `wakatime-dump` | `wakatime-cli-json` |
 |---|---|---|---|---|
-| `time` | `time`, ISO 8601, probably whole seconds (`?`) | `time`, float (`?`) | `time`, float | `time`, float |
+| `time` | `time`, ISO 8601, whole seconds with `+00:00` (seen in a real export) | `time`, float (`?`) | `time`, float | `time`, float |
 | `created_at` | `created_at`, ISO 8601 | `created_at` (`?`) | `created_at`, ISO 8601 | absent |
 | `origin` | `source_type` | `source_type` (`?`) | absent | absent |
 | `source_row_id` | `id` | `id` | `id` | absent (the offline key `ID()` is not in the value) |
@@ -666,11 +666,11 @@ Gate before every commit: `uv run pytest`, `uv run ruff check .`, `uv run ruff f
 
 ## 11. Unverified items and parked work
 
-Each item names what settles it. **Status** is `settled` (with where) or `open` (with why it is still open); it was reconciled with the code and the docs in T066 (run 018). Nothing here has been checked against a real Hackatime, WakaTime or Claude Code export, because the repository has none.
+Each item names what settles it. **Status** is `settled` (with where) or `open` (with why it is still open); it was reconciled with the code and the docs in T066 (run 018). One real Hackatime export (the author's own account, N rows) was checked in run 032, aggregates in [export-check.md](export-check.md); no WakaTime dump, API listing or other account has been, so the rows below that name those stay open.
 
 | Item | Status | What settles it, or how it was settled |
 |---|---|---|
-| Hackatime export `time` carries whole seconds only (inferred from Ruby's `iso8601` default) | open | a real export. The reader accepts fractions too, and `whole_second_times` never triggers on this format because of it |
+| Hackatime export `time` carries whole seconds only (inferred from Ruby's `iso8601` default) | settled | run 032, a real export: all N rows are whole seconds with `+00:00`. The reader still accepts fractions, and `whole_second_times` never triggers on this format because of it. It also showed that equal-looking rows of one second are different server rows, so a source row id is part of the dedupe key (rule 5) |
 | WakaTime dump layout (`days[].heartbeats[]`), compression, and the `?` cells in section 3 | open | a real dump |
 | `/api/v1/my/heartbeats` JSON shape, and that `total_seconds` equals R1 over the listing's window | open | a real listing. The route and its parameters were read from Hackatime's controller and routes (run 006 and 007), and `heartline verify` is built to settle the rest |
 | `HeartbeatExclusion.visibility_predicate` effect on totals | settled | read in T015a from the vendored model (section 7.2): hidden rows are absent from the rows and from the totals the server produces, the export included. `user.heartbeats` is a plain `has_many` (`app/models/user.rb`, run 006), so the premise holds |
@@ -679,13 +679,13 @@ Each item names what settles it. **Status** is `settled` (with where) or `open` 
 | WakaTime server algorithm, including whether the boundary is `<` or `<=` | open, cannot be settled | only documented. The engine is labelled `documented` everywhere it is shown |
 | ijson C backend wheel on Windows | settled | T007: wheel installs, `yajl2_c` active (Windows 10, CPython 3.12) |
 | Dedupe by anti-join versus a primary key at 5 million rows | settled | T006 (anti-join) and T006b (time range), section 5 |
-| `ai_session` equals the Claude `session_id` | open | T034 built the check (`heartline runs validate`) and the code was read, but no observed export exists, so it is unmeasured: T034b |
-| The predictor's precision and recall against observed heartbeats | open | T034b, a real export of a run window |
+| `ai_session` equals the Claude `session_id` | settled | run 032: all 38 `ai_session` values of the project's heartbeats are transcript file names, and inside the windows of the 29 runs that have a session id 6,676 heartbeats carry the run's session and 302 another (the scheduler's), none carries none. The strict verdict of `runs validate` (every heartbeat has the run's session) is false for every run because the windows are shared, so read the unattributed share (export-check.md section 4) |
+| The predictor's precision and recall against observed heartbeats | settled | run 032 (T034b): 0.912 and 0.906 at 10 s, 0.926 and 0.920 at 60 s over 30 runs, after the predictor learned the Windows entity form and the real syncs (`--sync-times-from`); Hackatime credit within 0.16 percent over the 30 runs (export-check.md sections 3 and 4) |
 | Frontend toolchain compatibility (TypeScript 7, Vite 8, React 19, ECharts 6) | settled | T048 and T050: all work except TypeScript 7 (`openapi-typescript` crashes on it), so 5.9.3 is pinned. ECharts 6.1.0 installs with no peer dependencies and draws the timeline |
 | Docs-site tool (mkdocs-material maintenance status) | settled | T063 (run 018): maintenance mode since 2025-11-05, so Sphinx with MyST and Furo; decisions.md has the comparison |
 | DuckDB 2.0 storage format version: the guide says 69, this build wrote 999 for `latest` and `v2.0.0` | open | the DuckDB docs or a DuckDB maintainer. The rest of `storage_compatibility_version` is settled in section 5 (T004) |
-| The default thresholds of the ten flags | open, judgement | measured against real data, which does not exist here (docs/flags.md and decisions.md say each is a default and not a measurement) |
-| The privacy defaults: the 10 character extension rule, `~` for a home directory, the fixed operating system and architecture lists, the scan's 4 character minimum and no override | open, judgement | a real export, and the author's view on whether a scan hit needs an override |
+| The default thresholds of the ten flags | open, judgement | one real account's `heartline` data (run 032): one flag fires (`ai_coding_only_time`, 4 sessions) and the nearest misses are `continuous_coverage` (23.8 h against 24 h) and `late_arrival` (15 h against a day). That is one subject and one kind of work, not a measurement of a threshold (docs/flags.md and decisions.md say each is a default) |
+| The privacy defaults: the 10 character extension rule, `~` for a home directory, the fixed operating system and architecture lists, the scan's 4 character minimum and no override | open, judgement | run 032 found the leak scan blocks the redacted export of the whole real account and of project `heartline` alone, on ordinary words and numbers (export-check.md section 6, T097); the author's view on an override is still wanted |
 | The synthetic profiles' numbers (`human`, `autonomous`, `prompted`) | open, invented | they are invented and say so; nothing in the repository was measured from a person or an agent |
 | What `active_hours_fraction` should mean (T038 built it as the share of the 24 local clock hours with a heartbeat) | open | the author's answer to the worklog's question |
 | Whether the dashboard's gap blocks should be drawn across the nights (T050c) | open | the author's answer to the worklog's question |
