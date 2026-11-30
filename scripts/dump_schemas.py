@@ -37,6 +37,7 @@ def render(entry: Entry) -> str:
 
 
 def main(out: Path) -> None:
+    out.mkdir(parents=True, exist_ok=True)
     for entry in ENTRIES:
         (out / f"{entry.name}.json").write_text(render(entry), encoding="utf-8", newline="\n")
 

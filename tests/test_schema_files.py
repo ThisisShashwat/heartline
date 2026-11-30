@@ -25,6 +25,7 @@ ROOT = Path(__file__).parents[1]
 DOCS = ROOT / "docs"
 SCHEMAS = ROOT / "src" / "heartline" / "schemas"
 SCRIPT = ROOT / "scripts" / "dump_schemas.py"
+BASELINE = ROOT / "tests" / "schema_baseline"
 FIX = "run `uv run python scripts/dump_schemas.py`"
 HISTORY = {"backlog.md", "worklog.md", "decisions.md"}
 START, END = "<!-- schemas:start -->", "<!-- schemas:end -->"
@@ -154,6 +155,61 @@ def test_a_schema_that_lost_or_retyped_a_key_has_a_new_major_version(entry):
         f"{entry.name}: {'; '.join(broken)}; bump the major version in the registry "
         "(docs/schemas.md) and write the line decisions.md and the changelog need"
     )
+
+
+@pytest.mark.skipif(
+    not BASELINE.is_dir(),
+    reason="no release has been frozen yet: docs/releasing.md says how, at the release",
+)
+def test_a_schema_that_lost_or_retyped_a_key_since_the_release_has_a_new_major_version():
+    """The stronger baseline (T094): the schema files as they were at the last release, copied into
+    tests/schema_baseline by `scripts/dump_schemas.py tests/schema_baseline`. Unlike the last
+    commit's file, it does not move with every commit, so a break made in two small steps is still
+    a break."""
+    broken = broken_since(BASELINE)
+    assert not broken, "bump the major version of each (docs/schemas.md):\n" + "\n".join(broken)
+
+
+def broken_since(folder: Path) -> list[str]:
+    """One line for each committed schema that lost or retyped a key since the copy in `folder`
+    without its major version changing."""
+    broken = []
+    for entry in ENTRIES:
+        frozen = folder / f"{entry.name}.json"
+        if not frozen.is_file():
+            continue  # a document added since the release has nothing to break
+        before, after = json.loads(frozen.read_text(encoding="utf-8")), committed(entry.name)
+        lost = breaking_changes(before, after)
+        if lost and schema_string(before) == schema_string(after):
+            broken.append(f"{entry.name}: {'; '.join(lost)}")
+    return broken
+
+
+def test_the_release_baseline_catches_a_break_and_lets_a_new_major_through(tmp_path):
+    runpy.run_path(str(SCRIPT), run_name="not_main")["main"](tmp_path)
+    assert broken_since(tmp_path) == []
+    # The frozen copy had a key that the committed schema has not: that key has been removed.
+    path = tmp_path / "report.json"
+    frozen = json.loads(path.read_text(encoding="utf-8"))
+    frozen["properties"]["a_key_the_release_had"] = {"type": "string"}
+    frozen["required"].append("a_key_the_release_had")
+    path.write_text(json.dumps(frozen), encoding="utf-8")
+    (found,) = broken_since(tmp_path)
+    assert found.startswith("report: ")
+    assert "$.a_key_the_release_had is gone" in found
+    # The same change under a new major is allowed.
+    frozen["properties"]["schema"]["const"] = "heartline.report/0"
+    path.write_text(json.dumps(frozen), encoding="utf-8")
+    assert broken_since(tmp_path) == []
+
+
+def test_freezing_writes_every_schema_into_a_folder_that_need_not_exist(tmp_path):
+    folder = tmp_path / "new" / "baseline"
+    runpy.run_path(str(SCRIPT), run_name="not_main")["main"](folder)
+    assert sorted(p.name for p in folder.glob("*.json")) == sorted(
+        p.name for p in SCHEMAS.glob("*.json")
+    )
+    assert (folder / "report.json").read_bytes() == (SCHEMAS / "report.json").read_bytes()
 
 
 def test_a_major_above_one_has_its_line_in_decisions_and_the_changelog():
