@@ -47,12 +47,13 @@ def iso(epoch_s: int) -> str:
     return datetime.fromtimestamp(epoch_s, UTC).isoformat()
 
 
-def export_row(row_id: int, beat: dict) -> dict:
-    """The export row for `beat`, a dict with at least `time` (whole epoch seconds). A key that is
+def export_row(row_id: int, beat: dict, lag_s: int = CREATED_AFTER_S) -> dict:
+    """The export row for `beat`, a dict with at least `time` (whole epoch seconds), stored `lag_s`
+    seconds after its time (`synth.source` says how long, by the tool that sent it). A key that is
     not an export field is an error, so a typo in a profile cannot write a column nobody reads."""
     unknown = beat.keys() - DEFAULTS.keys() - {"time"}
     if unknown:
         raise ValueError(f"not an export field: {', '.join(sorted(unknown))}")
-    stamp = iso(beat["time"] + CREATED_AFTER_S)
+    stamp = iso(beat["time"] + lag_s)
     head = {"id": row_id, "time": iso(beat["time"]), "created_at": stamp, "updated_at": stamp}
     return head | DEFAULTS | {k: v for k, v in beat.items() if k != "time"}

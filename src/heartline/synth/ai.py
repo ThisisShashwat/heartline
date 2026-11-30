@@ -17,6 +17,7 @@ AGENT = (
 )
 TOOL_GAP_MEDIAN_S = 12.0  # between two tool results while the agent works
 TOOL_GAP_SPREAD = 0.5  # the sigma of the log of that gap: seldom under 5 s or over 30 s
+EDITOR = "claude-code"  # the plugin's name in `editor`, which is how a row is told to be an agent's
 MODEL = "opus/4-5"
 EDIT_CHANCE = 0.5  # of a tool result that it changed the file
 TOKEN_CHANCE = 0.5  # of a heartbeat that it carries the tokens spent since the last one
@@ -58,7 +59,7 @@ def beat(
         "project": project.name,
         "language": file.language,
         "category": "ai coding",
-        "editor": "claude-code",
+        "editor": EDITOR,
         "user_agent": AGENT,
         "is_write": edited,
         "lines": file.lines,

@@ -18,7 +18,7 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 
 from heartline.model.time import EPOCH_MAX, EPOCH_MIN
-from heartline.synth import autonomous, human, prompted
+from heartline.synth import autonomous, human, prompted, source
 from heartline.synth.rows import export_row, iso
 
 NOTE = (
@@ -67,7 +67,8 @@ def export_rows(profile: str, days: int, seed: int, start: date) -> Iterator[dic
     if first < EPOCH_MIN or first + (days + 1) * DAY_S >= EPOCH_MAX:
         raise ValueError(f"{days} days from {start} leave the times heartline reads")
     beats = PROFILES[profile].beats(random.Random(seed), first, days)
-    return (export_row(n, beat) for n, beat in enumerate(beats, 1))
+    lags = source.arrivals(seed)  # a generator of its own: the profile's stream is not shared
+    return (export_row(n, beat, source.lag_s(lags, beat)) for n, beat in enumerate(beats, 1))
 
 
 def write_export(
