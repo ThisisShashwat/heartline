@@ -99,7 +99,7 @@ layers = [
     "heartline.transcripts | heartline.features | heartline.flags | heartline.privacy",
     "heartline.sessions",
     "heartline.durations",
-    "heartline.ingest | heartline.synth | heartline.scoring",
+    "heartline.ingest | heartline.synth | heartline.scoring | heartline.schemas",
     "heartline.store",
     "heartline.model",
 ]
@@ -130,9 +130,9 @@ forbidden_modules = ["heartline.detect"]
 # Scoring a model file needs no other part of heartline and no library but pydantic, so it runs
 # where the detector's extra is not installed (backlog T085).
 [[tool.importlinter.contracts]]
-name = "Scoring imports nothing of heartline"
+name = "Scoring and schemas import nothing of heartline"
 type = "forbidden"
-source_modules = ["heartline.scoring"]
+source_modules = ["heartline.scoring", "heartline.schemas"]
 forbidden_modules = [
     "heartline.cli",
     "heartline.commands",

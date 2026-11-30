@@ -21,6 +21,7 @@ from heartline.durations.base import EngineParams
 from heartline.report.build import build_report
 from heartline.report.model import as_dict
 from heartline.store.connect import connect
+from jsondoc import unwrap
 
 runner = CliRunner(env={"COLUMNS": "200"})
 
@@ -67,7 +68,7 @@ def printed(db, *args):
     options = ["--engine", "hackatime", "--json", "--db", str(db)]
     result = runner.invoke(app, ["breakdown", *args, *options])
     assert result.exit_code == 0, result.output
-    return json.loads(result.output)
+    return unwrap(result.output)
 
 
 def test_projects_grouped_are_worked_out_by_hand(db):

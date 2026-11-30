@@ -5,10 +5,11 @@ from typing import Annotated
 
 import typer
 
+from heartline.commands import outputs
 from heartline.commands.group import make_app
 from heartline.commands.opening import open_readonly, open_writable
 from heartline.commands.options import DEFAULT_DB, DbOption, ScopeOption
-from heartline.commands.render import console, local, plain, print_json, table
+from heartline.commands.render import console, emit_json, local, plain, table
 from heartline.durations.base import EngineParams, check_zone
 from heartline.durations.registry import ENGINES
 from heartline.transcripts.runends import Resolution, resolve_ends
@@ -61,7 +62,7 @@ def runs(
     with open_readonly(db) as con:
         rows = build_runs_report(con, observed, predicted, engine, params)
     if as_json:
-        print_json([_as_dict(row) for row in rows])
+        emit_json(outputs.Runs, [_as_dict(row) for row in rows], rows="runs")
     elif not rows:
         console().print(plain("no runs saved: `heartline runs load runs.jsonl` first."))
     else:
@@ -166,7 +167,7 @@ def validate(
     with open_readonly(db) as con:
         found = validate_runs(con, observed, predicted, engine, EngineParams(tz=tz), tolerance)
     if as_json:
-        print_json([as_dict(v) for v in found])
+        emit_json(outputs.RunsValidation, [as_dict(v) for v in found], rows="runs")
     elif not found:
         console().print(plain("no runs saved: `heartline runs load runs.jsonl` first."))
     else:

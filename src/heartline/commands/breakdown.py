@@ -4,6 +4,7 @@ from typing import Annotated
 
 import typer
 
+from heartline.commands import outputs
 from heartline.commands.opening import open_readonly
 from heartline.commands.options import (
     DEFAULT_DB,
@@ -14,7 +15,7 @@ from heartline.commands.options import (
     UntilOption,
     window,
 )
-from heartline.commands.render import console, plain, print_json, table
+from heartline.commands.render import console, emit_json, plain, table
 from heartline.durations.base import EngineParams, check_zone
 from heartline.durations.registry import ENGINES
 from heartline.sessions.breakdown import (
@@ -66,7 +67,7 @@ def breakdown(
     with open_readonly(db) as con:
         result = build_breakdown(con, subject, engine, by, attribution, params)
     if as_json:
-        print_json(as_dict(result))
+        emit_json(outputs.Breakdown, as_dict(result))
     else:
         _print(result, limit)
 

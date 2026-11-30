@@ -17,6 +17,7 @@ from heartline.cohort.table import CohortTable
 from heartline.durations.scoped import quote_identifier, text
 
 TABLE = "cohort"
+SCHEMA = "heartline.cohort-table/1"
 FORMATS = (".json", ".parquet")
 
 
@@ -37,8 +38,9 @@ def as_dict(table: CohortTable) -> dict:
 
 
 def render_json(table: CohortTable) -> str:
-    """`as_dict(table)` as JSON text, indented."""
-    return json.dumps(as_dict(table), indent=2, allow_nan=False)
+    """`as_dict(table)` as JSON text, indented, with the schema string first: the text of a `.json`
+    file and of `heartline cohort table --json`, which a test holds to be one and the same."""
+    return json.dumps({"schema": SCHEMA, **as_dict(table)}, indent=2, allow_nan=False)
 
 
 def check_target(path: Path, overwrite: bool = False) -> None:

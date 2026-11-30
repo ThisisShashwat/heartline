@@ -4,9 +4,10 @@ from typing import Annotated
 
 import typer
 
+from heartline.commands import outputs
 from heartline.commands.opening import open_readonly
 from heartline.commands.options import BOUND_HELP, DEFAULT_DB, DbOption, bound
-from heartline.commands.render import console, plain, print_json, table
+from heartline.commands.render import console, emit_json, plain, table
 from heartline.sessions.days import (
     STREAK_DAY_SECONDS,
     STREAK_MAX_DAYS,
@@ -38,7 +39,7 @@ def days(
         moment = None if as_of is None else bound(as_of, tz, "--as-of")
         streak = build_streak(con, subject, tz, exclude_browser_time, moment)
     if as_json:
-        print_json(as_dict(streak))
+        emit_json(outputs.Days, as_dict(streak))
     else:
         _print(streak, limit)
 

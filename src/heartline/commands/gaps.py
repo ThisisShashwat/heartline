@@ -4,6 +4,7 @@ from typing import Annotated
 
 import typer
 
+from heartline.commands import outputs
 from heartline.commands.opening import open_readonly
 from heartline.commands.options import (
     DEFAULT_DB,
@@ -14,7 +15,7 @@ from heartline.commands.options import (
     UntilOption,
     window,
 )
-from heartline.commands.render import console, local, plain, print_json, table
+from heartline.commands.render import console, emit_json, local, plain, table
 from heartline.durations.base import EngineParams, check_zone
 from heartline.durations.registry import ENGINES
 from heartline.sessions.gaps import (
@@ -61,7 +62,7 @@ def gaps(
     with open_readonly(db) as con:
         report = build_gap_report(con, subject, engine, params, top)
     if as_json:
-        print_json(as_dict(report))
+        emit_json(outputs.Gaps, as_dict(report))
     else:
         _print(report, tz)
 

@@ -6,6 +6,7 @@ from typing import NoReturn
 from zoneinfo import ZoneInfo
 
 import typer
+from pydantic import BaseModel
 from rich.console import Console
 from rich.table import Table
 from rich.text import Text
@@ -49,6 +50,18 @@ def console(stderr: bool = False) -> Console:
 def print_json(data: object) -> None:
     """`data` as indented JSON on stdout. What JSON has no type for (a path, a date) is its text."""
     typer.echo(json.dumps(data, indent=2, default=str))
+
+
+def emit_json(model: type[BaseModel], data: dict, rows: str | None = None) -> None:
+    """`data` printed as the JSON document `model` describes: checked against the model (a mapping
+    that has drifted from it raises here, where it is printed), with the model's `schema` string
+    as the first key and the numbers exactly as the library made them. A command whose output is a
+    list gives it as `data` with `rows` naming the key it goes under: a list cannot carry a
+    `schema` key, so it is wrapped (decisions.md, T090)."""
+    document = json.loads(json.dumps({rows: data} if rows else data, default=str))
+    model.model_validate(document)
+    schema = model.model_fields["schema_"].default
+    typer.echo(json.dumps({"schema": schema, **document}, indent=2))
 
 
 def reason(error: BaseException) -> str:

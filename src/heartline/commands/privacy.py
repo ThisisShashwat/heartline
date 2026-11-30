@@ -7,6 +7,7 @@ from typing import Annotated
 import duckdb
 import typer
 
+from heartline.commands import outputs
 from heartline.commands.group import make_app
 from heartline.commands.opening import open_readonly
 from heartline.commands.options import (
@@ -22,7 +23,7 @@ from heartline.commands.options import (
     WholeSecondsOption,
 )
 from heartline.commands.redaction import how, refuse_options_with_raw
-from heartline.commands.render import fail, print_json
+from heartline.commands.render import emit_json, fail
 from heartline.privacy.export import Redaction, export_heartbeats
 from heartline.privacy.pseudonymize import DEFAULT_BRANCHES, LAST_PROJECT
 from heartline.privacy.salt import (
@@ -168,7 +169,7 @@ def scan(
             note = f"no database at {db}: stored names were not checked"
         result = scan_relation(memory, relation, names)
     if as_json:
-        print_json(scan_as_dict(file, result))
+        emit_json(outputs.PrivacyScan, scan_as_dict(file, result))
     else:
         print_scan(result, note)
     if not result.clean:

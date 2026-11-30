@@ -12,7 +12,6 @@ they fall short of the gaps' total by 12,900, 12,000 and 13,200 s.
 The longest gap is 10,800 s, then 1,200 s.
 """
 
-import json
 from pathlib import Path
 
 import pytest
@@ -23,6 +22,7 @@ from heartline.durations.base import EngineParams
 from heartline.report.build import build_report
 from heartline.report.model import as_dict
 from heartline.store.connect import connect
+from jsondoc import unwrap
 
 DAY = Path(__file__).parents[2] / "docs" / "examples" / "synthetic-day.json"
 runner = CliRunner(env={"COLUMNS": "200"})
@@ -44,7 +44,7 @@ def gaps_of(db, params=None, **options):
 def printed(db, *args):
     result = runner.invoke(app, ["gaps", *args, "--json", "--db", str(db)])
     assert result.exit_code == 0, result.output
-    return json.loads(result.output)
+    return unwrap(result.output)
 
 
 def test_each_engine_falls_short_by_the_gaps_it_does_not_credit_in_full(db):

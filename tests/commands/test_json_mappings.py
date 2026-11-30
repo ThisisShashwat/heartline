@@ -28,6 +28,7 @@ from heartline.sessions.metrics import as_dict as sessions_dict
 from heartline.sessions.metrics import build_session_report
 from heartline.store.connect import connect
 from heartline.store.queries import stats, stats_dict
+from jsondoc import unwrap
 
 DAY = Path(__file__).parents[2] / "docs" / "examples" / "synthetic-day.json"
 
@@ -45,7 +46,7 @@ def db(tmp_path_factory):
 def printed(db, *args) -> dict:
     result = runner.invoke(app, [*args, "--json", "--db", str(db)])
     assert result.exit_code == 0, result.output
-    return json.loads(result.output)
+    return unwrap(result.output)
 
 
 def mapped(value: dict) -> dict:

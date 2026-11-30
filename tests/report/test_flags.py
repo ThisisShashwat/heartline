@@ -9,7 +9,6 @@ after, h4 1,360 s and h5 1,420 s, so there are three pieces of evidence and no o
 tolerance of 2,000 s flags none. With a window from T0 + 1,400 only h4 and h5 are looked at.
 """
 
-import json
 from contextlib import closing
 
 import pytest
@@ -25,6 +24,7 @@ from heartline.store.connect import connect
 from heartline.store.imports import create_import
 from heartline.store.insert import insert_batch
 from heartline.store.migrate import migrate
+from jsondoc import unwrap
 
 T0 = 1_700_000_000.0
 runner = CliRunner(env={"COLUMNS": "200"})
@@ -56,7 +56,7 @@ def flags_of(db, params=None, **options):
 def printed(db, *args):
     result = runner.invoke(app, ["flags", *args, "--json", "--db", str(db)])
     assert result.exit_code == 0, result.output
-    return json.loads(result.output)
+    return unwrap(result.output)
 
 
 def counts(part):

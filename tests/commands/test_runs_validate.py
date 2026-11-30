@@ -32,7 +32,6 @@ Hackatime credit (120 s cap, the first heartbeat of a window earns 0), all categ
 WakaTime (900 s), run 1 observed: it credits 30 + 600 + 600 = 1,230 s and drops the 1,740 s gap.
 """
 
-import json
 from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
@@ -46,6 +45,7 @@ from heartline.store.connect import connect
 from heartline.store.imports import create_import
 from heartline.store.insert import insert_batch
 from heartline.store.migrate import migrate
+from jsondoc import unwrap
 
 FIXTURE = Path(__file__).parents[1] / "fixtures" / "runs" / "runs.jsonl"
 SESSION_1 = "aaaaaaaa-0000-4000-8000-000000000001"
@@ -190,7 +190,7 @@ def test_times_are_shown_in_the_zone(db):
 
 
 def test_json_has_the_pairs_the_key_and_the_seconds_lost_by_cause(db):
-    data = json.loads(validate(db, "--tolerance", "10", "--json").output)
+    data = unwrap(validate(db, "--tolerance", "10", "--json").output, "runs")
     first, second, crashed, fourth = data
     assert first["matching"] == {
         "predicted": 4,

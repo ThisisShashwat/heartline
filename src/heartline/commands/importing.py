@@ -5,9 +5,10 @@ from typing import Annotated, NamedTuple
 
 import typer
 
+from heartline.commands import outputs
 from heartline.commands.opening import open_writable
 from heartline.commands.options import DEFAULT_DB, DbOption, JsonOption
-from heartline.commands.render import console, fail, plain, print_json, reason, span, table
+from heartline.commands.render import console, emit_json, fail, plain, reason, span, table
 from heartline.ingest.formats.wakatime_dump import UserAgentFileError, load_user_agents
 from heartline.ingest.runner import IMPORT_ERRORS, READERS, ImportSummary, import_file
 
@@ -56,7 +57,7 @@ def import_files(
             _import_one(con, path, subject, format, allow_overlap, agents) for path in files
         ]
     if as_json:
-        print_json([_outcome_dict(outcome) for outcome in outcomes])
+        emit_json(outputs.Import, [_outcome_dict(outcome) for outcome in outcomes], rows="files")
     else:
         _show_summaries(outcomes)
     _show_problems(outcomes)

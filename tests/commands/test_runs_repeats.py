@@ -23,6 +23,7 @@ from heartline.store.imports import create_import
 from heartline.store.insert import insert_batch
 from heartline.store.migrate import migrate
 from heartline.transcripts.runs import Repeat, read_runs
+from jsondoc import unwrap
 
 runner = CliRunner(env={"COLUMNS": "300"})
 
@@ -126,7 +127,7 @@ def test_load_keeps_the_first_end_and_warns_naming_the_run_and_the_line(runs_fil
     assert "warning: run b has a later start event (line 5), ignored" in result.output
     assert "a run keeps its first start event and its first end event" in result.output
     listing = runner.invoke(app, ["runs", "--json", "--db", str(db)])
-    runs = {row["run_id"]: row for row in json.loads(listing.output)}
+    runs = {row["run_id"]: row for row in unwrap(listing.output, "runs")}
     assert (runs["a"]["exit_code"], runs["a"]["session_id"], runs["a"]["status"]) == (
         0,
         "s-real",

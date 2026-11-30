@@ -4,10 +4,11 @@ from typing import Annotated
 
 import typer
 
+from heartline.commands import outputs
 from heartline.commands.group import make_app
 from heartline.commands.opening import open_readonly as _open
 from heartline.commands.options import DEFAULT_DB, DbOption, JsonOption
-from heartline.commands.render import console, plain, print_json, span, table, utc
+from heartline.commands.render import console, emit_json, plain, span, table, utc
 from heartline.store import queries
 
 app = make_app(help="Look at the stored heartbeats and rejects.", no_args_is_help=True)
@@ -27,7 +28,7 @@ def stats(
     with _open(db) as con:
         result = queries.stats(con, subject)
     if as_json:
-        print_json(queries.stats_dict(result))
+        emit_json(outputs.InspectStats, queries.stats_dict(result))
         return
     overview = table(None, "rows", "time range (UTC)")
     overview.add_row(str(result.rows), span(result.first, result.last))
@@ -51,7 +52,11 @@ def head(
     with _open(db) as con:
         rows = queries.head(con, subject, limit)
     if as_json:
-        print_json([dict(zip(queries.HEAD_COLUMNS, row, strict=True)) for row in rows])
+        emit_json(
+            outputs.InspectHead,
+            [dict(zip(queries.HEAD_COLUMNS, row, strict=True)) for row in rows],
+            rows="rows",
+        )
         return
     listing = table(None, *queries.HEAD_COLUMNS)
     for time, *rest in rows:
@@ -72,7 +77,7 @@ def rejects(
     with _open(db) as con:
         rows = queries.rejects(con, import_id, limit)
     if as_json:
-        print_json([reject._asdict() for reject in rows])
+        emit_json(outputs.InspectRejects, [reject._asdict() for reject in rows], rows="rows")
         return
     listing = table(None, "import", "row", "reason", "row as read")
     for reject in rows:

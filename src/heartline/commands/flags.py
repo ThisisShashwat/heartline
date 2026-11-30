@@ -6,6 +6,7 @@ from typing import Annotated
 
 import typer
 
+from heartline.commands import outputs
 from heartline.commands.opening import open_readonly
 from heartline.commands.options import (
     DEFAULT_DB,
@@ -16,11 +17,11 @@ from heartline.commands.options import (
     UntilOption,
     window,
 )
-from heartline.commands.render import console, local, plain, table
+from heartline.commands.render import console, emit_json, local, plain, table
 from heartline.durations.base import EngineParams, check_zone
 from heartline.flags.evaluate import DEFAULT_LIMIT, FlagReport, FlagResult, build_flag_report
 from heartline.flags.registry import NOT_A_VERDICT
-from heartline.flags.report import render_json, render_markdown
+from heartline.flags.report import as_dict, render_markdown
 from heartline.flags.rules import all_flags
 from heartline.flags.thresholds import DEFAULT_FILE, thresholds_for
 from heartline.sessions.sessionize import DEFAULT_THRESHOLD_S
@@ -80,7 +81,7 @@ def flags(
             con, subject, flag, params, limit, settings.flags, threshold_s=threshold
         )
     if as_json:
-        typer.echo(render_json(report))
+        emit_json(outputs.Flags, as_dict(report))
     elif as_markdown:
         typer.echo(render_markdown(report), nl=False)
     else:

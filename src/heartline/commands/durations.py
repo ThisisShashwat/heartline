@@ -4,6 +4,7 @@ from typing import Annotated
 
 import typer
 
+from heartline.commands import outputs
 from heartline.commands.group import make_app
 from heartline.commands.opening import open_readonly
 from heartline.commands.options import (
@@ -15,7 +16,7 @@ from heartline.commands.options import (
     UntilOption,
     window,
 )
-from heartline.commands.render import console, plain, print_json, table
+from heartline.commands.render import console, emit_json, plain, table
 from heartline.durations.base import DAY, EngineParams, check_zone, server_integer
 from heartline.durations.compare import Comparison, Side, comparison_dict, explain
 from heartline.durations.registry import ENGINES
@@ -70,7 +71,7 @@ def durations(
     with open_readonly(db) as con:
         report = build_report(con, subject, engine, params)
     if as_json:
-        print_json(as_dict(report))
+        emit_json(outputs.Durations, as_dict(report))
     else:
         _print(report, limit)
 
@@ -98,7 +99,7 @@ def compare(
     with open_readonly(db) as con:
         used, comparison = build_comparison(con, subject, a, b, params)
     if as_json:
-        print_json(comparison_dict(used, comparison))
+        emit_json(outputs.DurationsCompare, comparison_dict(used, comparison))
     else:
         _print_comparison(used, comparison)
 

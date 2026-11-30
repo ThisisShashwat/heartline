@@ -5,7 +5,8 @@ from typing import Annotated
 
 import typer
 
-from heartline.commands.render import console, fail, plain, print_json, reason, span, table
+from heartline.commands import outputs
+from heartline.commands.render import console, emit_json, fail, plain, reason, span, table
 from heartline.durations.verify import EXPORT, Verification, verify_file
 from heartline.ingest.runner import IMPORT_ERRORS
 
@@ -40,7 +41,7 @@ def verify(
     except IMPORT_ERRORS as error:
         fail(reason(error))
     if as_json:
-        print_json(_as_dict(result))
+        emit_json(outputs.Verify, _as_dict(result))
     else:
         _print(result)
     if not result.matches:

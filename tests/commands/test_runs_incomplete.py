@@ -26,6 +26,7 @@ from heartline.store.connect import connect
 from heartline.store.imports import create_import
 from heartline.store.insert import insert_batch
 from heartline.store.migrate import migrate
+from jsondoc import unwrap
 
 FIXTURE = Path(__file__).parents[1] / "fixtures" / "runs" / "runs.jsonl"
 CRASHED = "20231114T120000Z"
@@ -134,7 +135,7 @@ def test_a_transcript_gives_the_end_and_the_window_stops_there(db, transcripts):
 
 def test_the_json_names_the_source_of_each_end(db, transcripts):
     load(db, "--transcripts", transcripts)
-    data = json.loads(run("runs", "--observed", "obs", "--json", "--db", db).output)
+    data = unwrap(run("runs", "--observed", "obs", "--json", "--db", db).output, "runs")
     by_id = {r["run_id"]: r for r in data}
     crashed = by_id[CRASHED]
     assert (crashed["status"], crashed["end"], crashed["session_id"]) == (
@@ -163,7 +164,7 @@ def test_a_transcript_that_matches_nothing_is_said_so_and_the_run_keeps_the_old_
     assert f"incomplete run {CRASHED}: no end event; no transcript under " in text
     assert "starts within 300 s of it; it owns the time until the next run starts" in text
     listed = run("runs", "--observed", "obs", "--json", "--db", db)
-    crashed = next(r for r in json.loads(listed.output) if r["run_id"] == CRASHED)
+    crashed = next(r for r in unwrap(listed.output, "runs") if r["run_id"] == CRASHED)
     assert (crashed["end"], crashed["end_source"], crashed["window_end"]) == (
         None,
         None,
@@ -174,7 +175,7 @@ def test_a_transcript_that_matches_nothing_is_said_so_and_the_run_keeps_the_old_
 def test_loading_again_without_transcripts_takes_the_end_back(db, transcripts):
     load(db, "--transcripts", transcripts)
     load(db)
-    data = json.loads(run("runs", "--json", "--db", db).output)
+    data = unwrap(run("runs", "--json", "--db", db).output, "runs")
     crashed = next(r for r in data if r["run_id"] == CRASHED)
     assert (crashed["end"], crashed["end_source"], crashed["session_id"]) == (None, None, None)
 
@@ -185,7 +186,7 @@ def test_a_complete_run_is_untouched_by_a_transcript_that_starts_with_it(db, tmp
     lines = [json.dumps({"type": "user", "timestamp": stamp(c)}) for c in ("09:00:10", "09:58:00")]
     (folder / "first.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
     load(db, "--transcripts", folder)
-    data = json.loads(run("runs", "--json", "--db", db).output)
+    data = unwrap(run("runs", "--json", "--db", db).output, "runs")
     first = data[0]
     assert (first["end"], first["end_source"], first["status"]) == (
         epoch("10:00:00"),
@@ -238,7 +239,7 @@ def test_validate_json_has_the_source_of_the_end(db, transcripts):
     result = run(
         *["runs", "validate", "--observed", "obs", "--predicted", "pred", "--json", "--db", db]
     )
-    runs = {r["run_id"]: r for r in json.loads(result.output)}
+    runs = {r["run_id"]: r for r in unwrap(result.output, "runs")}
     assert runs[CRASHED]["end_source"] == "transcript"
     assert runs[CRASHED]["session"]["session_id"] == SESSION
     assert runs["20231114T085955Z"]["end_source"] == "event"

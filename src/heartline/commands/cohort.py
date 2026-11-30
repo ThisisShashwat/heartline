@@ -26,7 +26,9 @@ from heartline.cohort.outliers import (
 )
 from heartline.cohort.outliers import as_dict as outliers_as_dict
 from heartline.cohort.table import CohortTable, build_cohort_table
-from heartline.cohort.write import check_target, render_json, write_file
+from heartline.cohort.write import as_dict as table_as_dict
+from heartline.cohort.write import check_target, write_file
+from heartline.commands import outputs
 from heartline.commands.group import make_app
 from heartline.commands.opening import open_readonly
 from heartline.commands.options import (
@@ -37,7 +39,7 @@ from heartline.commands.options import (
     UntilOption,
     window,
 )
-from heartline.commands.render import console, plain, print_json, table
+from heartline.commands.render import console, emit_json, plain, table
 from heartline.durations.base import EngineParams, check_zone
 from heartline.durations.registry import ENGINES
 from heartline.features.subject_labels import subject_labels
@@ -171,7 +173,7 @@ def table_command(
     if out is not None:
         write_file(result, out, overwrite)
     if as_json:
-        typer.echo(render_json(result))
+        emit_json(outputs.CohortTable, table_as_dict(result))
     elif out is not None:
         _print_written(result, out)
     else:
@@ -279,7 +281,7 @@ def outliers_command(
         )
     found = find_outliers(result, z_limit, column)
     if as_json:
-        print_json(outliers_as_dict(found))
+        emit_json(outputs.CohortOutliers, outliers_as_dict(found))
     else:
         labelled = zip(result.values("subject"), result.values("label"), strict=True)
         _print_outliers(found, dict(labelled), column)
@@ -387,7 +389,7 @@ def flags_command(
             workers,
         )
     if as_json:
-        print_json(evidence_as_dict(result))
+        emit_json(outputs.CohortFlags, evidence_as_dict(result))
     else:
         _print_flags(result, limit)
 

@@ -24,6 +24,7 @@ from heartline.durations.base import EngineParams
 from heartline.report.build import build_report
 from heartline.report.model import as_dict
 from heartline.store.connect import connect
+from jsondoc import unwrap
 
 runner = CliRunner(env={"COLUMNS": "200"})
 
@@ -96,7 +97,7 @@ def test_the_part_is_the_days_command_plus_the_active_days(db):
     days = days_of(db)
     result = runner.invoke(app, ["days", "--as-of", str(LAST), "--json", "--db", str(db)])
     assert result.exit_code == 0, result.output
-    printed = json.loads(result.output)
+    printed = unwrap(result.output)
     assert {k: v for k, v in days.items() if k != "active_days"} == printed
 
 

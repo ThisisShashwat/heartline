@@ -2,10 +2,11 @@ from dataclasses import asdict
 
 import typer
 
+from heartline.commands import outputs
 from heartline.commands.group import make_app
 from heartline.commands.opening import open_connection
 from heartline.commands.options import DEFAULT_DB, DbOption, JsonOption
-from heartline.commands.render import fail, print_json
+from heartline.commands.render import emit_json, fail
 from heartline.store.info import database_info
 from heartline.store.migrate import SchemaTooNew, current_version, has_schema_version, migrate
 
@@ -37,7 +38,7 @@ def info(as_json: JsonOption = False, db: DbOption = DEFAULT_DB) -> None:
             fail(f"{db} is not a heartline database. Run `heartline db init` on a new file.")
         report = database_info(con)
     if as_json:
-        print_json({"database": db, **asdict(report)})
+        emit_json(outputs.DatabaseInfo, {"database": db, **asdict(report)})
         return
     rows = [
         ("database", db),

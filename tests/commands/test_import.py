@@ -7,6 +7,7 @@ from typer.testing import CliRunner
 
 from heartline.cli import app
 from heartline.store.connect import connect
+from jsondoc import unwrap
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 EXPORT = FIXTURES / "hackatime-export" / "export.json"
@@ -108,7 +109,7 @@ class TestJson:
     def test_one_object_per_file_with_the_counts_of_the_table(self, db):
         result = run_import(db, CLI, "--json")
         assert result.exit_code == 0, result.output
-        [outcome] = json.loads(result.stdout)
+        [outcome] = unwrap(result.stdout, "files")
         assert outcome == {
             "file": str(CLI),
             "error": None,
@@ -130,7 +131,7 @@ class TestJson:
         what.write_text('{"heartbeats": []}', encoding="utf-8")
         result = run_import(db, CLI, what, "--json")
         assert result.exit_code == 1
-        good, bad = json.loads(result.stdout)
+        good, bad = unwrap(result.stdout, "files")
         assert good["inserted"] == 5
         assert bad["file"] == str(what)
         assert bad["error"]
@@ -146,7 +147,7 @@ class TestJson:
         every.write_text(json.dumps([1, {"nope": 1}]), encoding="utf-8")
         result = run_import(db, every, "--json")
         assert result.exit_code == 1
-        assert json.loads(result.stdout)[0]["rejected"] == 2
+        assert unwrap(result.stdout, "files")[0]["rejected"] == 2
         assert "every one of the 2 rows was rejected" in result.stderr
 
 

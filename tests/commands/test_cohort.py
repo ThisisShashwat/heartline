@@ -27,6 +27,7 @@ from heartline.cohort.table import CohortTable, build_cohort_table
 from heartline.cohort.write import render_json
 from heartline.durations.base import EngineParams
 from heartline.store.connect import connect
+from jsondoc import unwrap
 from synthetic_cohort import LABELS, SUBJECTS, import_synthetic
 
 runner = CliRunner(env={"COLUMNS": "200"})
@@ -244,7 +245,7 @@ class TestWritingTheTable:
         out = tmp_path / "cohort.json"
         result = invoke("cohort", "table", "--json", "--out", str(out), db=small)
         assert result.exit_code == 0, result.output
-        assert json.loads(result.output)["rows"][0]["subject"] == "s1"
+        assert unwrap(result.output)["rows"][0]["subject"] == "s1"
         assert out.read_text(encoding="utf-8") == result.output
 
     def test_a_file_that_exists_is_refused_before_any_subject_is_read(
@@ -317,7 +318,7 @@ class TestOutliers:
         result = invoke("cohort", "outliers", "--json", db=small)
         assert result.exit_code == 0, result.output
         expected = json.loads(json.dumps(outliers_dict(find_outliers(library[0]))))
-        assert close(json.loads(result.output), expected)
+        assert close(unwrap(result.output), expected)
 
     def test_three_subjects_get_the_spread_and_no_outlier(self, small, library):
         output = invoke("cohort", "outliers", db=small).output
@@ -449,13 +450,13 @@ class TestFlags:
         result = invoke("cohort", "flags", "--json", db=small)
         assert result.exit_code == 0, result.output
         expected = json.loads(json.dumps(evidence_dict(library[1])))
-        assert close(json.loads(result.output), expected)
+        assert close(unwrap(result.output), expected)
 
     def test_json_with_workers_is_the_same_evidence(self, small, library):
         result = invoke("cohort", "flags", "--json", "--workers", "3", db=small)
         assert result.exit_code == 0, result.output
         expected = json.loads(json.dumps(evidence_dict(library[1])))
-        assert close(json.loads(result.output), expected)
+        assert close(unwrap(result.output), expected)
 
     def test_the_listing_shows_the_flags_with_evidence_by_subject(self, small, evidence_calls):
         output = invoke("cohort", "flags", db=small).output

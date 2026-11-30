@@ -15,7 +15,6 @@ the whole gap", "... wakatime credited nothing for the long gap", "both credited
 same options.
 """
 
-import json
 from itertools import combinations
 from pathlib import Path
 
@@ -28,6 +27,7 @@ from heartline.durations.base import EngineParams
 from heartline.report.build import build_report
 from heartline.report.model import as_dict
 from heartline.store.connect import connect
+from jsondoc import unwrap
 
 DAY = Path(__file__).parents[2] / "docs" / "examples" / "synthetic-day.json"
 ENGINES = ["hackatime", "wakatime", "wakapi"]
@@ -57,7 +57,7 @@ def db(tmp_path_factory):
 def printed(db, *args):
     result = runner.invoke(app, [*args, "--json", "--db", str(db)])
     assert result.exit_code == 0, result.output
-    return json.loads(result.output)
+    return unwrap(result.output)
 
 
 def report_of(db, params):

@@ -1,4 +1,3 @@
-import json
 from pathlib import Path
 
 import duckdb
@@ -7,6 +6,7 @@ from typer.testing import CliRunner
 
 from heartline.cli import app
 from heartline.store import queries
+from jsondoc import unwrap
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 API = FIXTURES / "hackatime-api" / "listing.json"
@@ -142,7 +142,7 @@ class TestJson:
     def test_stats_has_the_numbers_of_the_tables(self, loaded):
         result = inspect(loaded, "stats", "--subject", "a", "--json")
         assert result.exit_code == 0, result.output
-        report = json.loads(result.output)
+        report = unwrap(result.output)
         assert (report["rows"], report["first"], report["last"]) == (
             5,
             1_700_000_000.5,
@@ -157,27 +157,29 @@ class TestJson:
         assert report["counts"]["source_format"] == [{"value": "wakatime-cli-json", "rows": 5}]
 
     def test_stats_of_a_subject_with_no_rows(self, loaded):
-        report = json.loads(inspect(loaded, "stats", "--subject", "nobody", "--json").output)
+        report = unwrap(inspect(loaded, "stats", "--subject", "nobody", "--json").output)
         assert (report["rows"], report["first"], report["last"]) == (0, None, None)
         assert all(counts == [] for counts in report["counts"].values())
 
     def test_head_is_a_list_of_rows_by_column_with_the_time_in_epoch_seconds(self, loaded):
         result = inspect(loaded, "head", "--subject", "a", "--limit", "2", "--json")
-        rows = json.loads(result.output)
+        rows = unwrap(result.output, "rows")
         # The table cuts these to milliseconds (22:13:20.500 and 22:13:50.123), the JSON does not.
         assert [row["time"] for row in rows] == [1_700_000_000.5, 1_700_000_030.123456]
         assert list(rows[0]) == list(queries.HEAD_COLUMNS)
         assert rows[0]["entity"] == "/home/dev/demo/app.py"
 
     def test_rejects_keep_the_row_as_it_was_read_in_full(self, loaded):
-        rows = json.loads(inspect(loaded, "rejects", "--import-id", "1", "--json").output)
+        rows = unwrap(inspect(loaded, "rejects", "--import-id", "1", "--json").output, "rows")
         assert [row["row_index"] for row in rows] == [5, 6, 7, 8, 9]
         assert {row["import_id"] for row in rows} == {1}
         assert rows[1]["error"] == "unknown field: editor"
         assert len(rows[2]["raw"]) > 80  # the table cuts it, the JSON does not
 
     def test_an_import_without_rejects_is_an_empty_list(self, loaded):
-        assert json.loads(inspect(loaded, "rejects", "--import-id", "99", "--json").output) == []
+        assert (
+            unwrap(inspect(loaded, "rejects", "--import-id", "99", "--json").output, "rows") == []
+        )
 
 
 class TestTheDatabase:

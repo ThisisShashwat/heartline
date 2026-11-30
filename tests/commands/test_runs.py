@@ -14,7 +14,6 @@ Predicted heartbeats:
   run 3: 12:05:00 -> 0 s.   run 4: 14:05:00, 14:05:30 -> 0 + 30 = 30 s.
 """
 
-import json
 from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
@@ -29,6 +28,7 @@ from heartline.store.connect import connect
 from heartline.store.imports import create_import
 from heartline.store.insert import insert_batch
 from heartline.store.migrate import migrate
+from jsondoc import unwrap
 
 FIXTURE = Path(__file__).parents[1] / "fixtures" / "runs" / "runs.jsonl"
 runner = CliRunner(env={"COLUMNS": "250"})
@@ -209,7 +209,7 @@ def test_times_are_shown_in_the_zone(db):
 
 
 def test_json_has_the_event_end_and_the_window_end(db):
-    data = json.loads(runs(db, "--observed", "obs", "--predicted", "pred", "--json").output)
+    data = unwrap(runs(db, "--observed", "obs", "--predicted", "pred", "--json").output, "runs")
     assert [r["run_id"] for r in data] == [
         "20231114T085955Z",
         "20231114T103000Z",
@@ -233,7 +233,7 @@ def test_the_last_run_with_no_end_has_no_window_end(tmp_path):
         encoding="utf-8",
     )
     runner.invoke(app, ["runs", "load", str(only_open), "--db", str(path)])
-    (row,) = json.loads(runs(path, "--json").output)
+    (row,) = unwrap(runs(path, "--json").output, "runs")
     assert (row["end"], row["window_end"], row["status"]) == (None, None, "incomplete")
 
 

@@ -17,6 +17,7 @@ from heartline.store.connect import connect
 from heartline.store.imports import create_import
 from heartline.store.insert import insert_batch
 from heartline.store.migrate import migrate
+from jsondoc import unwrap
 
 DAY = Path(__file__).parents[2] / "docs" / "examples" / "synthetic-day.json"
 
@@ -74,7 +75,7 @@ class TestScan:
         assert invoke("export", str(out), "--db", str(workspace), "--raw").exit_code == 0
         result = invoke("scan", str(out), "--db", str(workspace), "--json")
         assert result.exit_code == 1
-        report = json.loads(result.output)
+        report = unwrap(result.output)
         assert report["clean"] is False
         assert {"column": "project", "kind": "a stored value", "values": 1} in report["hits"]
         assert set(report) == {"file", "clean", "values_checked", "literals", "patterns", "hits"}
