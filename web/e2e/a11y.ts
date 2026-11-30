@@ -163,15 +163,19 @@ export function accessibilityTests(origin: Origin) {
 
     test("the tab order follows the page and every stop shows where it is", async ({ page }) => {
       let previous = -1;
+      let stops = 0;
       const bare: string[] = [];
       for (let n = 0; n < 40; n++) {
         await page.keyboard.press("Tab");
         const here = await stop(page);
+        if (here.tag === "body") break; // the last stop was passed: a short page ends before 40
+        stops++;
         expect(here.order, `stop ${n} (${here.name}) comes after the one before it`).toBeGreaterThan(previous);
         expect(here.onScreen, `stop ${n} (${here.name}) is on the page`).toBe(true);
         if (!here.ring) bare.push(`${here.tag} ${here.name}`);
         previous = here.order;
       }
+      expect(stops, "the walk saw the page's controls").toBeGreaterThan(10);
       expect(bare, "stops with no ring").toEqual([]);
     });
 
