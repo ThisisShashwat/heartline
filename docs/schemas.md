@@ -41,6 +41,7 @@ A source is a command (`durations compare` is `heartline durations compare --jso
 | `heartline.runs-validation/1` | `RunsValidation` | `runs validate`, `GET /api/runs/validation` |
 | `heartline.scores/1` | `ScoreReport` | `detect score` |
 | `heartline.sessions/1` | `Sessions` | `sessions` |
+| `heartline.subjects-copy/1` | `SubjectsCopy` | `subjects copy` |
 | `heartline.verify/1` | `Verify` | `verify` |
 <!-- schemas:end -->
 

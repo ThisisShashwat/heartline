@@ -23,6 +23,7 @@ from heartline.commands import (
     schema,
     serve,
     sessions,
+    subjects,
     synth,
     transcripts,
     verify,
@@ -47,6 +48,7 @@ app.add_typer(transcripts.app, name="transcripts")
 app.add_typer(runs.app, name="runs")
 app.command(name="verify")(verify.verify)
 app.add_typer(inspect.app, name="inspect")
+app.add_typer(subjects.app, name="subjects")
 app.add_typer(privacy.app, name="privacy")
 app.command(name="import")(importing.import_files)
 app.command(name="schema")(schema.schema)

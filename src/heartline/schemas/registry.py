@@ -53,6 +53,7 @@ ENTRIES = (
     _entry("inspect-head", f"{OUTPUTS}:InspectHead", "inspect head"),
     _entry("inspect-rejects", f"{OUTPUTS}:InspectRejects", "inspect rejects"),
     _entry("import", f"{OUTPUTS}:Import", "import"),
+    _entry("subjects-copy", f"{OUTPUTS}:SubjectsCopy", "subjects copy"),
     _entry("verify", f"{OUTPUTS}:Verify", "verify"),
     _entry("runs", f"{OUTPUTS}:Runs", "runs", "GET /api/runs"),
     _entry(

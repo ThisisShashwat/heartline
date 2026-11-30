@@ -140,11 +140,23 @@ class _Import(Output):
     files: list[_Imported]
 
 
+class _SubjectsCopy(Output):
+    source: str
+    target: str
+    project: str
+    import_id: int
+    read: int
+    inserted: int
+    duplicate: int
+    time_range: list[float]
+
+
 DatabaseInfo = named(_DatabaseInfo, "database-info")
 InspectStats = named(_InspectStats, "inspect-stats")
 InspectHead = named(_InspectHead, "inspect-head")
 InspectRejects = named(_InspectRejects, "inspect-rejects")
 Import = named(_Import, "import")
+SubjectsCopy = named(_SubjectsCopy, "subjects-copy")
 
 
 # --- checking a listing or an export against the server's total ------------------------------
