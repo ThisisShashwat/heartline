@@ -16,11 +16,13 @@ Settings, in the environment like `test_pass_10m.py`'s:
 
 - `HEARTLINE_BENCH_COHORT`: comma separated, from `wide` and `deep` (both)
 - `HEARTLINE_BENCH_COHORT_SCALE`: a share of each subject's rows (1; 0.01 is a quick check)
+- `HEARTLINE_BENCH_WORKERS`: comma separated numbers of subjects read at once (`1,4`; T083a)
 - `HEARTLINE_BENCH_RUNS`: runs per stage (1: a stage of this size takes minutes)
 - `HEARTLINE_BENCH_DIR`, `HEARTLINE_BENCH_MEMORY` and `HEARTLINE_BENCH_TEMP`: as there
 """
 
 import os
+from functools import partial
 from pathlib import Path
 from time import perf_counter
 
@@ -45,6 +47,7 @@ TEMP = os.environ.get("HEARTLINE_BENCH_TEMP", "5GB")
 HOME = Path(os.environ.get("HEARTLINE_BENCH_DIR", Path(__file__).parents[2] / "data" / "bench"))
 SINK = HOME / "results.jsonl"
 NAMES = os.environ.get("HEARTLINE_BENCH_COHORT", ",".join(CASES)).split(",")
+WORKERS = [int(n) for n in os.environ.get("HEARTLINE_BENCH_WORKERS", "1,4").split(",")]
 PARAMS = EngineParams()
 PROFILES = tuple(SHAPES)
 
@@ -123,20 +126,32 @@ def con(database):
     connection.close()
 
 
-def measured(case: str, stage: str, call) -> None:
+@pytest.fixture(scope="module", params=WORKERS)
+def workers(request):
+    return request.param
+
+
+def measured(case: str, stage: str, workers: int, call) -> None:
     subjects, rows = CASES[case]
-    result = run_stage(case, subjects * rows, stage, call, RUNS)
+    result = run_stage(case, subjects * rows, f"{stage}, {workers} workers", call, RUNS)
     record(result, SINK)
     print(f"    {min(result.seconds) / subjects:,.2f} s a subject", flush=True)
 
 
-def test_the_table_with_every_feature(case, con):
-    measured(case, "cohort table, every feature", lambda: build_cohort_table(con, PARAMS))
+def test_the_table_with_every_feature(case, workers, con):
+    measured(
+        case,
+        "cohort table, every feature",
+        workers,
+        partial(build_cohort_table, con, PARAMS, workers=workers),
+    )
 
 
-def test_the_table_without_features(case, con):
-    measured(case, "cohort table, no features", lambda: build_cohort_table(con, PARAMS, []))
+def test_the_table_without_features(case, workers, con):
+    build = partial(build_cohort_table, con, PARAMS, [], workers=workers)
+    measured(case, "cohort table, no features", workers, build)
 
 
-def test_the_flag_evidence_table(case, con):
-    measured(case, "flag evidence table", lambda: build_evidence_table(con, PARAMS))
+def test_the_flag_evidence_table(case, workers, con):
+    build = partial(build_evidence_table, con, PARAMS, workers=workers)
+    measured(case, "flag evidence table", workers, build)
