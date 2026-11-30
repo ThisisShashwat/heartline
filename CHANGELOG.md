@@ -30,6 +30,12 @@ real Hackatime export, which found and fixed four defects (see Import and Runs b
   allows `created_at` only as a lag and `ai_session` only counted.
 - `docs/signals.md`: what the real export says about each signal, aggregates only. The defaults
   were read from the project `heartline` and are said to be.
+- Validation on the real account (milestone 16, run 038): `store.subject_copy.copy_rows` copies the
+  rows that satisfy any condition into a subject (`copy_project` is its project case), and three
+  scripts, `scripts/real_sets.py` (four comparison sets: `heartline`, and the rest by tool), `real_rates.py`
+  (how often each flag fires on each) and `real_separation.py` (the AUC of each feature, with a
+  bootstrap interval, against the control that holds the tool constant). No flag's default or role
+  changed: the rule of docs/phase3.md section 4 left every evidence flag where it was.
 
 ### Report
 
