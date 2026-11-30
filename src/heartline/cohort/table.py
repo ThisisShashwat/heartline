@@ -12,6 +12,7 @@ from dataclasses import dataclass, replace
 import duckdb
 
 from heartline.cohort.columns import Column, cohort_columns
+from heartline.cohort.parallel import check_workers, per_subject
 from heartline.cohort.subject import Overrides, subject_values
 from heartline.durations.base import EngineParams, check_zone
 from heartline.features.groups import all_columns, all_features
@@ -43,15 +44,19 @@ def build_cohort_table(
     labels: Mapping[str, str | None] | None = None,
     threshold_s: float = DEFAULT_THRESHOLD_S,
     overrides: Overrides | None = None,
+    workers: int = 1,
 ) -> CohortTable:
     """One row per subject with heartbeats. `features` are the ones whose median and 90th
     percentile are columns (every registered feature when None), `labels` maps subjects to
     labels (`features.subject_labels.subject_labels`; the labels in the files' headers when None)
-    and `overrides` replaces the parameters of flags (`flags.thresholds`).
+    and `overrides` replaces the parameters of flags (`flags.thresholds`). `workers` subjects are
+    read at once (`cohort.parallel`); the table is the same whatever it is.
 
     Raises ValueError for a time zone that does not exist, a threshold that is not positive, a
-    repeated feature, a label for a subject nobody has stored and any override a flag refuses.
+    repeated feature, a label for a subject nobody has stored, any override a flag refuses and
+    `workers` below 1.
     """
+    check_workers(workers)
     check_zone(params.tz)
     check_threshold(threshold_s)
     features = all_features() if features is None else features
@@ -63,14 +68,16 @@ def build_cohort_table(
     columns = cohort_columns(features, flags)
     stored = subjects(con)
     labelled = resolve_labels(con, labels, stored)
-    rows = []
-    for subject in stored:
+
+    def row(cursor: duckdb.DuckDBPyConnection, subject: str) -> tuple:
         values = {
             "subject": subject,
             "label": labelled.get(subject),
-            **subject_values(con, subject, params, features, flags, threshold_s, overrides),
+            **subject_values(cursor, subject, params, features, flags, threshold_s, overrides),
         }
-        rows.append(tuple(values[column.name] for column in columns))
+        return tuple(values[column.name] for column in columns)
+
+    rows = per_subject(con, stored, row, workers)
     version = fingerprint(features, all_columns())
     return CohortTable(tuple(columns), tuple(rows), params, threshold_s, version)
 

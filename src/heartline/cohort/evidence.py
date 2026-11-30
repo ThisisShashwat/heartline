@@ -25,6 +25,7 @@ from heartline.cohort.columns import (
     flag_sessions_name,
 )
 from heartline.cohort.order import check_sort
+from heartline.cohort.parallel import check_workers, per_subject
 from heartline.cohort.subject import FlagCount, Overrides, subject_flag_counts
 from heartline.cohort.table import resolve_labels
 from heartline.durations.base import EngineParams, check_zone
@@ -80,13 +81,17 @@ def build_evidence_table(
     threshold_s: float = DEFAULT_THRESHOLD_S,
     overrides: Overrides | None = None,
     sort: str | None = None,
+    workers: int = 1,
 ) -> EvidenceTable:
     """What the flags in `flag_ids` (all when None) found in every subject that has heartbeats.
-    `sort` is one flag id or one column (`evidence_columns`); by subject name when None.
+    `sort` is one flag id or one column (`evidence_columns`); by subject name when None. `workers`
+    subjects are read at once (`cohort.parallel`); the table is the same whatever it is.
 
     Raises ValueError for a flag or a sort that does not exist, a parameter a flag refuses, a time
-    zone that does not exist, a threshold that is not positive and a label for an unknown subject.
+    zone that does not exist, a threshold that is not positive, a label for an unknown subject and
+    `workers` below 1.
     """
+    check_workers(workers)
     check_zone(params.tz)
     check_threshold(threshold_s)
     flags = [get_flag(i) for i in dict.fromkeys(flag_ids)] if flag_ids else all_flags()
@@ -100,14 +105,12 @@ def build_evidence_table(
     check_sort(sort, flags, columns)
     stored = subjects(con)
     labelled = resolve_labels(con, labels, stored)
-    found = [
-        SubjectEvidence(
-            subject,
-            labelled.get(subject),
-            subject_flag_counts(con, subject, params, flags, threshold_s, overrides),
-        )
-        for subject in stored
-    ]
+
+    def evidence(cursor: duckdb.DuckDBPyConnection, subject: str) -> SubjectEvidence:
+        counts = subject_flag_counts(cursor, subject, params, flags, threshold_s, overrides)
+        return SubjectEvidence(subject, labelled.get(subject), counts)
+
+    found = per_subject(con, stored, evidence, workers)
     ordered = _ordered(found, sort, {flag.id for flag in flags})
     return EvidenceTable(infos, tuple(columns), tuple(ordered), sort)
 
