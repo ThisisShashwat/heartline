@@ -134,8 +134,33 @@ const print = await page.evaluate(() => ({
   skip: getComputedStyle(document.querySelector(".skip")).display,
   nav: getComputedStyle(document.querySelector("nav")).display,
 }));
+
+/** How the engine figure paints its two series, and a picture of it (T071a). */
+const engineFigure = page.locator("figure:has(svg title#hours-title)");
+const paints = () =>
+  page.evaluate(() => {
+    const read = (selector) => {
+      const element = document.querySelector(selector); // a report may have no lost time at all
+      if (!element) return null;
+      const style = getComputedStyle(element);
+      return { fill: style.fill, stroke: style.stroke, strokeWidth: style.strokeWidth };
+    };
+    return { credited: read("svg path.s1"), lost: read("svg path.s2"), key: read("svg rect.s2") };
+  });
+const bars = {};
+if (await engineFigure.count()) {
+  bars.print = await paints(); // the media is still print
+  await engineFigure.screenshot({ path: path.join(shots, `${stem}-engines-print.png`) });
+  await page.emulateMedia({ media: null, forcedColors: "active" });
+  bars.forced = await paints();
+  await engineFigure.screenshot({ path: path.join(shots, `${stem}-engines-forced-colors.png`) });
+  await page.emulateMedia({ media: null, forcedColors: null });
+  bars.screen = await paints();
+}
 await browser.close();
 
 console.log(
-  JSON.stringify({ runs, axe, skip, landed, hiddenBefore, shownAfter, violationsAtLoad, blocked, violations, print }),
+  JSON.stringify({
+    runs, axe, skip, landed, hiddenBefore, shownAfter, violationsAtLoad, blocked, violations, print, bars,
+  }),
 );

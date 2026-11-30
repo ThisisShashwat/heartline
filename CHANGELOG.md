@@ -257,6 +257,14 @@ for).**
   need. The report and the redacted export finish inside 2 GB and the feature export inside 1 GB, only
   slower (`docs/architecture.md` section 5 has each stage at several limits).
 
+### Report print style
+
+- In print and under forced colours the report's engine figure draws the time an engine loses as an
+  outline beside the solid credited time (blue and orange had differed by colour only, which a grey
+  print loses). A style rule in the page's own block, with no `url()`, so the page's safety tests are
+  untouched; a browser test measures the paint in print, forced colours and on screen, and the
+  screenshots were looked at once (backlog T071a).
+
 ### Subjects
 
 - `heartline subjects copy --project NAME --from SUBJECT --to SUBJECT` copies the heartbeats of one

@@ -154,6 +154,27 @@ def test_the_print_style_is_black_on_white_without_the_skip_link_and_the_content
     }
 
 
+def test_the_two_series_of_the_engine_figure_differ_by_shape_in_print_and_forced_colors(
+    synthetic_day,
+):
+    """Blue and orange are told apart by colour only, which a grey print and forced colours lose
+    (T071a): there the lost time is an outline and the credited time stays solid."""
+    bars = synthetic_day["bars"]
+    solid = {"fill": "none", "stroke": "none"}
+    assert bars["screen"]["lost"]["fill"] != "none"
+    assert bars["screen"]["lost"]["stroke"] == "none"
+    assert bars["screen"]["key"] == bars["screen"]["lost"]  # the legend swatch is the bar's own
+    for medium in ("print", "forced"):
+        credited, lost = bars[medium]["credited"], bars[medium]["lost"]
+        assert lost["fill"] == "none", medium
+        assert lost["stroke"] != "none", medium
+        assert float(lost["strokeWidth"].removesuffix("px")) >= 1, medium
+        assert credited["fill"] != "none", medium
+        assert credited["stroke"] == solid["stroke"], medium
+        assert bars[medium]["key"]["fill"] == "none", medium
+    assert bars["print"]["lost"]["stroke"] == "rgb(0, 0, 0)"  # the page's ink in print
+
+
 def test_no_script_runs_for_a_name_that_is_one(hostile):
     for run in hostile["runs"]:
         assert run["pwned"] is None

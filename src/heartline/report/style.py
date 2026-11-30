@@ -6,6 +6,13 @@ orange, checked for colour-blind separation and 3:1 contrast against each surfac
 a one-hue blue ramp for the grid, lightest for the least time in light mode and darkest in dark
 mode, where the ramp is stepped for the dark surface and not flipped. Text is always in the primary
 or the secondary ink, never in a series colour.
+
+Blue and orange are told apart by colour only, which is lost on a grey print and under forced
+colours (the browser paints every fill in one system colour). There the second series, the time an
+engine loses, is an outline and the first stays solid, so the two differ by shape (T071a). It is a
+style rule and not a hatch pattern, because a `url(#pattern)` in the style block would need the
+page's no-`url(` test loosened, and an outline does not depend on which colours the printer or the
+browser keeps.
 """
 
 CSS = """
@@ -62,5 +69,8 @@ body{font-size:11pt}
 h2{break-after:avoid}
 table,figure,.sub{break-inside:avoid}
 .scroll{overflow:visible}
+}
+@media print,(forced-colors:active){
+.s2{fill:none;stroke:var(--ink);stroke-width:1.5}
 }
 """

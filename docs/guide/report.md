@@ -5,7 +5,8 @@ many hours it is under each server's rule, why the rules disagree, which days an
 fell on, what the sessions and gaps looked like, and every flag with the ordinary reasons that would
 produce the same pattern. It writes two files with the same content, a Markdown file and one HTML page
 (no script, nothing fetched, light and dark and print styles), so you can read it in a terminal, in a
-browser or on paper.
+browser or on paper. On paper, and where a browser forces its own colours, the time an engine loses is
+drawn as an outline beside the solid credited time, so the two bars still differ in grey.
 
 It is evidence for a person to read. It never says that anyone gamed, and its last section lists what
 it cannot tell you.

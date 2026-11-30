@@ -80,6 +80,12 @@ def test_the_page_runs_nothing_and_fetches_nothing(page, hostile):
             assert outside not in style
 
 
+def test_the_lost_series_is_an_outline_where_colour_is_lost(page):
+    """Print and forced colours (T071a; tests/report/test_browser.py looks at it in Chromium)."""
+    style = "".join(parse(page).find("style")[0].text().split())  # the page squeezes its spaces
+    assert "@mediaprint,(forced-colors:active){.s2{fill:none;stroke:var(--ink)" in style
+
+
 def test_a_policy_in_the_page_forbids_everything_but_its_own_style(page):
     metas = [n for n in parse(page).find("meta") if n.attrs.get("http-equiv")]
     assert [(m.attrs["http-equiv"], m.attrs["content"]) for m in metas] == [
