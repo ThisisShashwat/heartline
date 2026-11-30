@@ -1,12 +1,12 @@
 """The flag rules. A rule is a module with a `FLAGS` list; add it here to register it."""
 
 from heartline.flags.registry import Flag, check_unique
-from heartline.flags.rules import activity, clock, timing
+from heartline.flags.rules import activity, clock, coverage, timing
 
 
 def all_flags() -> list[Flag]:
     """Every registered flag, module by module, in the order a report lists them."""
-    flags = [*clock.FLAGS, *timing.FLAGS, *activity.FLAGS]
+    flags = [*clock.FLAGS, *timing.FLAGS, *activity.FLAGS, *coverage.FLAGS]
     check_unique([flag.id for flag in flags])
     return flags
 

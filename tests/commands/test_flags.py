@@ -56,8 +56,8 @@ def test_the_summary_says_how_much_evidence_each_flag_has_and_that_it_is_not_a_v
     lines = result.output.splitlines()
     assert lines[0] == f"subject me, {len(all_flags())} flags checked"
     assert lines[1] == "Flags are evidence for a human reviewer, not verdicts."
-    rows = [row for row in table_rows(result.output) if row[0]]
-    summary = rows[: len(all_flags()) + 1]  # not the wrapped lines
+    named = {"flag", *(flag.id for flag in all_flags())}
+    summary = [row for row in table_rows(result.output) if row[0] in named]  # not wrapped lines
     found = {"future_time": "7", "late_arrival": "1"}  # the rest have none
     assert [row[:2] for row in summary] == [
         ["flag", "evidence"],

@@ -26,6 +26,7 @@
   | `single_entity_loop` | 0 |
   | `ai_coding_only_time` | 0 |
   | `sparse_prompts` | 0 |
+  | `unbroken_agent_session` | 0 |
   
   ## `future_time`: 1 evidence row
   
@@ -153,6 +154,17 @@
   - `min_credited_s` = 1800 (default)
   - `max_per_hour` = 2 (default)
   
+  ## `unbroken_agent_session`: no evidence
+  
+  Sessions of several hours with no break longer than the session threshold in which few or none of the heartbeats carry a field that an editor fills in, with the hours, the heartbeats and the share an editor filled in.
+  
+  Could also be: A long build, a long task that a person watched from start to finish and a recording left running look the same, and a person can work half a day without a pause of 15 minutes.
+  
+  Thresholds used:
+  
+  - `min_hours` = 6 (default)
+  - `max_editor_share` = 0 (default)
+  
   '''
 # ---
 # name: test_the_markdown_report_matches_its_golden
@@ -182,6 +194,7 @@
   | `single_entity_loop` | 1 |
   | `ai_coding_only_time` | 0 |
   | `sparse_prompts` | 0 |
+  | `unbroken_agent_session` | 0 |
   
   ## `future_time`: 2 evidence rows
   
@@ -318,6 +331,17 @@
   - `cap_s` = 120 (default)
   - `min_credited_s` = 1800 (default)
   - `max_per_hour` = 2 (default)
+  
+  ## `unbroken_agent_session`: no evidence
+  
+  Sessions of several hours with no break longer than the session threshold in which few or none of the heartbeats carry a field that an editor fills in, with the hours, the heartbeats and the share an editor filled in.
+  
+  Could also be: A long build, a long task that a person watched from start to finish and a recording left running look the same, and a person can work half a day without a pause of 15 minutes.
+  
+  Thresholds used:
+  
+  - `min_hours` = 6 (default)
+  - `max_editor_share` = 0 (default)
   
   '''
 # ---

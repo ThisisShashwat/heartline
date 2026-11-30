@@ -162,7 +162,7 @@ $ heartline cohort table
 └──────────────┴────────────────┴────────────┴─────────────┴──────────┴─────────────┴────────────┴──────────┘
 active days: days with a heartbeat. hackatime s, wakatime s and wakapi s: what the engine credits
 for all of the subject's heartbeats, the gaps between sessions included.
-114 columns in all: --json or --out FILE has them.
+116 columns in all: --json or --out FILE has them.
 ```
 
 ### `cohort outliers`
@@ -204,18 +204,22 @@ two flags. `--limit N` shows the first N subjects that have evidence.
 
 ```text
 $ heartline cohort flags
-3 subjects, 11 flags checked, in order of subject
+3 subjects, 12 flags checked, in order of subject
 Flags are evidence for a human reviewer, not verdicts.
 ┌──────────────┬────────────┬─────────────────────┬──────────┬──────────┬────────────┐
 │ subject      │ label      │ flag                │ evidence │ sessions │ credited s │
 ├──────────────┼────────────┼─────────────────────┼──────────┼──────────┼────────────┤
 │ autonomous-1 │ autonomous │ ai_coding_only_time │ 5        │ 5        │ 74245.0    │
+│              │            │ sparse_prompts      │ 5        │ 5        │ 74245.0    │
 └──────────────┴────────────┴─────────────────────┴──────────┴──────────┴────────────┘
 2 subjects have no evidence of these flags.
 evidence: the pieces of evidence. sessions: the sessions that hold some. credited s: what Hackatime
 credits inside those sessions.
 ai_coding_only_time: could also be: An agent run is ai coding whether or not a person was prompting,
 watching or reviewing it, so this says only that no editor heartbeat carries the session's time.
+sparse_prompts: could also be: One large task given to an agent that then runs for an hour, plan
+mode and a long refactor look the same, and a source that reports no prompt at all looks like a
+session that had none, so a session needs at least one prompt to count.
 ```
 
 The listing is for reading. The numbers of every subject and flag, with each flag's settings and
