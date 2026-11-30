@@ -54,6 +54,11 @@ Each feature is `(name, version, type, definition, SQL)`. The definition below i
 | `night_share` | timeofday | DOUBLE | 1 | The share of the session's heartbeats made from 22:00 up to 06:00 local time. |
 | `start_weekday_local` | timeofday | BIGINT | 1 | The local day of the week of the session's first heartbeat, 1 for Monday up to 7 for Sunday. |
 | `active_hours_fraction` | timeofday | DOUBLE | 1 | The share of the 24 local clock hours in which the session has a heartbeat, so a session that runs round the clock is 1. |
+| `lag_min_s` | source | DOUBLE | 1 | The shortest `created_at - time` in seconds among the session's heartbeats that have a `created_at`, NULL when none has one. |
+| `lag_median_s` | source | DOUBLE | 1 | The median `created_at - time` in seconds among the session's heartbeats that have a `created_at`, NULL when none has one. |
+| `live_heartbeat_share` | source | DOUBLE | 1 | The share of the session's heartbeats with a `created_at` that were stored less than 60 seconds after their own time (one stored before its time counts), NULL when none has a `created_at`. |
+| `live_prompt_share` | source | DOUBLE | 1 | The share of the session's prompt heartbeats with a `created_at` that were stored less than 60 seconds after their own time, NULL when none of them has one. |
+| `editor_field_share` | source | DOUBLE | 1 | The share of the session's heartbeats that carry a `lineno`, a `cursorpos` or a `human_line_changes`, the fields an editor fills in and an agent plugin does not. |
 <!-- features:end -->
 
 ## What the numbers are computed over
@@ -127,6 +132,11 @@ The detector baseline (`heartline.detect`, backlog T084 to T089) reads **every f
 | `human_line_changes_sum` | a worker's own setup fixes it: the model, the plugin and the prompt decide what is reported, and so the lines a human changed |
 | `ai_input_tokens_sum` | a worker's own setup fixes it: the model, the plugin and the prompt decide what is reported, and so the input tokens |
 | `ai_output_tokens_sum` | a worker's own setup fixes it: the model, the plugin and the prompt decide what is reported, and so the output tokens |
+| `lag_min_s` | added in phase 3 and read only from its retrain (T115): it says which tool sent the rows, and a person prompting the same tool looks the same |
+| `lag_median_s` | added in phase 3 and read only from its retrain (T115): it says which tool sent the rows, and a person prompting the same tool looks the same |
+| `live_heartbeat_share` | added in phase 3 and read only from its retrain (T115): it says which tool sent the rows, and a person prompting the same tool looks the same |
+| `live_prompt_share` | added in phase 3 and read only from its retrain (T115): it says which tool sent the rows, and a person prompting the same tool looks the same |
+| `editor_field_share` | added in phase 3 and read only from its retrain (T115): it says which tool sent the rows, and a person prompting the same tool looks the same |
 <!-- excluded:end -->
 
 A model is a JSON file read without scikit-learn, and a missing feature is never a 0 in it: it becomes the median of the rows the model was fitted on, and a feature that was ever missing in them has a column that says so. A model refuses a table whose feature versions or fingerprint differ from its own.

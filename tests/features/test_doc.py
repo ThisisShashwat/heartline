@@ -2,12 +2,18 @@
 
 from pathlib import Path
 
-from heartline.features.groups import all_features, entity, prompt, timeofday, timing
+from heartline.features.groups import all_features, entity, prompt, source, timeofday, timing
 from heartline.features.labels import LABEL_COLUMNS
 
 DOC = Path(__file__).parents[2] / "docs" / "features.md"
 START, END = "<!-- features:start -->", "<!-- features:end -->"
-GROUPS = {"timing": timing, "prompt": prompt, "entity": entity, "timeofday": timeofday}
+GROUPS = {
+    "timing": timing,
+    "prompt": prompt,
+    "entity": entity,
+    "timeofday": timeofday,
+    "source": source,
+}
 
 
 def registry_table() -> str:

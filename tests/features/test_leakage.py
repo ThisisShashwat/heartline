@@ -28,7 +28,6 @@ IDENTIFYING = (
     "run_id",
     "ai_session",
     "subject",
-    "created_at",
     "source_row_id",
     "import_id",
     "dedupe_key",
@@ -60,16 +59,53 @@ def test_no_feature_and_no_input_column_reads_an_identifying_column(column):
     assert [name for name, sql in sources if reads.search(sql)] == []
 
 
+# `created_at` is a time, so a feature may read it only as a difference from `time` (the lag the
+# source features measure) or to ask whether it is there. Take those uses out and none may remain.
+CREATED_AT_USES = ("created_at - time", "count(created_at)", "created_at IS NOT NULL")
+
+
+def test_created_at_is_read_only_as_a_lag_or_to_ask_whether_it_is_there():
+    reads = re.compile(r"\bcreated_at\b")
+    left = []
+    for name, sql in [(f.name, f.sql) for f in all_features()] + [
+        (c.name, c.sql) for c in all_columns()
+    ]:
+        for use in CREATED_AT_USES:
+            sql = sql.replace(use, "")
+        if reads.search(sql):
+            left.append(name)
+    assert left == []
+
+
 def rows_shifted_by(shift_s: float, features: list[Feature]) -> list[dict]:
-    """The features of two sessions of varied heartbeats, every time moved by `shift_s`."""
+    """The features of two sessions of varied heartbeats, every time moved by `shift_s`, those
+    that were received at some moment (`created_at`) included."""
     con = duckdb.connect()
     try:
         migrate(con)
         beats = [
-            heartbeat(time=NINE + 0 + shift_s, entity="/a.py", type="app", ai_prompt_length=30),
-            heartbeat(time=NINE + 20 + shift_s, entity="/b.go", project="q", ai_line_changes=4),
+            heartbeat(
+                time=NINE + 0 + shift_s,
+                created_at=NINE + 70 + shift_s,
+                entity="/a.py",
+                type="app",
+                ai_prompt_length=30,
+            ),
+            heartbeat(
+                time=NINE + 20 + shift_s,
+                created_at=NINE + 85 + shift_s,
+                entity="/b.go",
+                project="q",
+                ai_line_changes=4,
+            ),
             heartbeat(time=NINE + 70 + shift_s, entity="/a.py", is_write=True, ai_input_tokens=9),
-            heartbeat(time=NINE + 4000 + shift_s, entity="/c.rs", human_line_changes=2),
+            heartbeat(
+                time=NINE + 4000 + shift_s,
+                created_at=NINE + 4003 + shift_s,
+                entity="/c.rs",
+                human_line_changes=2,
+                lineno=4,
+            ),
             heartbeat(time=NINE + 4010 + shift_s, entity="/c.rs", is_write=False),
         ]
         insert_batch(con, create_import(con, "me", "hackatime-export"), "me", beats)
@@ -99,3 +135,10 @@ def test_no_feature_changes_when_every_time_moves_by_whole_weeks():
 
 def test_the_guard_catches_a_feature_that_exposes_an_absolute_time():
     assert moved_by_a_shift([*all_features(), LEAKY]) == ["first_time"]
+
+
+def test_the_guard_catches_a_feature_that_exposes_the_moment_of_receipt():
+    received = Feature(
+        "first_received", 1, "DOUBLE", "The first moment of receipt.", "min(created_at)"
+    )
+    assert moved_by_a_shift([*all_features(), received]) == ["first_received"]

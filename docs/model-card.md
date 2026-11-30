@@ -31,7 +31,8 @@ It reads every feature of the registry ([features.md](features.md)) except the o
 
 - **the four time-of-day features** (`start_hour_local`, `night_share`, `start_weekday_local` and `active_hours_fraction`): time of day is a proxy for where a person lives, and a detector that keys on night hours flags students in other time zones;
 - **`prompt_count` and `first_prompt_offset_s`**: a worker launched with one prompt has a count of 1 and its prompt in the first heartbeat by construction;
-- **the four line and token sums** (`ai_line_changes_sum`, `human_line_changes_sum`, `ai_input_tokens_sum`, `ai_output_tokens_sum`): a worker's own setup fixes what is reported.
+- **the four line and token sums** (`ai_line_changes_sum`, `human_line_changes_sum`, `ai_input_tokens_sum`, `ai_output_tokens_sum`): a worker's own setup fixes what is reported;
+- **the five source features** (`lag_min_s`, `lag_median_s`, `live_heartbeat_share`, `live_prompt_share` and `editor_field_share`, added in phase 3): they say which tool sent the rows, and a person prompting the same tool looks the same. They are read only from the retrain of T115, with and without, so that the numbers below are the numbers of the baseline as it was.
 
 It never reads an identity column (`subject`, `run_id`, `ai_session`, `wakatime_cli`, a session id or an absolute time): the loader, `fit_model` and `evaluate` refuse a table that lists one.
 

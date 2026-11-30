@@ -4,11 +4,19 @@ definitions and the columns the features read."""
 import pytest
 
 from heartline.durations.registry import ENGINES
-from heartline.features.groups import all_columns, all_features, entity, prompt, timeofday, timing
+from heartline.features.groups import (
+    all_columns,
+    all_features,
+    entity,
+    prompt,
+    source,
+    timeofday,
+    timing,
+)
 from heartline.features.registry import InputColumn, check_unique, credit_column
 from heartline.model.heartbeat import Heartbeat
 
-GROUPS = [timing, prompt, entity, timeofday]
+GROUPS = [timing, prompt, entity, timeofday, source]
 SESSION_COLUMNS = {"session", "gap_s", "starts", "seq", "subject", "local_time"}
 
 

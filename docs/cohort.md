@@ -162,7 +162,7 @@ $ heartline cohort table
 └──────────────┴────────────────┴────────────┴─────────────┴──────────┴─────────────┴────────────┴──────────┘
 active days: days with a heartbeat. hackatime s, wakatime s and wakapi s: what the engine credits
 for all of the subject's heartbeats, the gaps between sessions included.
-96 columns in all: --json or --out FILE has them.
+106 columns in all: --json or --out FILE has them.
 ```
 
 ### `cohort outliers`

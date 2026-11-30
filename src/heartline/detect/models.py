@@ -21,7 +21,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.tree import DecisionTreeClassifier
 
 from heartline.detect.dataset import Dataset, require_no_identity
-from heartline.features.groups import timeofday
+from heartline.features.groups import source, timeofday
 from heartline.scoring.model import STATUS, Feature, Model, Node, Trained
 
 Kind = Literal["logistic", "tree"]
@@ -31,6 +31,10 @@ SOLVER_ITERATIONS = 1000
 
 _SETUP = (
     "a worker's own setup fixes it: the model, the plugin and the prompt decide what is reported"
+)
+_TOOL = (
+    "added in phase 3 and read only from its retrain (T115): it says which tool sent the rows, "
+    "and a person prompting the same tool looks the same"
 )
 EXCLUDED: dict[str, str] = {
     **{
@@ -48,6 +52,7 @@ EXCLUDED: dict[str, str] = {
     "human_line_changes_sum": f"{_SETUP}, and so the lines a human changed",
     "ai_input_tokens_sum": f"{_SETUP}, and so the input tokens",
     "ai_output_tokens_sum": f"{_SETUP}, and so the output tokens",
+    **{feature.name: _TOOL for feature in source.FEATURES},
 }
 """The features the default set leaves out, each with why. `--features all` puts them back."""
 
