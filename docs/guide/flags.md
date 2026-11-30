@@ -1,6 +1,6 @@
 # Flags
 
-A flag is **evidence for a human reviewer, never a verdict**. Each of the ten flags looks for one
+A flag is **evidence for a human reviewer, never a verdict**. Each of the fourteen flags looks for one
 pattern in the heartbeats and reports the rows that show it, next to the **innocent explanations**: the
 ordinary things that produce the same pattern. heartline does not decide that anything is wrong, and
 a flag that fires does not mean it is.
@@ -105,7 +105,7 @@ the caveat beside it says what that does not show: an agent run is `ai coding` w
 was prompting, watching or reviewing it. That is the shape of every flag: a measurement, and the reason
 it might mean nothing.
 
-## The ten flags
+## The fourteen flags
 
 | flag | what it looks for |
 |---|---|
@@ -118,7 +118,13 @@ it might mean nothing.
 | `prompts_without_edits` | sessions with several prompts and no recorded line change |
 | `write_ratio_extreme` | sessions where almost none, or almost all, heartbeats are writes |
 | `single_entity_loop` | sessions spent on one file or entity |
-| `ai_coding_only_time` | sessions whose credit all comes from `ai coding` heartbeats |
+| `ai_coding_only_time` | sessions whose credit all comes from `ai coding` heartbeats (a *context* flag, below) |
+| `sparse_prompts` | one Claude session with at least half an hour of credit and at most two prompts for each credited hour |
+| `unbroken_agent_session` | a session of six hours or more with no pause and no heartbeat an editor filled in |
+| `round_the_clock_days` | a local day in which heartbeats no editor filled in fall in 22 of the 24 clock hours |
+| `agent_tool_only` | sessions in which every heartbeat arrived a minute or more late and no editor filled in a field (a *context* flag) |
+
+A flag has a **role**. Most are `evidence`: a sign that nobody was attending, which still has an innocent explanation beside it. **`ai_coding_only_time` and `agent_tool_only` are `context`**: they say which tool sent the rows, and a person who prompts the same tool by hand looks the same, so they are never a sign of anything alone. `--json` has the role of each flag.
 
 [flags.md](../flags.md) has each one's exact rule, its default thresholds and its caveat. The defaults
 are judgement: no real data was available to measure them against, and that page says so.

@@ -10,6 +10,27 @@ Phase 2 (docs/phase2.md, closed on 2026-11-30): a reviewer report, hardening, co
 detector baseline, interop (schemas), a static demo and an accessibility pass, and the first run on a
 real Hackatime export, which found and fixed four defects (see Import and Runs below).
 
+### Phase 3 (docs/phase3.md): catching unattended agent time
+
+- Eight features, excluded from the detector until its retrain: `lag_min_s`, `lag_median_s`,
+  `live_heartbeat_share`, `live_prompt_share` and `editor_field_share` (how a session's heartbeats
+  arrived and whether an editor filled in a field), and `agent_sessions`, `prompts_per_credited_hour`
+  and `prompts_per_agent_session` (Claude sessions and prompts). They say which tool sent the rows,
+  and a person prompting the same tool looks the same.
+- Four flags: `sparse_prompts` (one Claude session, at least half an hour of credit and at most two
+  prompts for each credited hour), `unbroken_agent_session` (a session of six hours or more in which no
+  editor filled in a field), `round_the_clock_days` (a local day in which heartbeats no editor filled in
+  fall in 22 of the 24 clock hours) and `agent_tool_only` (every heartbeat a minute or more late and no
+  editor field). `continuous_coverage` stays at 24 hours: the author's own editor sessions run to 22.7
+  hours with no pause.
+- `Flag.role` is `evidence` or `context`; `ai_coding_only_time` and `agent_tool_only` are context. `role`
+  is an optional key of the flags JSON, the API and the report model (no schema changes its major
+  version). Flags can ask for `local_time` (`Flag.local_time`).
+- A time shift (`subject_relation(shift_s)`) moves `created_at` with `time`, and the leakage guard
+  allows `created_at` only as a lag and `ai_session` only counted.
+- `docs/signals.md`: what the real export says about each signal, aggregates only. The defaults
+  were read from the project `heartline` and are said to be.
+
 ### Report
 
 - `heartline.report.build_report` assembles the data of a reviewer's report as one typed object
