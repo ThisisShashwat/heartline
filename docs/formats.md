@@ -169,7 +169,7 @@ from the rows read is a warning.
 
 **Verified.** The times of a Parquet and of a JSON file come back to the last bit (a property over
 floats, and a test with times that have no short binary form). Credits under all three engines, the
-sessions and the 33 features of a redacted export read back through `heartline import` equal those
+sessions and the 38 features of a redacted export read back through `heartline import` equal those
 of the stored data (`TestThroughImport`), and with a shift of whole weeks equal them but for the two
 absolute times.
 

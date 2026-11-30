@@ -137,7 +137,7 @@ With the demonstration salt `000102030405060708090a0b0c0d0e0f1011121314151617181
 
 **User agents** keep the wakatime-cli version, the operating system family and the architecture, and every `name/version` product (the editor and its plugin). The kernel and build numbers, the Go or Python runtime and any free text are dropped. The family and the architecture are read from fixed lists, never from the first word of the platform, which is a host name in some agents. An agent that is not a wakatime-cli one becomes one `ua-` pseudonym.
 
-**What it costs the features.** The invariance tests (`tests/privacy/test_invariance.py`) show that a redacted export gives the same credit under every engine, the same sessions and the same 33 feature values as the data it came from. Three things do change them, each a golden test: two URLs of one host become one entity (2 distinct entities become 1), the same file name under two people's home directories becomes one file (2 become 1), and a shift across a daylight saving change moves the local hour (14:00 UTC on 4 November 2023 is 10:00 in New York, and on 11 November 09:00).
+**What it costs the features.** The invariance tests (`tests/privacy/test_invariance.py`) show that a redacted export gives the same credit under every engine, the same sessions and the same 38 feature values as the data it came from. Three things do change them, each a golden test: two URLs of one host become one entity (2 distinct entities become 1), the same file name under two people's home directories becomes one file (2 become 1), and a shift across a daylight saving change moves the local hour (14:00 UTC on 4 November 2023 is 10:00 in New York, and on 11 November 09:00).
 
 ## The time options
 

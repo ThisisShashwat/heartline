@@ -35,12 +35,12 @@ $ heartline cohort table --db cohort.duckdb
 └────────────┴────────────────┴────────────┴─────────────┴──────────┴─────────────┴────────────┴──────────┘
 active days: days with a heartbeat. hackatime s, wakatime s and wakapi s: what the engine credits
 for all of the subject's heartbeats, the gaps between sessions included.
-96 columns in all: --json or --out FILE has them.
+106 columns in all: --json or --out FILE has them.
 ```
 
 `cohort table` prints a row for every subject with heartbeats: how many, on how many days, in how many
 sessions, and what each engine credits. The label comes from the header of a generated file, or from a
-CSV you give with `--labels`. Add `--json`, or `--out FILE`, for the whole table: 96 columns, with the
+CSV you give with `--labels`. Add `--json`, or `--out FILE`, for the whole table: 106 columns, with the
 median and the 90th percentile of every feature over the subject's sessions and, for each flag, the
 sessions it found evidence in. Each subject costs a second or more, so a database of 200 subjects takes
 minutes. [The cohort table](../cohort.md) says what every column is.

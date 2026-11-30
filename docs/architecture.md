@@ -149,7 +149,7 @@ src/heartline/
   sessions/          {breakdown, days, gaps, metrics, rhythm, sessionize, timeline}  sql/
   transcripts/       {claude, counting, lenient, lines, predict, relabel, runends, runreport, runs, store, tree, useragent, verify}
   features/          {assemble, export, labels, registry, scores, split, subject_labels}  groups/
-  features/groups/   {entity, prompt, timeofday, timing}
+  features/groups/   {entity, prompt, source, timeofday, timing}
   flags/             {evaluate, registry, report, thresholds}  rules/
   flags/rules/       {activity, clock, timing}
   privacy/           {export, fields, pseudonymize, salt, scan, sessions, tables, useragent}
