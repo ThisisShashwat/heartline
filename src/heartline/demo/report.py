@@ -19,7 +19,7 @@ HOME = "index.html"
 FILE = "report.html"
 NOTICE = Banner(
     "Demo data, synthetic.",
-    ("This is a sample report of a subject made by `heartline synth`. It is not a person's time.",),
+    ("This is a sample report of a subject made by heartline synth. It is not a person's time.",),
 )
 BACK = f'<p class="demo-back"><a href="{HOME}">Back to the demo\'s home page</a></p>\n'
 PAGE = '<div class="page">'
