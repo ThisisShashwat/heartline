@@ -22,7 +22,7 @@ The commands are in [cli.md](cli.md); what a session and each feature are is in 
 
 - Withholding, reducing or reviewing pay on its score.
 - Ranking or comparing people.
-- Any decision about a person. Flags are evidence for a human reviewer, not verdicts, and a model's probability is weaker evidence than a flag: the flag shows what was seen, the probability shows only that a weighted sum of 23 numbers is high (for the logistic model; the tree's shows which rule a session fell under).
+- Any decision about a person. Flags are evidence for a human reviewer, not verdicts, and a model's probability is weaker evidence than a flag: the flag shows what was seen, the probability shows only that a weighted sum of 25 numbers is high (for the logistic model; the tree's shows which rule a session fell under).
 - A claim about real behaviour from a score on this model, before it has been fitted and evaluated on real labelled sessions (below) and the checks have passed.
 
 ## The features it reads and leaves out
@@ -32,8 +32,10 @@ It reads every feature of the registry ([features.md](features.md)) except the o
 - **the four time-of-day features** (`start_hour_local`, `night_share`, `start_weekday_local` and `active_hours_fraction`): time of day is a proxy for where a person lives, and a detector that keys on night hours flags students in other time zones;
 - **`prompt_count` and `first_prompt_offset_s`**: a worker launched with one prompt has a count of 1 and its prompt in the first heartbeat by construction;
 - **the four line and token sums** (`ai_line_changes_sum`, `human_line_changes_sum`, `ai_input_tokens_sum`, `ai_output_tokens_sum`): a worker's own setup fixes what is reported;
-- **the five source features** (`lag_min_s`, `lag_median_s`, `live_heartbeat_share`, `live_prompt_share` and `editor_field_share`, added in phase 3): they say which tool sent the rows, and a person prompting the same tool looks the same. They are read only from the retrain of T115, with and without, so that the numbers below are the numbers of the baseline as it was;
-- **the three Claude-session features** (`agent_sessions`, `prompts_per_credited_hour` and `prompts_per_agent_session`, added in phase 3): per session at 900 s they join every Claude session that shares the hours, an scheduler's with a worker's, so their rate is not the rate of a Claude session. They wait for the same retrain.
+- **the five source features** (`lag_min_s`, `lag_median_s`, `live_heartbeat_share`, `live_prompt_share` and `editor_field_share`, added in phase 3): they say which tool sent the rows, and a person prompting the same tool looks the same. T115 decided to leave them out after scoring the real account's sessions with models fitted on the invented cohort, with and without them ([signals.md](signals.md), "The detector on real sessions"): a model that reads them scores the account's ordinary Claude Code work as more autonomous and tells the agent fleet from it less well, because on invented data the profiles differ in how their rows arrive by construction and the real tool does not. `--features all` puts them back, and the **source features** check prints what they would add on any table;
+- **`agent_sessions`** (added in phase 3): per session at 900 s it counts the workers an scheduler relaunched in a row, which is how this agent fleet launches them, and the autonomous side of the labelled data is this agent fleet.
+
+It reads two of the three Claude-session features of phase 3, **`prompts_per_credited_hour` and `prompts_per_agent_session`**: how often someone prompts is behaviour and not setup. Per session at 900 s they join every Claude session that shares the hours, so a Claude session's own rate (what the `sparse_prompts` flag reads) is not the same number, and the table below the evaluation shows the score with and without them.
 
 It never reads an identity column (`subject`, `run_id`, `ai_session`, `wakatime_cli`, a session id or an absolute time): the loader, `fit_model` and `evaluate` refuse a table that lists one.
 
@@ -49,11 +51,11 @@ The numbers below are the pooled held-out sessions of 4 folds of whole subjects 
 
 | check | result | what it found |
 |---|---|---|
-| label shuffle | pass | real ROC AUC 1.000; 20 shuffles of the subject labels: mean 0.411 (from 0.123 to 0.790), 0 of them at or above the real one. Near a half (within 0.117). |
+| label shuffle | pass | real ROC AUC 1.000; 20 shuffles of the subject labels: mean 0.408 (from 0.118 to 0.785), 0 of them at or above the real one. Near a half (within 0.117). |
 | group overlap | pass | 12 groups, each in one test set and never in its own evaluation set |
-| construction features | pass | ROC AUC 1.000 with the 6 features the launch fixes and 1.000 without: adding them raises it by +0.000. |
+| construction features | pass | ROC AUC 1.000 with the 7 features the launch fixes and 1.000 without: adding them raises it by +0.000. |
 | time of day | pass | ROC AUC 1.000 with the 4 features of the hours of the day and 1.000 without: adding them raises it by +0.000. |
-| identity columns | pass | none of the 23 features is a subject, a run, a session or a time |
+| identity columns | pass | none of the 25 features is a subject, a run, a session or a time |
 | time shift | pass | 121 sessions recomputed 28 days later: every feature the model reads is equal. |
 <!-- evaluation:end -->
 
@@ -62,7 +64,7 @@ How to read it:
 - **The profiles were written knowing the features, so a high score measures the generators.** An ROC AUC of 1 and a Brier score of 0 for the logistic model mean that two generators differ in some of the numbers the features were made from, which they were built to. It is the ceiling of a harness check and not a result.
 - **The tree is a stump here and scores at chance (a little under, 0.471).** Twelve subjects give a minimum leaf of about fifty sessions, so a depth 3 tree cannot split more than once or twice and what it learns does not carry to a held-out subject. The logistic model is the baseline; a tree needs many more groups.
 - **The label shuffle is weak at this size.** With four subjects of each label, dealing the labels out again gives AUCs from 0.123 to 0.790 and a mean of 0.411, so the check allows 0.117 around a half; its allowance is three standard errors of the shuffled mean or 0.05, whichever is larger, and falls towards 0.05 as more groups narrow the spread. It still says that none of the 20 shuffled tables reached the real score and that the pipeline does not score a half by looking at its test labels (a test makes a pipeline that does and the check fails it).
-- **The two ablations pass**: adding the six launch-fixed features or the four hours-of-the-day features to the default set changes the ROC AUC by 0.000, because the default set already separates the profiles. On a real table a gain above 0.05 is a `fail` and means the score leans on how a worker was launched or on the clock.
+- **The two ablations pass**: adding the seven launch-fixed features or the four hours-of-the-day features to the default set changes the ROC AUC by 0.000, because the default set already separates the profiles. On a real table a gain above 0.05 is a `fail` and means the score leans on how a worker was launched or on the clock.
 - **The time shift passes at four whole weeks.** At an hour, `credited_s_wakapi` and `credit_ratio_wakapi` move (Wakapi cuts a duration at local midnight), which `tests/detect/test_checks.py` pins.
 
 ## What the checks cannot see

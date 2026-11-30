@@ -20,9 +20,9 @@ import numpy as np
 from pydantic import BaseModel, ConfigDict
 
 from heartline.detect.dataset import Dataset, LeakageError, require_no_identity
-from heartline.detect.models import EXCLUDED, PHASE3
+from heartline.detect.models import EXCLUDED
 from heartline.detect.split import Fold, Group
-from heartline.features.groups import timeofday
+from heartline.features.groups import source, timeofday
 
 SHUFFLES = 20
 SHUFFLE_TOLERANCE = 0.05  # the least the mean of the shuffled scores may stray from a half
@@ -31,10 +31,10 @@ SHIFT_DAYS = 28  # four whole weeks, so the weekday and the hour stay the same
 TOLERANCE = 1e-9
 
 TIME_OF_DAY = tuple(feature.name for feature in timeofday.FEATURES)
-CONSTRUCTION = tuple(name for name in EXCLUDED if name not in TIME_OF_DAY and name not in PHASE3)
-"""The features a launch fixes (`detect.models.EXCLUDED` less the hours of the day and the features
-phase 3 added, which say which tool sent the rows or how Claude sessions share hours and are not
-fixed by how a run was launched)."""
+SOURCE = tuple(feature.name for feature in source.FEATURES)
+CONSTRUCTION = tuple(name for name in EXCLUDED if name not in TIME_OF_DAY and name not in SOURCE)
+"""The features a launch fixes (`detect.models.EXCLUDED` less the hours of the day and the source
+features, which say which tool sent the rows and not how a run was launched)."""
 
 Scorer = Callable[[Dataset, Sequence[str]], float | None]
 """The pooled held-out ROC AUC of grouped folds over a table and the features it reads (None when

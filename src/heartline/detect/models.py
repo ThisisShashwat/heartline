@@ -33,12 +33,20 @@ _SETUP = (
     "a worker's own setup fixes it: the model, the plugin and the prompt decide what is reported"
 )
 _TOOL = (
-    "added in phase 3 and read only from its retrain (T115): it says which tool sent the rows, "
-    "and a person prompting the same tool looks the same"
+    "added in phase 3 and left out by T115: it says which tool sent the rows, and a person "
+    "prompting the same tool looks the same; a model fitted on invented data that reads it scores "
+    "the real account's ordinary Claude Code work as more autonomous and tells the agent fleet from it "
+    "less well (docs/signals.md), so the `source_features` check reports what it would add"
 )
-_UNIT = (
-    "added in phase 3 and read only from its retrain (T115): per session at 900 s it joins "
-    "every Claude session that shares the hours, an scheduler's with a worker's"
+_LAUNCH = (
+    "added in phase 3 and left out by T115: per session at 900 s it counts the workers an "
+    "scheduler relaunched in a row, which is how this agent fleet launches them, and the autonomous "
+    "side of the labelled data is this agent fleet, so a model that read it would learn the agent fleet"
+)
+_RATE = (
+    "added in phase 3 and read from T115: how often someone prompts is behaviour and not setup; "
+    "per session at 900 s it joins every Claude session that shares the hours, so a Claude "
+    "session's own rate is what the `sparse_prompts` flag reads"
 )
 EXCLUDED: dict[str, str] = {
     **{
@@ -57,11 +65,17 @@ EXCLUDED: dict[str, str] = {
     "ai_input_tokens_sum": f"{_SETUP}, and so the input tokens",
     "ai_output_tokens_sum": f"{_SETUP}, and so the output tokens",
     **{feature.name: _TOOL for feature in source.FEATURES},
-    **dict.fromkeys(prompt.CADENCE, _UNIT),
+    "agent_sessions": _LAUNCH,
 }
-PHASE3 = (*(feature.name for feature in source.FEATURES), *prompt.CADENCE)
-"""The excluded features that phase 3 added, which the retrain of T115 takes up or leaves out."""
 """The features the default set leaves out, each with why. `--features all` puts them back."""
+READ: dict[str, str] = {
+    "prompts_per_credited_hour": _RATE,
+    "prompts_per_agent_session": _RATE,
+}
+"""The features phase 3 added that the default set reads, each with why (T115). Every phase 3
+feature is in `READ` or in `EXCLUDED`, never both."""
+PHASE3 = (*(feature.name for feature in source.FEATURES), *prompt.CADENCE)
+"""The features phase 3 added to the prompt and source groups, which T115 took up or left out."""
 
 
 @dataclass(frozen=True)

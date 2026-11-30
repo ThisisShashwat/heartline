@@ -135,15 +135,22 @@ The detector baseline (`heartline.detect`, backlog T084 to T089) reads **every f
 | `human_line_changes_sum` | a worker's own setup fixes it: the model, the plugin and the prompt decide what is reported, and so the lines a human changed |
 | `ai_input_tokens_sum` | a worker's own setup fixes it: the model, the plugin and the prompt decide what is reported, and so the input tokens |
 | `ai_output_tokens_sum` | a worker's own setup fixes it: the model, the plugin and the prompt decide what is reported, and so the output tokens |
-| `lag_min_s` | added in phase 3 and read only from its retrain (T115): it says which tool sent the rows, and a person prompting the same tool looks the same |
-| `lag_median_s` | added in phase 3 and read only from its retrain (T115): it says which tool sent the rows, and a person prompting the same tool looks the same |
-| `live_heartbeat_share` | added in phase 3 and read only from its retrain (T115): it says which tool sent the rows, and a person prompting the same tool looks the same |
-| `live_prompt_share` | added in phase 3 and read only from its retrain (T115): it says which tool sent the rows, and a person prompting the same tool looks the same |
-| `editor_field_share` | added in phase 3 and read only from its retrain (T115): it says which tool sent the rows, and a person prompting the same tool looks the same |
-| `agent_sessions` | added in phase 3 and read only from its retrain (T115): per session at 900 s it joins every Claude session that shares the hours, an scheduler's with a worker's |
-| `prompts_per_credited_hour` | added in phase 3 and read only from its retrain (T115): per session at 900 s it joins every Claude session that shares the hours, an scheduler's with a worker's |
-| `prompts_per_agent_session` | added in phase 3 and read only from its retrain (T115): per session at 900 s it joins every Claude session that shares the hours, an scheduler's with a worker's |
+| `lag_min_s` | added in phase 3 and left out by T115: it says which tool sent the rows, and a person prompting the same tool looks the same; a model fitted on invented data that reads it scores the real account's ordinary Claude Code work as more autonomous and tells the agent fleet from it less well (docs/signals.md), so the `source_features` check reports what it would add |
+| `lag_median_s` | added in phase 3 and left out by T115: it says which tool sent the rows, and a person prompting the same tool looks the same; a model fitted on invented data that reads it scores the real account's ordinary Claude Code work as more autonomous and tells the agent fleet from it less well (docs/signals.md), so the `source_features` check reports what it would add |
+| `live_heartbeat_share` | added in phase 3 and left out by T115: it says which tool sent the rows, and a person prompting the same tool looks the same; a model fitted on invented data that reads it scores the real account's ordinary Claude Code work as more autonomous and tells the agent fleet from it less well (docs/signals.md), so the `source_features` check reports what it would add |
+| `live_prompt_share` | added in phase 3 and left out by T115: it says which tool sent the rows, and a person prompting the same tool looks the same; a model fitted on invented data that reads it scores the real account's ordinary Claude Code work as more autonomous and tells the agent fleet from it less well (docs/signals.md), so the `source_features` check reports what it would add |
+| `editor_field_share` | added in phase 3 and left out by T115: it says which tool sent the rows, and a person prompting the same tool looks the same; a model fitted on invented data that reads it scores the real account's ordinary Claude Code work as more autonomous and tells the agent fleet from it less well (docs/signals.md), so the `source_features` check reports what it would add |
+| `agent_sessions` | added in phase 3 and left out by T115: per session at 900 s it counts the workers an scheduler relaunched in a row, which is how this agent fleet launches them, and the autonomous side of the labelled data is this agent fleet, so a model that read it would learn the agent fleet |
 <!-- excluded:end -->
+
+Phase 3 added eight features (five source features and three about prompts per Claude session) and T115 decided each: it is in the table above, with the reason it is left out, or in this one, with the reason it is read, and never in both. The default set reads these two of them:
+
+<!-- read:start -->
+| feature | why it is read |
+|---|---|
+| `prompts_per_credited_hour` | added in phase 3 and read from T115: how often someone prompts is behaviour and not setup; per session at 900 s it joins every Claude session that shares the hours, so a Claude session's own rate is what the `sparse_prompts` flag reads |
+| `prompts_per_agent_session` | added in phase 3 and read from T115: how often someone prompts is behaviour and not setup; per session at 900 s it joins every Claude session that shares the hours, so a Claude session's own rate is what the `sparse_prompts` flag reads |
+<!-- read:end -->
 
 A model is a JSON file read without scikit-learn, and a missing feature is never a 0 in it: it becomes the median of the rows the model was fitted on, and a feature that was ever missing in them has a column that says so. A model refuses a table whose feature versions or fingerprint differ from its own.
 

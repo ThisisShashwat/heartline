@@ -22,11 +22,13 @@ from heartline.detect.dataset import Dataset
 from heartline.detect.models import (
     EXCLUDED,
     LEAF_GROUPS,
+    PHASE3,
+    READ,
     TREE_DEPTH,
     feature_names,
     fit_model,
 )
-from heartline.features.groups import all_features, timeofday
+from heartline.features.groups import all_features, source, timeofday
 from heartline.scoring.model import check_table, load, save, score
 
 NAN = math.nan
@@ -232,6 +234,20 @@ class TestTheFeatureSets:
     def test_every_excluded_name_is_a_feature_and_has_a_reason(self):
         assert set(EXCLUDED) <= set(self.names)
         assert all(len(reason) > 20 for reason in EXCLUDED.values())
+
+    def test_every_phase_3_feature_is_read_or_left_out_with_a_reason_and_never_both(self):
+        assert set(PHASE3) == set(READ) | (set(PHASE3) & set(EXCLUDED))
+        assert not set(READ) & set(EXCLUDED)
+        assert set(READ) <= set(PHASE3)
+        assert all(len(reason) > 20 for reason in READ.values())
+        kept = feature_names(self.names)
+        assert set(READ) <= set(kept)
+        assert set(PHASE3) & set(kept) == set(READ)
+
+    def test_the_source_features_and_the_relaunch_count_are_left_out_and_the_two_rates_read(self):
+        assert {f.name for f in source.FEATURES} <= set(EXCLUDED)
+        assert "agent_sessions" in EXCLUDED
+        assert set(READ) == {"prompts_per_credited_hour", "prompts_per_agent_session"}
 
     def test_all_puts_them_back_in_the_tables_order(self):
         assert feature_names(self.names, "all") == self.names
