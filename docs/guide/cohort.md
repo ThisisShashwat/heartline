@@ -111,7 +111,7 @@ page opens with a notice that says not to forward it. To send it, with the salt 
 ```text
 $ heartline report --all --redact --shift-weeks 52 --out shared --db cohort.duckdb
 wrote 3 reports and the index to shared
-leak scan: clean, 22 strings against 7539 names and 9 patterns
+leak scan: clean, 22 strings against 223 names and 9 patterns
 ```
 
 That one salt makes every pseudonym, so a subject has the same name in the index, in its own report and
