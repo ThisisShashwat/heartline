@@ -9,6 +9,7 @@ from heartline.commands import (
     cohort,
     days,
     db,
+    demo,
     detect,
     durations,
     features,
@@ -31,6 +32,7 @@ from heartline.commands.group import UserErrorGroup, make_app
 
 app = make_app(no_args_is_help=True, add_completion=False, cls=UserErrorGroup)
 app.add_typer(db.app, name="db")
+app.add_typer(demo.app, name="demo")
 app.add_typer(durations.app, name="durations")
 app.add_typer(features.app, name="features")
 app.command(name="days")(days.days)

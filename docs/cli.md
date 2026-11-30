@@ -55,6 +55,8 @@ The root reads `HEARTLINE_DB`, not the commands, so that `heartline --db a.duckd
 | `days` | yes | yes | yes | yes |
 | `db info` | yes |  |  | yes |
 | `db init` | yes |  |  |  |
+| `demo build` |  |  |  |  |
+| `demo snapshot` |  |  |  |  |
 | `detect evaluate` | yes |  | yes | yes |
 | `detect explain` |  |  |  |  |
 | `detect fit` | yes |  | yes |  |
@@ -84,6 +86,8 @@ The root reads `HEARTLINE_DB`, not the commands, so that `heartline --db a.duckd
 <!-- cli:end -->
 
 The four `detect` commands are the detector baseline. `detect evaluate` and `detect fit` take a Parquet table from `features export --runs` or, when none is named, every subject of `--db` (each labelled by its subject's label, `--labels FILE` to give them); `evaluate --model logistic|tree --folds K --features default|all --group subject|run_id --positive LABEL --seed N --shuffles N --no-importance --no-checks --out FILE` prints the held-out numbers with the six leakage checks beside them (Markdown, or the `heartline.evaluation/1` document with `--json`), and `fit --out MODEL.json` writes a model file. `detect score MODEL.json --subject S --threshold SECONDS --top N --limit N` gives every session of a subject the probability the model file assigns (`heartline.scores/1` with `--json`) and what moved it; `detect explain MODEL.json` writes the file in words and, like `verify`, opens no database. `evaluate` and `fit` need scikit-learn, the optional extra `detect`, and say how to install it with exit status 1 when it is missing; `score` and `explain` read the model file with the standard library and pydantic and run without it. Every output says that the baseline is trained on invented data (a placeholder) and the ones about a subject that a score is not a verdict.
+
+`demo build [--out DIR]` builds the static demo (a dashboard, a sample report and the documentation over synthetic data, [demo.md](demo.md)) into one folder, `build/demo` by default, and `demo snapshot --out DIR` writes the dashboard's `demo-data.js`; neither opens a database of yours or takes the shared options, and `demo build` runs from a checkout of the repository and refuses a folder that holds anything but an earlier build.
 
 `schema [NAME] [--list]` prints the JSON Schema of one document (`heartline schema days`) or lists them all with their major versions and sources (docs/schemas.md); it reads files packed with the program and opens no database.
 

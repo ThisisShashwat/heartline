@@ -1,0 +1,196 @@
+"""The whole static demo (T101, T103): the folder one command builds, and the browser tests that
+open it from disk. The build runs Sphinx, Vite and the snapshot, about three minutes, so the tests
+that need it are `slow` (docs/releasing.md runs them with `-m slow`); the checks of what it
+refuses and of the home page are not."""
+
+import os
+import re
+import shutil
+import subprocess
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+
+import pytest
+from typer.testing import CliRunner
+
+from heartline.cli import app
+from heartline.demo.site import MARKER, build_site, check_out, home_page
+
+WEB = Path(__file__).parents[2] / "web"
+ENV = {"PLAYWRIGHT_BROWSERS_PATH": "0", **os.environ}
+NO_BROWSER = "Executable doesn't exist"
+LAUNCH = (
+    "import { chromium } from '@playwright/test';"
+    "const browser = await chromium.launch(); await browser.close();"
+)
+runner = CliRunner()
+
+# --- what it refuses, and the home page ---------------------------------------------------------
+
+
+def test_it_builds_into_a_new_folder_an_empty_one_or_an_earlier_build(tmp_path):
+    check_out(tmp_path / "new")
+    check_out(tmp_path)
+    (tmp_path / MARKER).write_text("earlier", encoding="utf-8")
+    (tmp_path / "index.html").write_text("an earlier page", encoding="utf-8")
+    check_out(tmp_path)
+
+
+def test_it_refuses_a_folder_that_holds_something_else(tmp_path):
+    (tmp_path / "mine.txt").write_text("not a demo", encoding="utf-8")
+    with pytest.raises(ValueError, match="not an earlier demo build"):
+        check_out(tmp_path)
+    assert (tmp_path / "mine.txt").read_text(encoding="utf-8") == "not a demo"
+
+
+def test_it_refuses_a_file(tmp_path):
+    file = tmp_path / "file"
+    file.write_text("x", encoding="utf-8")
+    with pytest.raises(ValueError, match="is a file"):
+        check_out(file)
+
+
+def test_the_command_refuses_a_folder_that_holds_something_else_before_building(tmp_path):
+    (tmp_path / "mine.txt").write_text("x", encoding="utf-8")
+    result = runner.invoke(app, ["demo", "build", "--out", str(tmp_path)])
+    assert result.exit_code == 1
+    assert "not an earlier demo build" in result.output
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["mine.txt"]
+
+
+def test_the_commands_are_listed():
+    result = runner.invoke(app, ["demo", "--help"])
+    assert result.exit_code == 0
+    assert "build" in result.output
+    assert "snapshot" in result.output
+
+
+def test_the_home_page_links_three_files_beside_it_and_says_the_data_is_synthetic():
+    page = home_page()
+    assert re.findall(r'href="([^"]+)"', page) == [
+        "dashboard/index.html",
+        "report.html",
+        "docs/index.html",
+    ]
+    assert "synthetic" in page
+    assert "http" not in page
+
+
+# --- the built folder ---------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def site(tmp_path_factory):
+    out = tmp_path_factory.mktemp("site") / "demo"
+    build_site(out)
+    return out
+
+
+def attributes(page: str) -> list[tuple[str, str]]:
+    return re.findall(r'\b(href|src)="([^"]*)"', page)
+
+
+@pytest.mark.slow
+def test_the_folder_has_every_part(site):
+    for name in ("index.html", "report.html", "dashboard/index.html", "dashboard/demo-data.js"):
+        assert (site / name).is_file(), name
+    assert (site / "docs" / "index.html").is_file()
+    assert (site / ".nojekyll").is_file()
+    assert (site / MARKER).is_file()
+
+
+@pytest.mark.slow
+def test_every_link_and_script_of_the_pages_goes_to_a_file_of_the_folder(site):
+    pages = ["index.html", "report.html", "dashboard/index.html", "docs/index.html"]
+    for name in pages:
+        base = (site / name).parent
+        for attribute, target in attributes((site / name).read_text(encoding="utf-8")):
+            parts = urlsplit(target)
+            if parts.scheme in {"http", "https"}:  # a link out (Sphinx's footer), never a fetch
+                assert attribute == "href", f"{name}: {target} is fetched from outside"
+                continue
+            if target.startswith("#") or not target:
+                continue
+            path = unquote(parts.path)
+            assert not path.startswith("/"), f"{name}: {target} is absolute"
+            assert (base / path).exists(), f"{name}: {target} is not in the folder"
+
+
+@pytest.mark.slow
+def test_no_page_has_an_absolute_link_and_no_file_has_the_place_it_was_built_in(site):
+    here = {str(site), site.as_posix(), str(site.parent), site.parent.as_posix()}
+    for path in site.rglob("*"):
+        if not path.is_file() or path.suffix in {".png", ".ico", ".woff", ".woff2", ".map"}:
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        assert not [place for place in here if place in text], f"{path} names where it was built"
+        if path.suffix == ".html":
+            for _, target in attributes(text):
+                assert not re.match(r"(/[^/]|[A-Za-z]:[\\/]|file:)", target), f"{path}: {target}"
+
+
+@pytest.mark.slow
+def test_the_dashboard_is_one_classic_script_that_loads_the_snapshot_first(site):
+    page = (site / "dashboard" / "index.html").read_text(encoding="utf-8")
+    assert 'type="module"' not in page
+    assert "crossorigin" not in page
+    assert page.index("demo-data.js") < page.index("assets/index-")
+    snapshot = (site / "dashboard" / "demo-data.js").read_text(encoding="utf-8")
+    assert snapshot.startswith("window.HEARTLINE_DEMO={")
+    assert '"synthetic":true' in snapshot[:2000]
+
+
+@pytest.fixture(scope="module")
+def npm():
+    path, node = shutil.which("npm"), shutil.which("node")
+    if path is None or node is None:
+        pytest.skip("no npm and node on the path")
+    if not (WEB / "node_modules" / "@playwright" / "test").is_dir():
+        pytest.skip("Playwright is not installed: run `npm --prefix web install`")
+    probe = subprocess.run(
+        [node, "--input-type=module", "-e", LAUNCH],
+        cwd=WEB,
+        env=ENV,
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=120,
+    )
+    if probe.returncode != 0 and NO_BROWSER in probe.stdout + probe.stderr:
+        pytest.skip("no Chromium: run `npm --prefix web run e2e:install`")
+    return path
+
+
+def browse(npm: str, folder: Path, *files: str) -> subprocess.CompletedProcess:
+    """The `static` Playwright project over `folder`, opened from `file://` with no server."""
+    command = [npm, "run", "e2e", "--", "--project=static", *files]
+    env = {**ENV, "E2E_PROJECT": "static", "HEARTLINE_DEMO_DIR": str(folder)}
+    return subprocess.run(
+        command,
+        cwd=WEB,
+        env=env,
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=900,
+    )
+
+
+@pytest.mark.slow
+def test_every_page_renders_with_data_from_disk_with_no_server(npm, site):
+    result = browse(npm, site)
+    assert result.returncode == 0, (result.stdout + result.stderr)[-4000:]
+
+
+@pytest.mark.slow
+def test_a_snapshot_that_lacks_a_key_fails_the_browser_test(npm, site, tmp_path):
+    broken = tmp_path / "broken"
+    shutil.copytree(site, broken)
+    data = broken / "dashboard" / "demo-data.js"
+    text = data.read_text(encoding="utf-8")
+    key = '"/api/cohort/outliers?tz=UTC":'
+    assert key in text
+    data.write_text(text.replace(key, '"/api/cohort/outliers?tz=gone":'), encoding="utf-8")
+    result = browse(npm, broken, "demo.spec.ts")
+    assert result.returncode != 0
+    assert "cohort" in (result.stdout + result.stderr)
