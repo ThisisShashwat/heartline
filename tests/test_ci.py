@@ -50,7 +50,10 @@ def test_it_follows_the_github_workflow_schema():
 
 
 def test_the_jobs_are_the_ones_the_backlog_asks_for(workflow):
-    assert set(workflow["jobs"]) == {"lint", "frontend", "test", "wheel", "oracle"}
+    assert set(workflow["jobs"]) == {
+        *("lint", "frontend", "test", "wheel", "oracle"),
+        *("detect", "schemas", "accessibility", "demo"),
+    }
 
 
 def test_the_tests_run_on_linux_macos_and_windows(workflow):
@@ -211,3 +214,78 @@ class TestTheOracleJob:
 
     def test_only_this_job_has_the_database(self, workflow):
         assert [name for name, job in workflow["jobs"].items() if "services" in job] == ["oracle"]
+
+
+def pytest_targets(command: str) -> list[str]:
+    """The paths (and `path::test` ids) a `uv run pytest ...` line names."""
+    words = command.split()
+    return [w for w in words[words.index("pytest") + 1 :] if not w.startswith("-") and w != "slow"]
+
+
+def static_pattern() -> str:
+    """The Playwright project `static`'s file pattern, from the config."""
+    config = (ROOT / "web" / "playwright.config.ts").read_text(encoding="utf-8")
+    return re.search(r"const STATIC = /(.+)/;", config)[1]
+
+
+class TestTheJobsPhase2Added:
+    """The detector's extra, the schemas, the accessibility tests and the static demo (T094). Each
+    job names files and tests that have to exist, and the ones that matter are named here."""
+
+    def test_the_detector_job_installs_without_the_dev_group_and_without_the_extra_first(
+        self, workflow
+    ):
+        run = commands(workflow, "detect")
+        assert run[0] == "uv sync --locked --no-dev"
+        assert any("--extra detect" in c and c.startswith("uv sync") for c in run)
+        assert "detect" in PYPROJECT["project"]["optional-dependencies"]
+
+    def test_the_message_it_looks_for_is_the_one_a_missing_extra_gives(self, workflow):
+        step = next(s for s in steps(workflow, "detect") if "grep -F" in s.get("run", ""))
+        wanted = re.search(r'grep -F "([^"]+)"', step["run"])[1]
+        source = (ROOT / "src" / "heartline" / "detect" / "__init__.py").read_text(encoding="utf-8")
+        assert wanted in source
+        assert "heartline detect fit" in step["run"]
+
+    def test_every_extra_it_runs_with_exists(self, workflow):
+        used = set()
+        for command in commands(workflow):
+            used |= set(re.findall(r"--extra (\w+)", command))
+        assert used == {"detect"}
+
+    def test_the_schema_job_runs_test_files_that_exist(self, workflow):
+        (command,) = [c for c in commands(workflow, "schemas") if "pytest" in c]
+        targets = pytest_targets(command)
+        assert "tests/test_schema_files.py" in targets
+        assert all((ROOT / target).is_file() for target in targets)
+
+    def test_the_accessibility_job_runs_the_tests_that_hold_axe(self, workflow):
+        (command,) = [c for c in commands(workflow, "accessibility") if "pytest" in c]
+        targets = pytest_targets(command)
+        assert "tests/report/test_browser.py" in targets
+        for target in targets:
+            path, _, test = target.partition("::")
+            assert (ROOT / path).is_file()
+            if test:
+                assert f"def {test}(" in (ROOT / path).read_text(encoding="utf-8")
+        # The first test runs the Playwright project `pages`, which holds the dashboard's axe.
+        browser = (ROOT / "tests" / "web" / "test_browser.py").read_text(encoding="utf-8")
+        assert 'run_project(npm, "pages")' in browser
+        assert not re.search(static_pattern(), "a11y.spec.ts")
+        assert (ROOT / "web" / "e2e" / "a11y.spec.ts").is_file()
+
+    def test_the_demo_job_runs_the_slow_tests_that_open_the_built_site(self, workflow):
+        (command,) = [c for c in commands(workflow, "demo") if "pytest" in c]
+        assert pytest_targets(command) == ["tests/demo/test_site.py"]
+        assert "-m slow" in command
+        source = (ROOT / "tests" / "demo" / "test_site.py").read_text(encoding="utf-8")
+        assert "pytest.mark.slow" in source
+        # The project `static` has the axe tests over the demo's dashboard.
+        assert re.search(static_pattern(), "a11y.static.spec.ts")
+        assert (ROOT / "web" / "e2e" / "a11y.static.spec.ts").is_file()
+
+    def test_the_jobs_that_open_a_browser_install_chromium_and_its_system_libraries(self, workflow):
+        for job in ("accessibility", "demo"):
+            run = commands(workflow, job)
+            assert "npm --prefix web exec -- playwright install-deps chromium" in run
+            assert "npm --prefix web run e2e:install" in run

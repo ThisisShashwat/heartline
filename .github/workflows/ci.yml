@@ -131,3 +131,82 @@ jobs:
           enable-cache: true
       - run: uv sync --locked --group oracle
       - run: uv run pytest tests/oracle -v
+
+  detect:
+    name: The detector's extra, installed and not
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      # Neither the dev group nor the extra: what a user who only counts hours installs.
+      - run: uv sync --locked --no-dev
+      - name: Fitting without scikit-learn says how to install the extra
+        run: |
+          if uv run --no-dev heartline detect fit --out model.json 2> error.txt; then exit 1; fi
+          grep -F "uv sync --extra detect" error.txt
+      - run: uv sync --locked --no-dev --extra detect
+      - run: uv run --no-dev --extra detect python -c "import heartline.detect"
+      - run: uv run --no-dev --extra detect heartline detect fit --help
+
+  schemas:
+    name: The schema files and the OpenAPI file
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      # The committed files equal what the models give, every document the docs show validates, and a
+      # key lost or retyped since the release's frozen copy (tests/schema_baseline, once it exists)
+      # needs a new major version.
+      - run: uv run pytest tests/test_schemas.py tests/test_schema_files.py tests/web/test_openapi_file.py -n0
+
+  accessibility:
+    name: Accessibility with axe, in a browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm --prefix web ci
+      - run: npm --prefix web run build
+      - run: npm --prefix web exec -- playwright install-deps chromium
+      - run: npm --prefix web run e2e:install
+      - run: uv sync --locked
+      # The dashboard in both themes and with the keyboard, then the report and the cohort index.
+      - run: uv run pytest tests/web/test_browser.py::test_the_pages_work_in_a_browser tests/report/test_browser.py -n0
+
+  demo:
+    name: The static demo, built and opened in a browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm --prefix web ci
+      - run: npm --prefix web exec -- playwright install-deps chromium
+      - run: npm --prefix web run e2e:install
+      - run: uv sync --locked
+      # Builds the whole site into a temporary folder, then runs the Playwright project `static`
+      # (the dashboard, the report and the documentation from file://, axe over the dashboard)
+      # over it. About 8 minutes.
+      - run: uv run pytest tests/demo/test_site.py -m slow -n0
