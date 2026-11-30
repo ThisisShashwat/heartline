@@ -1,5 +1,6 @@
 import json
 
+import duckdb
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
@@ -11,7 +12,7 @@ from heartline.durations.hackatime import Hackatime
 from heartline.store import subject_copy
 from heartline.store.imports import create_import
 from heartline.store.insert import MODEL_COLUMNS, BatchResult, insert_batch
-from heartline.store.subject_copy import SOURCE_FORMAT, Copied, copy_project
+from heartline.store.subject_copy import SOURCE_FORMAT, Copied, copy_project, copy_rows
 
 COLUMNS = ", ".join(MODEL_COLUMNS)
 
@@ -201,6 +202,106 @@ class TestTheImportRow:
         result = copy_project(source, "me", "alpha-only", "alpha")
         assert isinstance(result, Copied)
         assert result.read == result.inserted + result.duplicate
+
+
+@pytest.fixture
+def tools(migrated, import_id):
+    """Subject `me`: four rows by tool, one with a `lineno`, one with no editor and one with no
+    project, so that a condition on any column, a list and a NULL each have a row to pick."""
+    rows = [
+        heartbeat(time=EPOCH + 10, entity="/a", editor="vscode", lineno=3, project="alpha"),
+        heartbeat(time=EPOCH + 20, entity="/b", editor="vscode", project="beta"),
+        heartbeat(time=EPOCH + 30, entity="/c", editor=None, project="alpha"),
+        heartbeat(time=EPOCH + 40, entity="/d", editor="claude-code", project=None),
+    ]
+    insert_batch(migrated, import_id, "me", rows)
+    return migrated
+
+
+def entities(con, subject):
+    rows = con.execute(
+        "SELECT entity FROM heartbeats WHERE subject = ? ORDER BY time", [subject]
+    ).fetchall()
+    return [entity for (entity,) in rows]
+
+
+class TestCopyRows:
+    """`copy_rows` takes any condition on the stored columns; `copy_project` is its project case."""
+
+    def test_a_condition_on_two_columns_with_a_parameter(self, tools):
+        where = "editor = $editor AND lineno IS NOT NULL"
+        result = copy_rows(tools, "me", "typed", where, {"editor": "vscode"}, {})
+        assert (result.read, result.inserted, result.duplicate) == (1, 1, 0)
+        assert entities(tools, "typed") == ["/a"]
+
+    def test_a_null_can_be_picked(self, tools):
+        copy_rows(tools, "me", "bare", "project IS NULL", {}, {})
+        assert entities(tools, "bare") == ["/d"]
+
+    def test_a_list_parameter(self, tools):
+        where = "coalesce(list_contains($editors, editor), false)"
+        copy_rows(tools, "me", "named", where, {"editors": ["vscode", "claude-code"]}, {})
+        assert entities(tools, "named") == ["/a", "/b", "/d"]
+
+    def test_two_conditions_that_split_the_rows_leave_none_out_and_none_twice(self, tools):
+        first = copy_rows(tools, "me", "left", "project = $p", {"p": "alpha"}, {})
+        second = copy_rows(tools, "me", "right", "project IS DISTINCT FROM $p", {"p": "alpha"}, {})
+        assert (first.inserted, second.inserted) == (2, 2)
+        assert sorted(entities(tools, "left") + entities(tools, "right")) == entities(tools, "me")
+
+    def test_an_or_in_the_condition_stays_inside_the_source(self, tools, import_id):
+        stranger = heartbeat(time=EPOCH + 50, entity="/z", editor="gemini", project=None)
+        insert_batch(tools, import_id, "other", [stranger])
+        copy_rows(tools, "me", "either", "editor = 'vscode' OR project IS NULL", {}, {})
+        assert entities(tools, "either") == ["/a", "/b", "/d"]
+
+    def test_the_source_keeps_all_of_its_rows(self, tools):
+        before = rows_of(tools, "me")
+        copy_rows(tools, "me", "named", "editor = 'vscode'", {}, {})
+        assert rows_of(tools, "me") == before
+
+    def test_the_copy_of_a_project_is_the_copy_of_its_condition(self, source):
+        copy_project(source, "me", "by-project", "alpha")
+        copy_rows(source, "me", "by-rows", "project = $p", {"p": "alpha"}, {})
+        assert rows_of(source, "by-project") == rows_of(source, "by-rows")
+
+    def test_a_second_copy_adds_nothing(self, tools):
+        copy_rows(tools, "me", "vs", "editor = 'vscode'", {}, {})
+        second = copy_rows(tools, "me", "vs", "editor = 'vscode'", {}, {})
+        assert (second.read, second.inserted, second.duplicate) == (2, 0, 2)
+
+    def test_the_meta_is_what_the_caller_gave(self, tools):
+        meta = {"copied_from": {"subject": "me", "set": "vs"}}
+        result = copy_rows(tools, "me", "vs", "editor = 'vscode'", {}, meta)
+        (stored,) = tools.execute(
+            "SELECT meta FROM imports WHERE id = ?", [result.import_id]
+        ).fetchone()
+        assert json.loads(stored) == meta
+
+    def test_an_empty_copy_names_the_condition(self, tools):
+        with pytest.raises(ValueError, match=r"has no heartbeats where editor = 'emacs'"):
+            copy_rows(tools, "me", "x", "editor = 'emacs'", {}, {})
+
+    def test_an_empty_copy_says_what_the_caller_said(self, tools):
+        with pytest.raises(ValueError, match="subject 'me' has no heartbeats for set 'emacs'"):
+            copy_rows(tools, "me", "x", "editor = 'emacs'", {}, {}, "for set 'emacs'")
+
+    def test_a_parameter_the_statement_binds_itself_is_refused(self, tools):
+        for name in ("source", "subject", "import_id", "time_low", "time_high"):
+            with pytest.raises(ValueError, match=f"'{name}'"):
+                copy_rows(tools, "me", "x", f"project = ${name}", {name: "alpha"}, {})
+        assert entities(tools, "x") == []
+
+    def test_the_same_subject_twice(self, tools):
+        with pytest.raises(ValueError, match="both 'me'"):
+            copy_rows(tools, "me", "me", "TRUE", {}, {})
+
+    def test_a_condition_that_is_not_sql_leaves_nothing_behind(self, tools):
+        imports = tools.execute("SELECT count(*) FROM imports").fetchone()
+        with pytest.raises(duckdb.Error):
+            copy_rows(tools, "me", "x", "no_such_column = 1", {}, {})
+        assert tools.execute("SELECT count(*) FROM imports").fetchone() == imports
+        assert entities(tools, "x") == []
 
 
 def credit(con, subject):
