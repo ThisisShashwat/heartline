@@ -88,9 +88,15 @@ def table_calls(monkeypatch):
     """Replaces the library's table with `handmade([1, 2, 3])`, and records what it was asked."""
     calls = []
 
-    def fake(con, params, features=None, labels=None, threshold_s=900.0, overrides=None):
+    def fake(con, params, features=None, labels=None, threshold_s=900.0, overrides=None, workers=1):
         calls.append(
-            {"params": params, "labels": labels, "threshold_s": threshold_s, "overrides": overrides}
+            {
+                "params": params,
+                "labels": labels,
+                "threshold_s": threshold_s,
+                "overrides": overrides,
+                "workers": workers,
+            }
         )
         return handmade([1, 2, 3])
 
@@ -101,6 +107,11 @@ def table_calls(monkeypatch):
 class TestTable:
     def test_json_is_the_library_table(self, small, library):
         result = invoke("cohort", "table", "--json", db=small)
+        assert result.exit_code == 0, result.output
+        assert close(json.loads(result.output), json.loads(render_json(library[0])))
+
+    def test_json_with_workers_is_the_same_table(self, small, library):
+        result = invoke("cohort", "table", "--json", "--workers", "3", db=small)
         assert result.exit_code == 0, result.output
         assert close(json.loads(result.output), json.loads(render_json(library[0])))
 
@@ -152,6 +163,23 @@ class TestOptionsReachTheLibrary:
         params = call["params"]
         assert (params.tz, params.window, params.scope) == ("UTC", None, "all")
         assert (call["labels"], call["threshold_s"], call["overrides"]) == (None, 900.0, {})
+        assert call["workers"] == 1
+
+    def test_workers_reach_the_table_and_the_evidence(self, small, table_calls, evidence_calls):
+        assert invoke("cohort", "table", "--workers", "4", db=small).exit_code == 0
+        assert invoke("cohort", "outliers", "--workers", "3", db=small).exit_code == 0
+        assert invoke("cohort", "flags", "--workers", "2", db=small).exit_code == 0
+        assert [call["workers"] for call in table_calls] == [4, 3]
+        assert [call["workers"] for call in evidence_calls] == [2]
+
+    @pytest.mark.parametrize("workers", ["0", "-2", "1.5", "many"])
+    def test_workers_that_are_not_a_whole_number_of_at_least_one_are_a_usage_error(
+        self, small, table_calls, evidence_calls, workers
+    ):
+        for command in ("table", "outliers", "flags"):
+            assert invoke("cohort", command, "--workers", workers, db=small).exit_code == 2
+        assert table_calls == []
+        assert evidence_calls == []
 
     def test_zone_scope_and_window(self, small, table_calls):
         args = ["--tz", "Asia/Kolkata", "--scope", "coding_only"]
@@ -397,8 +425,19 @@ def evidence_by_hand() -> EvidenceTable:
 def evidence_calls(monkeypatch):
     calls = []
 
-    def fake(con, params, flag_ids=None, labels=None, threshold_s=900.0, overrides=None, sort=None):
-        calls.append({"flags": flag_ids, "sort": sort, "threshold_s": threshold_s})
+    def fake(
+        con,
+        params,
+        flag_ids=None,
+        labels=None,
+        threshold_s=900.0,
+        overrides=None,
+        sort=None,
+        workers=1,
+    ):
+        calls.append(
+            {"flags": flag_ids, "sort": sort, "threshold_s": threshold_s, "workers": workers}
+        )
         return replace(evidence_by_hand(), sort=sort)
 
     monkeypatch.setattr("heartline.commands.cohort.build_evidence_table", fake)
@@ -408,6 +447,12 @@ def evidence_calls(monkeypatch):
 class TestFlags:
     def test_json_is_the_librarys(self, small, library):
         result = invoke("cohort", "flags", "--json", db=small)
+        assert result.exit_code == 0, result.output
+        expected = json.loads(json.dumps(evidence_dict(library[1])))
+        assert close(json.loads(result.output), expected)
+
+    def test_json_with_workers_is_the_same_evidence(self, small, library):
+        result = invoke("cohort", "flags", "--json", "--workers", "3", db=small)
         assert result.exit_code == 0, result.output
         expected = json.loads(json.dumps(evidence_dict(library[1])))
         assert close(json.loads(result.output), expected)
@@ -439,7 +484,9 @@ class TestFlags:
     def test_sort_and_flags_reach_the_library(self, small, evidence_calls):
         args = ["--flag", "a", "--flag", "b", "--sort", "a", "--threshold", "600"]
         assert invoke("cohort", "flags", *args, db=small).exit_code == 0
-        assert evidence_calls == [{"flags": ["a", "b"], "sort": "a", "threshold_s": 600.0}]
+        assert evidence_calls == [
+            {"flags": ["a", "b"], "sort": "a", "threshold_s": 600.0, "workers": 1}
+        ]
 
     @pytest.mark.parametrize(
         ("sort", "said"),

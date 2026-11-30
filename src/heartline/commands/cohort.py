@@ -81,6 +81,14 @@ ConfigOption = Annotated[
     ),
 ]
 JsonOption = Annotated[bool, typer.Option("--json", help="Print JSON, every subject.")]
+WorkersOption = Annotated[
+    int,
+    typer.Option(
+        min=1,
+        help="Subjects to read at once, each on a cursor of its own. 1 reads them one after "
+        "another. The result is the same whatever this is, and more finish sooner.",
+    ),
+]
 
 app = make_app(
     help="The subjects of a database side by side: a row each, who stands out, where the flags "
@@ -137,20 +145,28 @@ def table_command(
     overwrite: Annotated[
         bool, typer.Option("--overwrite", help="Replace --out when it exists.")
     ] = False,
+    workers: WorkersOption = 1,
     as_json: JsonOption = False,
     db: DbOption = DEFAULT_DB,
 ) -> None:
     """One row per subject: heartbeats, days, sessions, what each engine credits and, in --json
     and --out, the median and 90th percentile of every feature and where each flag found evidence.
 
-    Each subject costs about a second or more, so a database of 200 subjects takes minutes.
+    Each subject costs about a second or more, so a database of 200 subjects takes minutes;
+    --workers 4 reads four at once.
     """
     if out is not None:
         check_target(out, overwrite)
     setup = _setup(tz, scope, since, until, threshold, config)
     with open_readonly(db) as con:
         result = build_cohort_table(
-            con, setup.params, None, _labels(con, labels), setup.threshold_s, setup.overrides
+            con,
+            setup.params,
+            None,
+            _labels(con, labels),
+            setup.threshold_s,
+            setup.overrides,
+            workers,
         )
     if out is not None:
         write_file(result, out, overwrite)
@@ -237,6 +253,7 @@ def outliers_command(
     until: UntilOption = None,
     threshold: ThresholdOption = None,
     config: ConfigOption = None,
+    workers: WorkersOption = 1,
     as_json: JsonOption = False,
     db: DbOption = DEFAULT_DB,
 ) -> None:
@@ -245,14 +262,20 @@ def outliers_command(
     An outlier is unusual compared with this cohort and says nothing about why. A cohort of one
     subject has none, and fewer than 8 subjects say nothing about what is usual: the spread of each
     column is shown and no outlier is reported. Each subject costs about a second or more, so a
-    database of 200 subjects takes minutes.
+    database of 200 subjects takes minutes; --workers 4 reads four at once.
     """
     check_request(z_limit, column)
     setup = _setup(tz, scope, since, until, threshold, config)
     with open_readonly(db) as con:
         refuse_a_cohort_of_fewer_than_two(subjects(con))
         result = build_cohort_table(
-            con, setup.params, None, _labels(con, labels), setup.threshold_s, setup.overrides
+            con,
+            setup.params,
+            None,
+            _labels(con, labels),
+            setup.threshold_s,
+            setup.overrides,
+            workers,
         )
     found = find_outliers(result, z_limit, column)
     if as_json:
@@ -341,6 +364,7 @@ def flags_command(
             min=1, help="Subjects with evidence to show. All when left out. --json has all."
         ),
     ] = None,
+    workers: WorkersOption = 1,
     as_json: JsonOption = False,
     db: DbOption = DEFAULT_DB,
 ) -> None:
@@ -348,7 +372,7 @@ def flags_command(
 
     A flag is evidence with innocent explanations beside it. No column combines two flags and no
     order ranks the subjects: --sort takes one flag id or one column. Each subject costs about a
-    second or more, so a database of 200 subjects takes minutes.
+    second or more, so a database of 200 subjects takes minutes; --workers 4 reads four at once.
     """
     setup = _setup(tz, scope, since, until, threshold, config)
     with open_readonly(db) as con:
@@ -360,6 +384,7 @@ def flags_command(
             setup.threshold_s,
             setup.overrides,
             sort,
+            workers,
         )
     if as_json:
         print_json(evidence_as_dict(result))
