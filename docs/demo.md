@@ -4,8 +4,34 @@ A site with no server behind it: the dashboard, a sample report and this documen
 **synthetic data** that nothing real went into. It opens from disk (`file://`) or from any static
 host, GitHub Pages included. Every page of it says the data is synthetic.
 
-This page says how it is made. Run it with `uv run heartline demo build` (the rest of this page is
-filled in as each part is built).
+This page says how it is made. Build it with `uv run heartline demo build` and open
+`build/demo/index.html`.
+
+## What is in the folder
+
+```text
+build/demo/
+  index.html          the home page: the banner, and a link to each of the three below
+  report.html         the sample report (relative link back to index.html)
+  dashboard/          index.html, one script in assets/, and demo-data.js, the snapshot
+  docs/               the Sphinx site of docs/ (the documentation, strictly built)
+  .nojekyll           so a host that runs Jekyll leaves the folders that start with `_` alone
+  .heartline-demo     the marker that says this folder is a demo build
+```
+
+Every link is relative, so the folder opens from disk and from any sub-path. **`heartline demo build
+[--out DIR]` refuses a folder that is not new, empty or an earlier build** (the marker), because the
+dashboard's build clears its own folder first. It runs from a checkout (it needs `docs/`, `web/`,
+`npm` and the default `uv sync` groups) and takes about three minutes; `heartline demo snapshot --out
+DIR` writes only `demo-data.js`. Nothing is published or uploaded.
+
+## Publishing it
+
+`.github/workflows/pages.yml` builds the folder on a push to `main` and deploys it with GitHub's
+Pages actions. It has never run, because there is no repository yet; the settings to change and the
+things to check first are in [releasing.md](releasing.md#the-demo-site). **Read the documentation
+pages before you publish**: the site's docs are the repository's `docs/` as it stands, internal logs
+included.
 
 ## The data
 
@@ -69,3 +95,34 @@ link is the only one that leaves the page, and that it says in its first lines t
 `tests/demo/test_snapshot.py` holds it: every path the front end gets has an answer, the constants
 (the point limit, the evidence limit, the five columns, the three tolerances) are the front end's,
 and every view of every subject has its requests.
+
+## Testing the site
+
+`tests/demo/test_site.py` has fast checks (what the build refuses, the home page's three links) and
+`slow` ones that build the whole site into a temporary folder (`uv run pytest tests/demo/test_site.py
+-m slow -n0`, about five minutes; the release checklist runs them): every part is there, every link
+and script goes to a file of the folder, no page has a root-absolute link or a link to where it was
+built, and the dashboard is one classic script that loads the snapshot first.
+
+The browser tests (`web/e2e/demo.spec.ts` and `site.spec.ts`, the Playwright project `static`) open
+the built folder from `file://` with **no server behind it**: the home page and its three links, the
+documentation's home page and another page, the sample report's headline and its link back, and each
+view of the dashboard (overview, runs, cohort) with data and the banner. Each test records every
+request the page makes and fails when one is not to a file, and fails on any script error or
+console error, which is what a request the snapshot lacks is. A test deletes no key and breaks
+nothing of the real build: it copies the built site, renames one key of the copy's snapshot, and
+checks that the browser test then fails.
+
+## What the demo cannot do
+
+- **Nothing it shows is real.** The subjects, their projects and files, the runs and the "predicted"
+  subject are generated or invented, and every page says so.
+- **It answers a fixed set of questions** made in advance (the snapshot's keys, plus a zoomed window
+  cut from the whole one). Another pair of subjects in the runs view, a time window that is not a
+  zoom, or any parameter the dashboard does not offer has no answer; the page says so in a sentence.
+  Run `heartline serve` on a database of your own for everything.
+- **Zooming a subject with more than 5,000 heartbeats stays in buckets** (the autonomous subjects have
+  about 16,000 over three days), where a server would draw each heartbeat and the gaps once the
+  window holds 5,000 or fewer. The prompted and human subjects zoom as the real dashboard does.
+- **The days are UTC days** whatever zone the viewer is in.
+- **The documentation is the repository's as it is**, internal logs included (see Publishing it).

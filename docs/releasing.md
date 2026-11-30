@@ -77,7 +77,7 @@ The suite runs in parallel and has two Hypothesis profiles (T096, run 028). Whic
 | `uv run pytest` | 20 (`default`) | one per physical core | every day, before each commit |
 | `uv run pytest -n0 path::test -x` | 20 | one | a single test, `-k`, a debugger |
 | `uv run pytest --cov --hypothesis-profile=ci` | 200, derandomised (`ci`) | one per physical core | the release checklist; CI runs it with `HYPOTHESIS_PROFILE=ci` |
-| `uv run pytest -m slow -n0` | 20 | one | the benchmarks, which are never part of the gate and write big files to `.tmp/` |
+| `uv run pytest -m slow -n0` | 20 | one | the benchmarks, which are never part of the gate and write big files to `.tmp/`, and the demo site's build and browser tests (`tests/demo/test_site.py`, about 5 minutes) |
 
 - **Same tests everywhere.** Both profiles collect the same tests; only how hard a property tries
   differs. A property that names its own count (`tests/budget.py`: `examples(25)`) runs 25 under `ci`
@@ -130,6 +130,31 @@ Before a release, run by hand what the list says is run by hand:
   machine with nothing of ours on it.
 - `heartline verify` against a listing from a real Hackatime, and an import of a real export, if you
   have them (the Parked item "First contact with real exports").
+
+## The demo site
+
+A static site over synthetic data: the dashboard, a sample report and the documentation ([demo.md](demo.md)).
+
+- **Build it locally:** `uv run heartline demo build` writes `build/demo` (gitignored, about 3 minutes; it
+  needs `npm --prefix web install` and the default `uv sync` groups). Open `build/demo/index.html` from disk,
+  or serve the folder with any static server. `uv run heartline demo build --out DIR` builds elsewhere; it
+  refuses a folder that holds anything but an earlier build.
+- **Test it:** `uv run pytest tests/demo/test_site.py -m slow -n0` builds it into a temporary folder and opens
+  every page in Chromium from `file://` with no server (`web/e2e/demo.spec.ts` and `site.spec.ts`, the
+  Playwright project `static`; `HEARTLINE_DEMO_DIR` names the folder when you run them by hand with
+  `npm --prefix web run e2e -- --project=static`).
+- **Publish it, as the author, once there is a GitHub repository:** push to `main`, then in the repository's
+  Settings, Pages, set **Source to GitHub Actions**. `.github/workflows/pages.yml` then builds and deploys
+  on each push to `main` (and from the Actions tab by hand). It has never run: the actions' versions
+  (`upload-pages-artifact@v5`, `deploy-pages@v5`) came from search results on 2026-11-30 and should be
+  checked against their release pages, and the first run needs reading like CI's. The site is at
+  `https://<user>.github.io/<repository>/`; every link in it is relative, so the sub-path works.
+- **Read the docs pages before you publish.** The demo's data is synthetic, but its documentation is the
+  repository's `docs/` as it is, which includes the internal logs (`worklog.md`, `backlog.md`,
+  `scheduling.md`, `export-check.md`, `transcript-check.md`). They name this repository's
+  purpose, the layout of the author's machine (`F:\Codes\heartline`, `E:\data`) and the aggregates of a real
+  export. Nothing in them is a row of real data, but whether they belong on a public site is the author's
+  decision, and the workflow publishes them as they stand.
 
 ## Publishing
 
