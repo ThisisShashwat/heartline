@@ -93,6 +93,7 @@ type = "layers"
 layers = [
     "heartline.cli",
     "heartline.commands",
+    "heartline.demo",
     "heartline.web",
     "heartline.report",
     "heartline.cohort | heartline.detect",
@@ -110,6 +111,7 @@ layers = [
 name = "Only the command layer imports the detector"
 type = "forbidden"
 source_modules = [
+    "heartline.demo",
     "heartline.web",
     "heartline.report",
     "heartline.cohort",
@@ -136,6 +138,7 @@ source_modules = ["heartline.scoring", "heartline.schemas"]
 forbidden_modules = [
     "heartline.cli",
     "heartline.commands",
+    "heartline.demo",
     "heartline.web",
     "heartline.report",
     "heartline.cohort",
@@ -161,6 +164,7 @@ source_modules = ["heartline.privacy"]
 forbidden_modules = [
     "heartline.cli",
     "heartline.commands",
+    "heartline.demo",
     "heartline.web",
     "heartline.report",
     "heartline.cohort",
@@ -183,6 +187,7 @@ source_modules = ["heartline.synth"]
 forbidden_modules = [
     "heartline.cli",
     "heartline.commands",
+    "heartline.demo",
     "heartline.web",
     "heartline.report",
     "heartline.cohort",

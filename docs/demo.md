@@ -1,0 +1,53 @@
+# The static demo
+
+A site with no server behind it: the dashboard, a sample report and this documentation, over
+**synthetic data** that nothing real went into. It opens from disk (`file://`) or from any static
+host, GitHub Pages included. Every page of it says the data is synthetic.
+
+This page says how it is made. Run it with `uv run heartline demo build` (the rest of this page is
+filled in as each part is built).
+
+## The data
+
+`heartline.demo.database` makes the database the demo is built from:
+
+- **Twelve subjects**, `human-1` to `human-4`, `autonomous-1` to `autonomous-4` and `prompted-1` to
+  `prompted-4`, three days each, written by [`heartline synth`](synthetic.md) and stored by the real
+  importer. They are what the cohort page lists.
+- **`run-observed`**, a thirteenth synthetic subject (the `autonomous` profile, seed 5), and three
+  invented saved runs in its days, so that the runs view has rows.
+- **`run-predicted`**, which stands in for what `heartline transcripts predict` would make of
+  `run-observed`: nine in ten of its heartbeats a few seconds off, and six that were not there. It is
+  invented here and is not a prediction from any transcript; the demo has no transcript.
+
+Every import is `source_format = synthetic`, and a test checks that every subject name and every
+file entity says so. Nothing is read from a real file.
+
+## The snapshot
+
+A page opened from `file://` cannot `fetch` a file, so the dashboard's answers are one script,
+`demo-data.js`, that sets `window.HEARTLINE_DEMO` before the dashboard starts:
+
+```text
+window.HEARTLINE_DEMO={"_meta":{...},"/api/health":{...},"/api/subjects":{...}, ...};
+```
+
+`heartline.demo.snapshot` asks the API (the real app over the demo database, called in process with
+FastAPI's `TestClient`, no server) every question the dashboard can ask and keeps the answers. A key
+is the path, then `?` and the query's `name=value` pairs in code point order, one pair for each item
+of a list, nothing left encoded (`/api/durations?engine=hackatime&group_by=project&subject=human-1&tz=UTC`).
+A whole number has no `.0`. The dashboard builds the same key.
+
+What the snapshot holds, for each subject: its summary, its credit per day, its credit by each of
+five columns under each of three engines, its sessions, its whole window of heartbeats (as points
+when there are at most 5,000, as buckets otherwise), and the flags and features of every session.
+Then the cohort table in each of its orders, its outliers and flag evidence, and the runs view at
+each of its three tolerances for `run-observed` against `run-predicted`.
+
+`_meta` says `"synthetic": true`, what made the data, the time zone (the demo's days are UTC days
+whatever the viewer's zone is) and the number of requests. The snapshot is about 6 MB for the twelve
+subjects, and a request the dashboard makes that is not in it is answered with a sentence that says so.
+
+`tests/demo/test_snapshot.py` holds it: every path the front end gets has an answer, the constants
+(the point limit, the evidence limit, the five columns, the three tolerances) are the front end's,
+and every view of every subject has its requests.

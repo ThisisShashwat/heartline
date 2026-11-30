@@ -45,6 +45,8 @@ Read these in order to get caught up:
 
 32. [schemas.md](schemas.md): the `schema` string every JSON output and API answer starts with, the table of names (held to the registry by a test), `heartline schema`, and the compatibility rule: a new optional key keeps the major version, a removed, renamed or retyped key bumps it. Written by T091, with T090.
 
+33. [demo.md](demo.md): the static demo: a dashboard, a sample report and this documentation over synthetic data, in one folder that opens from disk or from GitHub Pages. The data, the snapshot the dashboard reads in place of `/api`, how it is built, and what it cannot do. Written by T098, extended by T099 to T103.
+
 The documentation site is built from this folder with `uv run sphinx-build -W --keep-going -b html docs site` (T063, decisions.md). `index.md` is its home page and holds the table of contents; this file is the same list in reading order, for GitHub, and a test fails when a page is in neither.
 
 Ground truth for the dataset:

@@ -48,6 +48,7 @@ robustness
 synthetic
 transcripts
 web
+demo
 ```
 
 ```{toctree}
