@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 
 import typer
 from pydantic import BaseModel
+from pydantic_core import to_jsonable_python
 from rich.console import Console
 from rich.table import Table
 from rich.text import Text
@@ -58,7 +59,7 @@ def emit_json(model: type[BaseModel], data: dict, rows: str | None = None) -> No
     as the first key and the numbers exactly as the library made them. A command whose output is a
     list gives it as `data` with `rows` naming the key it goes under: a list cannot carry a
     `schema` key, so it is wrapped (decisions.md, T090)."""
-    document = json.loads(json.dumps({rows: data} if rows else data, default=str))
+    document = to_jsonable_python({rows: data} if rows else data, fallback=str)
     model.model_validate(document)
     schema = model.model_fields["schema_"].default
     typer.echo(json.dumps({"schema": schema, **document}, indent=2))
