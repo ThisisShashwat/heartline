@@ -36,11 +36,13 @@ def test_default_hypothesis_profile_is_the_light_one_for_everyday_runs():
 
 
 def test_temp_files_land_in_the_repository_tmp_folder(tmp_path):
-    root = Path(__file__).parents[1] / ".tmp"
-    assert Path(tempfile.gettempdir()) == root
-    assert root in tmp_path.parents
+    # `.tmp` may be a junction or a symlink to another drive (run 031 moved it to E:), so both
+    # sides are resolved: what matters is that the temp files go where the repository's folder is.
+    root = (Path(__file__).parents[1] / ".tmp").resolve()
+    assert Path(tempfile.gettempdir()).resolve() == root
+    assert root in tmp_path.resolve().parents
     with tempfile.TemporaryDirectory() as folder:
-        assert root in Path(folder).parents
+        assert root in Path(folder).resolve().parents
 
 
 def test_pytest_keeps_a_temp_directory_only_for_a_failed_test(request):
