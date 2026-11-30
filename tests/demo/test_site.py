@@ -58,6 +58,30 @@ def test_the_command_refuses_a_folder_that_holds_something_else_before_building(
     assert sorted(p.name for p in tmp_path.iterdir()) == ["mine.txt"]
 
 
+def test_a_relative_folder_is_built_into_where_it_says_and_not_beside_the_front_end(
+    tmp_path, monkeypatch
+):
+    """Vite reads a relative `--outDir` from `web/`, so the default `build/demo` once built the
+    dashboard into `web/build/demo` and left the demo with last time's. Each tool is replaced by a
+    recorder: what matters is the folder each one is handed."""
+    from heartline.demo import site
+
+    given = {}
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(site, "build_database", lambda db, work: None)
+    monkeypatch.setattr(site, "build_dashboard", lambda target: given.update(dashboard=target))
+    monkeypatch.setattr(site, "write_snapshot", lambda db, target: given.update(snapshot=target))
+    monkeypatch.setattr(site, "write_sample", lambda db, out: given.update(sample=out))
+    monkeypatch.setattr(site, "build_docs", lambda target, cache: given.update(docs=target))
+    home = build_site(Path("build") / "demo")
+    folder = (tmp_path / "build" / "demo").resolve()
+    assert home == folder / "index.html"
+    assert given["dashboard"] == given["snapshot"] == folder / "dashboard"
+    assert given["sample"] == folder
+    assert all(Path(path).is_absolute() for path in given.values())
+    assert (folder / MARKER).is_file()
+
+
 def test_the_commands_are_listed():
     result = runner.invoke(app, ["demo", "--help"])
     assert result.exit_code == 0

@@ -122,7 +122,10 @@ def build_docs(target: Path, cache: Path) -> None:
 
 
 def build_site(out: Path) -> Path:
-    """Build the demo into the folder `out` (made when it is missing) and return its home page."""
+    """Build the demo into the folder `out` (made when it is missing) and return its home page.
+    `out` is made absolute first: Vite reads a relative `--outDir` from `web/`, not from where the
+    command was run, so `build/demo` (the default) put the dashboard in `web/build/demo`."""
+    out = out.resolve()
     check_out(out)
     check_checkout()
     out.mkdir(parents=True, exist_ok=True)
