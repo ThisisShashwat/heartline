@@ -89,11 +89,15 @@ The suite runs in parallel and has two Hypothesis profiles (T096, run 028). Whic
 - **How it runs in parallel.** `pyproject.toml` has `-n logical --maxprocesses 4 --dist loadscope`
   (pytest-xdist, with psutil so that `logical` counts logical CPUs; the cap keeps a large machine from
   starting dozens of workers, each of which may run a browser). It was `-n auto`, which counts physical
-  cores and gave two workers on this machine (2 cores, 4 logical CPUs); run 036 measured four workers
-  on the same tests: 963.7 s against 1,389.8 s (the list below). My reading, not proved: much of a
-  worker's time is spent waiting on the disk and on child processes (a browser, `uv build`,
-  `sphinx`), which a third and fourth worker fill; each test did take longer (summed 3,494 s against
-  2,622 s), and the wall time still fell by 31 percent. `tests/conftest.py` makes the scope of a test
+  cores and gave two workers on this machine (2 cores, 4 logical CPUs); run 036 ran four workers on
+  the same tests twice, **963.7 s and 1,294.8 s, against 1,389.8 s on two** (the list below). That is
+  faster both times, by 31 and by 7 percent, and **the two runs differ by more than that**: the
+  second run's tests took 35 percent longer in all (summed 4,721 s against 3,494 s) with the clock
+  probe unchanged, so the noise here is as large as the effect and the size of the gain is not
+  known. My reading, not proved: much of a worker's time is spent waiting on the disk and on child
+  processes (a browser, `uv build`, `sphinx`), which a third and fourth worker fill, while each test
+  runs slower for the company (summed 2,622 s on two workers, 3,494 s and 4,721 s on four).
+  `tests/conftest.py` makes the scope of a test
   its module, so a module's own fixtures are built once and a file whose tests build on each other
   (`tests/test_guide.py`) stays on one worker; the cohort tests (`tests/cohort/` and
   `tests/features/test_subject_labels.py`) are one group, because the twelve subject database and its
@@ -106,9 +110,12 @@ The suite runs in parallel and has two Hypothesis profiles (T096, run 028). Whic
   passed and 16 skipped in **1,389.8 s** (probe 4.7 before and 11.8 after), 2,622 s of summed per-test
   time, of which 4,031 entries under 1 s are 719 s and the 134 of 3 s and over are 1,245 s; after a
   change to `tests/commands/test_detect.py` (222 s to 100 s alone) and `-n logical`, 4 workers, 4,672
-  passed in **963.7 s** (probe 5.1 before and 4.4 after). The probe moved by a factor of 2 inside one
-  run, so a difference of a few percent between two runs here means nothing; 31 percent is more than
-  the noise seen. The table of what is slow, and why 8 minutes is still out of reach without moving
+  passed in **963.7 s** (probe 5.1 before and 4.4 after); the same tree again with the plain `uv run
+  pytest` (the committed default), 4,672 passed in **1,294.8 s** (probe 4.4 before and 4.7 after, 4,721
+  s summed). The probe moved by a factor of 2 inside the first run and did not move across the
+  34 percent between the last two, so it does not tell the machine's slow stretches from its quiet
+  ones, and a difference of even 30 percent between two runs here proves nothing. The table of what is
+  slow, and why 8 minutes is still out of reach without moving
   the end to end tests out of the everyday run (backlog T096b), is in docs/worklog.md run 036.
 - **The dashboard is built once, before the workers start** (`tests/dashboard.py`), when it is missing
   or older than `web/src`; no test runs `npm run build`, because a build empties the folder that other
