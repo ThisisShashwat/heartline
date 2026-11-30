@@ -18,12 +18,14 @@ from typer.testing import CliRunner
 from factories import heartbeat
 from heartline.cli import app
 from heartline.commands import detect as command
+from heartline.detect import dataset
 from heartline.detect.dataset import from_database
 from heartline.durations.base import EngineParams
 from heartline.features.export import export_features
 from heartline.features.labels import RunWindow
 from heartline.flags.registry import NOT_A_VERDICT
 from heartline.scoring.model import STATUS, load, score
+from heartline.sessions.sessionize import DEFAULT_THRESHOLD_S
 from heartline.store.connect import connect
 from heartline.store.imports import create_import
 from heartline.store.insert import insert_batch
@@ -43,6 +45,30 @@ def fails_with(result, *words):
     assert result.output.startswith("error:"), result.output
     for word in words:
         assert word in result.output
+
+
+@pytest.fixture(scope="module", autouse=True)
+def extract_once():
+    """Each `detect evaluate` of a database extracts the features of all of its sessions, twice (the
+    data and its time shifted copy), about 10 s each on the twelve subject cohort, and this file
+    runs a dozen of them on that one cohort: 150 s of 220. What it tests is how the command uses the
+    dataset, so the first extraction of each kind is real and the later ones reuse its result.
+    `tests/detect/test_dataset.py` holds the extraction itself."""
+    real = dataset.from_database
+    kept: dict = {}
+
+    def reuse(con, params, csv=None, threshold_s=DEFAULT_THRESHOLD_S, features=None, shift_s=0.0):
+        if features is not None:
+            return real(con, params, csv, threshold_s, features, shift_s)
+        database = con.execute("PRAGMA database_list").fetchone()[2]
+        key = (database, params, csv, threshold_s, shift_s)
+        if key not in kept:
+            kept[key] = real(con, params, csv, threshold_s, features, shift_s)
+        return kept[key]
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(dataset, "from_database", reuse)
+        yield
 
 
 @pytest.fixture(scope="module")
