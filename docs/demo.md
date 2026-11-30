@@ -55,6 +55,15 @@ script that opens from `file://`; every view has the banner "Demo data, syntheti
 real person's time". How, and the one thing that differs from a server (a zoomed window of a subject
 with more than 5,000 heartbeats stays in buckets), is in [web.md](web.md#the-demo-build-t099).
 
+## The sample report
+
+`heartline.demo.report` writes `report.html`: the reviewer's report ([guide](guide/report.md)) of
+`autonomous-1`, the synthetic subject with a flag that has evidence (`ai_coding_only_time`). It is
+the report `heartline report` writes, with two additions: a notice in front, "Demo data, synthetic",
+and a link back to `index.html`, the demo's home page, which sits beside it. The report itself keeps
+what every report has, no script and no fetch, and `tests/demo/test_report.py` holds that, that the
+link is the only one that leaves the page, and that it says in its first lines that it is synthetic.
+
 ## Testing the snapshot
 
 `tests/demo/test_snapshot.py` holds it: every path the front end gets has an answer, the constants

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from heartline.demo.database import OBSERVED, PREDICTED, build_database
+from heartline.demo.database import OBSERVED, PREDICTED
 from heartline.demo.snapshot import (
     COLUMNS,
     EVIDENCE_LIMIT,
@@ -24,14 +24,6 @@ from heartline.demo.snapshot import (
 from heartline.store.connect import connect
 
 SRC = Path(__file__).parents[2] / "web" / "src"
-
-
-@pytest.fixture(scope="module")
-def database(tmp_path_factory):
-    """One subject of each profile, a day long, with the invented runs: the demo, made small."""
-    folder = tmp_path_factory.mktemp("demo")
-    path = folder / "demo.duckdb"
-    return path, build_database(path, folder, seeds=(1,), days=1)
 
 
 @pytest.fixture(scope="module")

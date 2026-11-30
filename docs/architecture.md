@@ -163,8 +163,8 @@ src/heartline/
                      one row per subject (T078): its facts, each engine's total, the median and 90th percentile of each feature over its sessions and, per flag, the sessions with evidence and the credit inside them; the spread of each column and its outliers by robust z (T079); what each flag found in each subject, sortable by one flag or one column and never ranked (T080); the subjects read one after another or several at once, a cursor each (T083a)
   report/            {build, document, format, html, index, limits, markdown, markup, model, prose, redact, slugs, style, svg}
                      the reviewer's report as one typed object, built from the builders below it (T069), written once as a document of sentences and tables (prose, document) that two renderers format: Markdown, and one HTML file with inline SVG figures and a policy that forbids everything but its own style (html, svg, style, markup; T071)
-  demo/              {database, snapshot}
-                     the static demo (T098 to T103, docs/demo.md): the synthetic database, and the snapshot of every answer the dashboard can ask of the API, kept as one script so that a page opened from disk can read it
+  demo/              {database, report, snapshot}
+                     the static demo (T098 to T103, docs/demo.md): the synthetic database, the snapshot of every answer the dashboard can ask of the API, kept as one script so that a page opened from disk can read it, and the sample report
   web/               {app, deps, frontend, models, params, tables}  routes/  static/ (built frontend, not committed)
   web/routes/        {cohort, database, durations, features, flags, heartbeats, runs, sessions}
 web/                 frontend source (Vite, React, TypeScript), repo root, outside the Python package
