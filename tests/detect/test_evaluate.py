@@ -72,7 +72,11 @@ def test_a_table_whose_label_is_random_scores_about_a_half_over_many_seeds():
     aucs, balanced = [], []
     for seed in range(30):
         found = evaluate(
-            table(False, seed, 20, random_labels=True), "logistic", repeats=0, seed=seed
+            table(False, seed, 20, random_labels=True),
+            "logistic",
+            repeats=0,
+            seed=seed,
+            checks=False,
         )
         aucs.append(found.pooled.roc_auc)
         balanced.append(found.pooled.balanced_accuracy)
@@ -84,7 +88,7 @@ def test_a_table_whose_label_is_random_scores_about_a_half_over_many_seeds():
 
 def test_each_threshold_is_the_one_the_training_sessions_choose():
     data = table(False, 3, 20, random_labels=True)
-    found = evaluate(data, "logistic", repeats=0, seed=3)
+    found = evaluate(data, "logistic", repeats=0, seed=3, checks=False)
     y = np.array([label == "autonomous" for label in data.labels], dtype=int)
     groups = data.by_group("subject")
     members = {}

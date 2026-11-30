@@ -20,7 +20,7 @@ import numpy as np
 from sklearn.linear_model import LogisticRegression
 from sklearn.tree import DecisionTreeClassifier
 
-from heartline.detect.dataset import Dataset
+from heartline.detect.dataset import Dataset, require_no_identity
 from heartline.features.groups import timeofday
 from heartline.scoring.model import STATUS, Feature, Model, Node, Trained
 
@@ -99,6 +99,7 @@ def fit_model(
     features the table lacks.
     """
     names = feature_names(data.names) if names is None else list(names)
+    require_no_identity(names)
     absent = sorted(set(names) - set(data.names))
     if absent:
         raise ValueError(f"the table lacks the features {', '.join(absent)}")

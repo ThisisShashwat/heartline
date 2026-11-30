@@ -12,6 +12,7 @@ A score is only as good as the labels it was fitted against, and the result says
 
 from collections import Counter
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Literal
 
 import numpy as np
@@ -24,9 +25,20 @@ from sklearn.metrics import (
     roc_curve,
 )
 
+from heartline.detect.checks import (
+    SHUFFLES,
+    Check,
+    Scorer,
+    construction_features,
+    group_overlap,
+    identity_columns,
+    label_shuffle,
+    time_of_day,
+    time_shift,
+)
 from heartline.detect.dataset import Dataset
 from heartline.detect.models import Kind, feature_names, fit_model
-from heartline.detect.split import grouped_folds
+from heartline.detect.split import Fold, grouped_folds
 from heartline.scoring.model import Model, score
 
 SCHEMA = "heartline.evaluation/1"
@@ -160,6 +172,7 @@ class Evaluation(BaseModel):
     reliability: list[ReliabilityBin]  # of the pooled scores
     coefficients: list[Coefficient]  # logistic only, of a model fitted on every session
     importance: list[Importance]  # most important first
+    checks: list[Check] = []  # the leakage and sanity checks of `detect.checks`
 
 
 def evaluate(
@@ -171,17 +184,98 @@ def evaluate(
     names: Sequence[str] | None = None,
     seed: int = 0,
     repeats: int = 3,
+    shuffles: int = SHUFFLES,
+    shifted: Dataset | None = None,
+    checks: bool = True,
 ) -> Evaluation:
     """The held-out performance of a `kind` model telling `positive` from every other label.
 
     `group` is the column whose groups are kept whole ("subject" or "run_id"), `folds` the number of
     them, `names` the features (the default set when None), `seed` the folds' and the shuffles', and
     `repeats` how many times each feature is shuffled per fold for its importance (0 skips it).
-    Raises ValueError for what `grouped_folds`, `fit_model` and `feature_names` refuse.
+
+    The checks of `detect.checks` come with the result: `shuffles` is how many times the labels are
+    dealt out again (0 skips that check), `shifted` the table recomputed four weeks later (without
+    it the time shift is skipped) and `checks=False` skips every check that evaluates again. An
+    identity column as a feature and a group on both sides of a fold stop the evaluation with a
+    `LeakageError`. Raises ValueError for what `grouped_folds`, `fit_model` and `feature_names`
+    refuse.
     """
     names = feature_names(data.names) if names is None else list(names)
+    identity = identity_columns(names)
     groups = data.by_group(group)
     plan = grouped_folds(groups, folds, seed)
+    overlap = group_overlap(plan, groups)
+    held = _fold_loop(data, kind, positive, group, plan, names, seed, repeats)
+    pooled = _pooled(held.y, held.p, held.thresholds)
+    final = fit_model(data, kind, positive, group, names).model
+    if checks:
+        auc = scorer(kind, positive, group, folds, seed)
+        done = [
+            label_shuffle(data, group, names, auc, pooled.roc_auc, shuffles, seed),
+            overlap,
+            construction_features(data, names, auc),
+            time_of_day(data, names, auc),
+            identity,
+            time_shift(data, shifted, names),
+        ]
+    else:
+        done = [overlap, identity]  # these two stop the evaluation, so they always run
+    return Evaluation(
+        status=final.status,
+        kind=kind,
+        positive=positive,
+        negative=final.negative,
+        group_by=group,
+        folds=folds,
+        seed=seed,
+        features=names,
+        sessions=data.sessions,
+        sessions_per_label=dict(sorted(Counter(data.labels).items())),
+        groups_per_label=dict(sorted(Counter(g.label for g in groups.values()).items())),
+        fold_results=held.results,
+        pooled=pooled,
+        reliability=reliability(held.y, held.p),
+        coefficients=_coefficients(final),
+        importance=_ranked(held.shuffled),
+        checks=done,
+    )
+
+
+def scorer(kind: Kind, positive: str, group: str, folds: int, seed: int) -> Scorer:
+    """The pooled held-out ROC AUC of `evaluate`'s own settings over any table and feature set,
+    which is what each check asks again with other labels or other features."""
+
+    def auc(data: Dataset, names: Sequence[str]) -> float | None:
+        plan = grouped_folds(data.by_group(group), folds, seed)
+        held = _fold_loop(data, kind, positive, group, plan, list(names), seed, 0)
+        return _pooled(held.y, held.p, held.thresholds).roc_auc
+
+    return auc
+
+
+@dataclass(frozen=True)
+class _Held:
+    """What the folds left: each fold's result and, over every held-out session once, the label,
+    the score, the threshold of the session's own fold and the importance drops."""
+
+    results: list[FoldResult]
+    y: np.ndarray
+    p: np.ndarray
+    thresholds: np.ndarray
+    shuffled: dict[str, list[float]]
+
+
+def _fold_loop(
+    data: Dataset,
+    kind: Kind,
+    positive: str,
+    group: str,
+    plan: Sequence[Fold],
+    names: list[str],
+    seed: int,
+    repeats: int,
+) -> _Held:
     members = _members(data, group)
     y = np.array([label == positive for label in data.labels], dtype=int)
     results, pooled_y, pooled_p, pooled_called = [], [], [], []
@@ -205,26 +299,12 @@ def evaluate(
         pooled_called.append(np.full(len(test), threshold))
         for name, drops in _importance(model, data, test, y[test], seed, number, repeats).items():
             shuffled[name] += drops
-    all_y, all_p = np.concatenate(pooled_y), np.concatenate(pooled_p)
-    thresholds = np.concatenate(pooled_called)
-    final = fit_model(data, kind, positive, group, names).model
-    return Evaluation(
-        status=final.status,
-        kind=kind,
-        positive=positive,
-        negative=final.negative,
-        group_by=group,
-        folds=folds,
-        seed=seed,
-        features=names,
-        sessions=data.sessions,
-        sessions_per_label=dict(sorted(Counter(data.labels).items())),
-        groups_per_label=dict(sorted(Counter(g.label for g in groups.values()).items())),
-        fold_results=results,
-        pooled=_pooled(all_y, all_p, thresholds),
-        reliability=reliability(all_y, all_p),
-        coefficients=_coefficients(final),
-        importance=_ranked(shuffled),
+    return _Held(
+        results,
+        np.concatenate(pooled_y),
+        np.concatenate(pooled_p),
+        np.concatenate(pooled_called),
+        shuffled,
     )
 
 
@@ -322,6 +402,7 @@ def to_markdown(found: Evaluation) -> str:
         _section(
             "Pooled test sessions", _table(METRIC_HEADERS, [_metric_row("all folds", found.pooled)])
         ),
+        _section("Checks", _check_table(found.checks)),
         _section("Folds", _fold_table(found.fold_results)),
         _section("Reliability", _reliability_table(found.reliability)),
     ]
@@ -367,6 +448,15 @@ def _table(headers: list[str], rows: list[list[str]]) -> str:
 def _metric_row(name: str, m: Metrics) -> list[str]:
     scores = [m.roc_auc, m.pr_auc, m.balanced_accuracy, m.brier]
     return [name, str(m.sessions), str(m.positives), *map(_number, scores)]
+
+
+def _check_table(checks: list[Check]) -> str:
+    """Every check with its result: a `fail` is a finding the reader must look at before trusting
+    a number above, and a check not run says so."""
+    if not checks:
+        return "No check was run."
+    rows = [[c.name.replace("_", " "), c.status, c.detail] for c in checks]
+    return _table(["check", "result", "what it found"], rows)
 
 
 def _fold_table(results: list[FoldResult]) -> str:
