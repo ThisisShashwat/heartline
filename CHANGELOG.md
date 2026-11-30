@@ -12,11 +12,11 @@ real Hackatime export, which found and fixed four defects (see Import and Runs b
 
 ### Phase 3 (docs/phase3.md): catching unattended agent time
 
-- Eight features, excluded from the detector until its retrain: `lag_min_s`, `lag_median_s`,
-  `live_heartbeat_share`, `live_prompt_share` and `editor_field_share` (how a session's heartbeats
-  arrived and whether an editor filled in a field), and `agent_sessions`, `prompts_per_credited_hour`
-  and `prompts_per_agent_session` (Claude sessions and prompts). They say which tool sent the rows,
-  and a person prompting the same tool looks the same.
+- Eight features: `lag_min_s`, `lag_median_s`, `live_heartbeat_share`, `live_prompt_share` and
+  `editor_field_share` (how a session's heartbeats arrived and whether an editor filled in a field),
+  and `agent_sessions`, `prompts_per_credited_hour` and `prompts_per_agent_session` (Claude sessions
+  and prompts). The five source features say which tool sent the rows, and a person prompting the same
+  tool looks the same. Left out of the detector's default set until the retrain (T115, below).
 - Four flags: `sparse_prompts` (one Claude session, at least half an hour of credit and at most two
   prompts for each credited hour), `unbroken_agent_session` (a session of six hours or more in which no
   editor filled in a field), `round_the_clock_days` (a local day in which heartbeats no editor filled in
@@ -40,6 +40,15 @@ real Hackatime export, which found and fixed four defects (see Import and Runs b
   `prompted` one) are stored at least a minute after their time, median about two minutes, as the
   Claude Code plugin's sync does; an editor's rows stay one second late. Nothing else a profile writes
   moved (`synth/source.py`, docs/synthetic.md "When each heartbeat is stored").
+- The detector's choice among the phase 3 features (T115, run 039): the default set now reads
+  `prompts_per_credited_hour` and `prompts_per_agent_session` (25 features) and leaves out the five
+  source features and `agent_sessions`, each with its reason in `detect.models.EXCLUDED` or `READ`
+  (and docs/features.md). Reading the source features made a model fitted on the invented cohort
+  worse at telling the agent fleet from the account's other Claude Code work (docs/signals.md "The
+  detector on real sessions"). A seventh check, `source_features`, reports what they would add to any
+  table. The model card has a table of the score with and without each group; its numbers did not
+  move (the cohort is separated perfectly by any set). `scripts/real_separation.py --cohort` scores
+  the real units with models fitted on a synthetic cohort.
 
 ### Report
 
