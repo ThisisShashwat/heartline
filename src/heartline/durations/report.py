@@ -108,9 +108,15 @@ def subject_relation(
     con: duckdb.DuckDBPyConnection, subject: str, shift_s: float = 0.0
 ) -> Iterator[str]:
     """A temporary view of one subject's heartbeats, which works on a read-only connection. With
-    `shift_s` every `time` is moved by that many seconds, for asking what a table would be later."""
+    `shift_s` every `time` and `created_at` is moved by that many seconds, for asking what a table
+    would be later: moving both keeps `created_at - time`, which a feature reads (T104)."""
     literal = "'" + subject.replace("'", "''") + "'"
-    moved = f'* REPLACE ("time" + {float(shift_s)!r} AS "time")' if shift_s else "*"
+    seconds = repr(float(shift_s))
+    moved = (
+        f'* REPLACE ("time" + {seconds} AS "time", created_at + {seconds} AS created_at)'
+        if shift_s
+        else "*"
+    )
     con.execute(
         f"CREATE OR REPLACE TEMP VIEW {VIEW} AS SELECT {moved} FROM heartbeats "
         f"WHERE subject = {literal}"
