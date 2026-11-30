@@ -5,7 +5,7 @@
   
   > **Raw report.** It names the projects, files and machines of the person it is about. Do not forward it. `heartline report --redact` writes one that does not.
   
-  11 heartbeats, 2023-11-14 to 2023-11-14 (UTC). The engines credit hackatime 12m 30s, wakatime 27m 30s, wakapi 7m 30s. Days of 15 minutes or more: 0 of 1, streak 0. 3 sessions. 0 of 10 flags have evidence, which is not a verdict.
+  11 heartbeats, 2023-11-14 to 2023-11-14 (UTC). The engines credit hackatime 12m 30s, wakatime 27m 30s, wakapi 7m 30s. Days of 15 minutes or more: 0 of 1, streak 0. 3 sessions. 0 of 14 flags have evidence, which is not a verdict.
   
   ## Source
   
@@ -170,7 +170,7 @@
   
   ## Flags
   
-  Flags are evidence for a human reviewer, not verdicts. 0 of 10 flags have evidence; sessions are split at 900 s.
+  Flags are evidence for a human reviewer, not verdicts. 0 of 14 flags have evidence; sessions are split at 900 s.
   
   ### future_time
   
@@ -251,6 +251,38 @@
   Innocent explanations: An agent run is ai coding whether or not a person was prompting, watching or reviewing it, so this says only that no editor heartbeat carries the session's time.
   
   Settings: `cap_s` = 120, `min_credited_s` = 600, `min_share` = 1. Evidence: 0.
+  
+  ### sparse_prompts
+  
+  Claude sessions (the heartbeats that share an ai\_session) with at least the given credited time in which the prompts come no more often than the given rate per credited hour, with the prompts, the credited minutes and the rate.
+  
+  Innocent explanations: One large task given to an agent that then runs for an hour, plan mode and a long refactor look the same, and a source that reports no prompt at all looks like a session that had none, so a session needs at least one prompt to count.
+  
+  Settings: `cap_s` = 120, `min_credited_s` = 1800, `max_per_hour` = 2. Evidence: 0.
+  
+  ### unbroken_agent_session
+  
+  Sessions of several hours with no break longer than the session threshold in which few or none of the heartbeats carry a field that an editor fills in, with the hours, the heartbeats and the share an editor filled in.
+  
+  Innocent explanations: A long build, a long task that a person watched from start to finish and a recording left running look the same, and a person can work half a day without a pause of 15 minutes.
+  
+  Settings: `min_hours` = 6, `max_editor_share` = 0. Evidence: 0.
+  
+  ### round_the_clock_days
+  
+  Local days on which heartbeats that no editor filled in fall in at least the given number of the 24 clock hours, with the hours and the heartbeats.
+  
+  Innocent explanations: An all-nighter, a travel day across zones and a recording left running look the same, and a day on which an editor's heartbeats fill the other hours is not counted by this flag.
+  
+  Settings: `min_hours` = 22. Evidence: 0.
+  
+  ### agent_tool_only
+  
+  Sessions in which every heartbeat that has a created\_at was stored at least the given time after its own time and none carries a field that an editor fills in, with the shortest lag and the heartbeats.
+  
+  Innocent explanations: Every session of a person who prompts Claude Code by hand looks the same, and so does a recording or an import, so this says which tool sent the rows and nothing about whether anyone was attending.
+  
+  Settings: `min_lag_s` = 60, `min_heartbeats` = 30. Evidence: 0.
   
   ## Rhythm
   

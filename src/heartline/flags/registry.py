@@ -43,6 +43,8 @@ VERDICT_WORDS = (
 
 NAME = re.compile(r"[a-z][a-z0-9_]*")
 
+ROLES = ("evidence", "context")
+
 
 @dataclass(frozen=True)
 class Param:
@@ -74,10 +76,17 @@ class Flag:
     # whether `{rows}` also has `local_time`, the wall clock of each heartbeat in the zone of the
     # run (a TIMESTAMP with no zone), for a flag about the days or the hours of the clock
     local_time: bool = False
+    # `evidence`: a sign that nobody was attending. `context`: what produced the rows, which a
+    # person prompting the same tool shows too, so it is never a sign of anything alone.
+    role: str = "evidence"
 
     def __post_init__(self):
         if not NAME.fullmatch(self.id):
             raise ValueError(f"a flag id is lower case letters, digits and _: {self.id!r}")
+        if self.role not in ROLES:
+            raise ValueError(
+                f"flag {self.id}: the role is one of {', '.join(ROLES)}: {self.role!r}"
+            )
         for field, sentence in (("description", self.description), ("caveat", self.caveat)):
             if "\n" in sentence or not sentence.endswith("."):
                 raise ValueError(f"flag {self.id}: the {field} is one sentence ending in '.'")

@@ -39,6 +39,7 @@ def test_the_registered_flags_have_unique_ids_and_can_be_fetched():
         "sparse_prompts",
         "unbroken_agent_session",
         "round_the_clock_days",
+        "agent_tool_only",
     ]
     assert [get_flag(i).id for i in ids] == ids
 

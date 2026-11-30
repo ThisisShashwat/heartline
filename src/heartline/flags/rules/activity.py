@@ -189,6 +189,7 @@ AI_CODING_ONLY_TIME = Flag(
     WHERE credited >= {min_credited_s} AND ai / credited >= {min_share}
     """,
     sessions=True,
+    role="context",
 )
 
 SPARSE_PROMPTS = Flag(

@@ -17,6 +17,7 @@ from typer.testing import CliRunner
 from heartline import __version__
 from heartline.cli import app
 from heartline.durations.base import EngineParams
+from heartline.flags.rules import all_flags
 from heartline.report.build import build_report
 from heartline.report.markdown import SUMMARY_WORDS, render_markdown, summary
 from heartline.report.prose import redacted_banner
@@ -149,7 +150,7 @@ def test_the_summary_says_what_the_engines_credit_and_how_many_flags_have_eviden
         "11 heartbeats, 2023-11-14 to 2023-11-14 (UTC). "
         "The engines credit hackatime 12m 30s, wakatime 27m 30s, wakapi 7m 30s. "
         "Days of 15 minutes or more: 0 of 1, streak 0. 3 sessions. "
-        "0 of 10 flags have evidence, which is not a verdict."
+        f"0 of {len(all_flags())} flags have evidence, which is not a verdict."
     )
 
 

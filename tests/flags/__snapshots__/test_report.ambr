@@ -28,6 +28,7 @@
   | `sparse_prompts` | 0 |
   | `unbroken_agent_session` | 0 |
   | `round_the_clock_days` | 0 |
+  | `agent_tool_only` | 0 |
   
   ## `future_time`: 1 evidence row
   
@@ -176,6 +177,17 @@
   
   - `min_hours` = 22 (default)
   
+  ## `agent_tool_only`: no evidence
+  
+  Sessions in which every heartbeat that has a created_at was stored at least the given time after its own time and none carries a field that an editor fills in, with the shortest lag and the heartbeats.
+  
+  Could also be: Every session of a person who prompts Claude Code by hand looks the same, and so does a recording or an import, so this says which tool sent the rows and nothing about whether anyone was attending.
+  
+  Thresholds used:
+  
+  - `min_lag_s` = 60 (default)
+  - `min_heartbeats` = 30 (default)
+  
   '''
 # ---
 # name: test_the_markdown_report_matches_its_golden
@@ -207,6 +219,7 @@
   | `sparse_prompts` | 0 |
   | `unbroken_agent_session` | 0 |
   | `round_the_clock_days` | 0 |
+  | `agent_tool_only` | 0 |
   
   ## `future_time`: 2 evidence rows
   
@@ -364,6 +377,17 @@
   Thresholds used:
   
   - `min_hours` = 22 (default)
+  
+  ## `agent_tool_only`: no evidence
+  
+  Sessions in which every heartbeat that has a created_at was stored at least the given time after its own time and none carries a field that an editor fills in, with the shortest lag and the heartbeats.
+  
+  Could also be: Every session of a person who prompts Claude Code by hand looks the same, and so does a recording or an import, so this says which tool sent the rows and nothing about whether anyone was attending.
+  
+  Thresholds used:
+  
+  - `min_lag_s` = 60 (default)
+  - `min_heartbeats` = 30 (default)
   
   '''
 # ---

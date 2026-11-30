@@ -166,6 +166,8 @@ class FlagEvidence(BaseModel):
 
 class FlagResult(BaseModel):
     id: str
+    # `evidence` is a sign that nobody was attending, `context` what produced the rows (T108)
+    role: Literal["evidence", "context"] = "evidence"
     description: str  # what the evidence rows show
     caveat: str  # what else could explain them
     settings: dict[str, float]  # every parameter with the value that was used

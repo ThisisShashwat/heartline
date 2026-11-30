@@ -264,6 +264,7 @@ class Evidence(Model):
 
 class FlagResult(Model):
     id: str
+    role: Literal["evidence", "context"] = "evidence"  # context: what produced the rows (T108)
     description: str
     caveat: str  # the innocent explanations, always beside the flag
     settings: dict[str, float]  # every parameter with the value that was used

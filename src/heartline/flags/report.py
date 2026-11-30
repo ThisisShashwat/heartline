@@ -42,6 +42,7 @@ def _bound(seconds: float) -> float | None:
 def _result_dict(result: FlagResult) -> dict:
     return {
         "id": result.flag.id,
+        "role": result.flag.role,
         "description": result.flag.description,
         "caveat": result.flag.caveat,
         "settings": result.settings,
