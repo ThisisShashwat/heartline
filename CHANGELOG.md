@@ -91,6 +91,10 @@ interop. Each item lands here as it is built.
 - Each takes a second or two a subject and subjects are read one after another, so 200 subjects of
   5,000 heartbeats take 157 s without features and 340 s with them, and 20 subjects of 500,000
   take 47 and 115 s (measured in T083, architecture.md section 5).
+- `--workers N` reads N subjects at once, each on a cursor of its own, for the same table
+  (`heartline.cohort.parallel`; 1 by default). Measured on 200 subjects of 5,000 heartbeats without
+  features: 105 s on average one at a time and 43 s with 4 workers, and 1.25 times on 20 subjects of
+  500,000, where the peak memory doubles. The API reads `min(4, cores)` subjects at once.
 - `heartline report --all --out DIR [--sort KEY]` writes the report of every subject
   (`report-<name>.html` and `.md`) and an index (`index.html` and `index.md`): the cohort table in the
   order of one flag id or one column (by name when left out), a link on each subject's name, and each

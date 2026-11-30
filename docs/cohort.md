@@ -127,8 +127,14 @@ subject.
 
 **It takes time and prints nothing while it works.** A subject costs about 1.2 s however small it is
 (the engines, the sessionizer and the features are each built once per subject), so a database of
-200 subjects takes minutes before volume counts. T083 measures it, and there is no progress bar that
-would make it look faster.
+200 subjects takes minutes before volume counts. T083 measured it, and there is no progress bar that
+would make it look faster. **`--workers N` reads N subjects at once**, each on a cursor of its own,
+and gives the same table or evidence: the rows keep the name order, and an error in a subject stops
+the ones that have not started and is the one a single worker would have met (T083a). It pays for
+many small subjects (200 of 5,000 heartbeats without features: 105 s on average one at a time and 43
+s with `--workers 4` in the interleaved runs of architecture.md section 5) and hardly at all for a
+few large ones (20 of 500,000: 43 s and 34 s, with twice the memory), where DuckDB already uses every
+core for one subject. It is 1 by default, so nothing changes unless you ask.
 
 The examples below are run by `tests/test_docs.py` on three subjects of one day each, made by
 `heartline synth` (the profiles `autonomous`, `human` and `prompted`, seed 1) and stored by
@@ -289,6 +295,15 @@ them, 20 subjects of 500,000 took 47 and 115 s.
 ## Decisions
 
 - **The dashboard's table has no feature columns, and the server keeps the tables it builds (T082).** Every subject costs about half a second with no feature (3 subjects: 1.4 to 1.7 s for the table, 1.6 s for the evidence table, 3 s with every feature, one run of run 030 with the loop at 6.2 s), and the page asks for one table three times: to show it, to sort it and to look for outliers. `web/tables.py` keeps the last four by window, zone, scope and threshold. That is safe because the app opens the database read-only for its whole life, so nothing it was built from can change, and one lock covers a build so the requests of one page load share it. At scale (T083) the first table of 200 subjects of 5,000 heartbeats takes 157 s, so the page says "Loading…" for that long once. Rejected: sorting in the browser (a second copy of the order that could drift, though cheaper), no cache (a click on a sort button would read every subject again) and a cache that never forgets (a viewer who moves a window by a second at a time would fill memory).
+- **Subjects are read at once only when asked, and the API asks for `min(4, cores)` (T083a).** The
+  library's `workers` and the commands' `--workers` are 1 unless given, so a table is built the way
+  it always was and nothing runs in a thread without a request. The dashboard waits for the first
+  table and does not choose, so the API takes four, the count at which the trial stopped gaining:
+  that is 2.5 times on a wide cohort and 1.25 times on a deep one, whose peak memory doubles (see
+  above). Rejected: a number chosen from the subjects' sizes (nothing measured says where 5,000
+  heartbeats turn into 500,000), processes in place of threads (a read-only database is opened once
+  and a cursor is the way DuckDB shares it) and a thread for each subject (200 statements' worth of
+  temporary tables at once).
 - **`active_days` is the number of local calendar days with at least one heartbeat**, in the zone
   of `--tz` (UTC by default). `heartline days` counts something else, the days that reach 900 s of
   credit, and the two should not be confused: a day of one stray heartbeat is an active day here
