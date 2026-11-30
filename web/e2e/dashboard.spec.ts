@@ -53,6 +53,18 @@ for (const [name, theme] of Object.entries(THEMES)) {
   });
 }
 
+test("a month of sessions is not one block of gaps: the nights between sessions are not drawn", async ({ page }) => {
+  // `busy` has 30 days with two or three sessions a day. Every night is a gap longer than the
+  // engine's timeout, and drawn they filled the lane from the first session to the last (T050c).
+  await page.emulateMedia({ colorScheme: "light" });
+  await open(page, "busy");
+  const { runs, width } = await paintedRuns(chartOf(page), hex(THEMES.light.gap), [0, 1], 1);
+  const covered = runs.reduce((sum, run) => sum + (run.to - run.from + 1), 0);
+  // Drawn across the nights: 5 blocks covering 96 percent of the width. As it is: 54 covering 13.
+  expect(runs.length, "the gaps inside the sessions are drawn").toBeGreaterThan(5);
+  expect(covered / width, "the share of the width that is orange").toBeLessThan(0.3);
+});
+
 test("the overview shows what the API says of the subject", async ({ page }) => {
   const summary = await (await page.request.get("/api/summary?subject=busy")).json();
   await open(page);
