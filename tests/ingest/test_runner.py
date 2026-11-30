@@ -285,9 +285,10 @@ class TestOverlap:
     def test_allow_overlap_imports_with_a_warning_and_records_it(self, con):
         import_file(con, CLI, "me")
         summary = import_file(con, EXPORT, "me", allow_overlap=True)
-        # The two README rows have the same key fields and the same whole-second time, so they are
-        # the one heartbeat. Every other row differs (fractions, user agents), which is the overlap.
-        assert (summary.inserted, summary.duplicate) == (4, 1)
+        # The two README rows have the same key fields and the same whole-second time, but the
+        # export's has an id and the queue's has none, so they are two heartbeats (a source row id
+        # is part of the key, migration 0006). Every other row differs too, which is the overlap.
+        assert (summary.inserted, summary.duplicate) == (5, 0)
         assert "may now be stored twice" in summary.warnings[0]
         meta = json.loads(import_row(con, summary.import_id)[8])
         assert meta["overlap"]["rows"] == 5

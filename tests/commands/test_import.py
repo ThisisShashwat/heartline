@@ -81,8 +81,9 @@ def test_several_files_in_one_call_each_get_a_row(db):
     assert result.exit_code == 0, result.output
     assert rows_of(result.output, API.name)[1] == "hackatime-api"
     assert rows_of(result.output, CLI.name)[1] == "wakatime-cli-json"
-    # 4 + 5 rows, minus the README row that both fixtures have with the same key fields and time.
-    assert count(db, "heartbeats", "subject = 'me'") == 8
+    # 4 + 5 rows. The README row that both fixtures have, with the same key fields and time, is two
+    # heartbeats: the listing's has an id and the queue's none (a source row id is in the key).
+    assert count(db, "heartbeats", "subject = 'me'") == 9
 
 
 def test_the_default_subject_is_default(db):

@@ -93,5 +93,6 @@ CLASSES: dict[str, dict[str, FieldClass]] = {
         "exit_code": STRUCTURAL,
         "is_error": STRUCTURAL,
         "end_source": STRUCTURAL,
+        "repeats": STRUCTURAL,
     },
 }

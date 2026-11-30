@@ -53,11 +53,11 @@ def test_importing_the_same_rows_again_inserts_nothing(migrated, import_id):
 
 def test_a_repeat_inside_one_batch_keeps_the_first(migrated, import_id):
     first, second = beats(0, 0)
-    first = first.model_copy(update={"source_row_id": "first"})
-    second = second.model_copy(update={"source_row_id": "second"})
+    first = first.model_copy(update={"origin": "first"})
+    second = second.model_copy(update={"origin": "second"})
     result = insert_batch(migrated, import_id, "me", [first, second])
     assert result == BatchResult(inserted=1, duplicate=1)
-    assert stored(migrated, "source_row_id") == [("first",)]
+    assert stored(migrated, "origin") == [("first",)]
 
 
 def test_the_same_heartbeat_is_kept_once_per_subject(migrated, import_id):

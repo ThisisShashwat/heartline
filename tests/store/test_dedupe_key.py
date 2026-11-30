@@ -99,7 +99,6 @@ def test_a_missing_value_in_a_key_column_is_a_different_heartbeat(migrated, impo
     ("column", "other"),
     [
         ("source_format", "wakatime-dump"),
-        ("source_row_id", "77"),
         ("created_at", BASE + 5),
         ("origin", "wakapi_import"),
     ],
@@ -122,3 +121,49 @@ def test_an_integer_and_a_float_time_are_the_same_heartbeat(migrated, import_id)
 def test_no_dependencies_and_an_empty_list_are_the_same_heartbeat(migrated, import_id):
     rows = [heartbeat(dependencies=None), heartbeat(dependencies=[])]
     assert insert_batch(migrated, import_id, "me", rows) == BatchResult(inserted=1, duplicate=1)
+
+
+# A real Hackatime export cuts `time` to whole seconds, so two server rows of one second with equal
+# fields differ only by their ids. They are two heartbeats: 764 of the 109,790 rows of the first
+# real export were such pairs (docs/export-check.md). The id is a last part of the key when
+# the source gives one.
+def test_rows_that_differ_only_by_their_source_row_id_are_different_heartbeats(migrated, import_id):
+    rows = [heartbeat(source_row_id="41"), heartbeat(source_row_id="42")]
+    assert insert_batch(migrated, import_id, "me", rows) == BatchResult(inserted=2, duplicate=0)
+
+
+def test_the_same_source_row_id_is_the_same_heartbeat(migrated, import_id):
+    rows = [heartbeat(source_row_id="41"), heartbeat(source_row_id="41", created_at=BASE + 9)]
+    assert insert_batch(migrated, import_id, "me", rows) == BatchResult(inserted=1, duplicate=1)
+
+
+def test_importing_rows_with_ids_again_inserts_nothing(migrated, import_id):
+    rows = [heartbeat(source_row_id="41"), heartbeat(source_row_id="42")]
+    insert_batch(migrated, import_id, "me", rows)
+    again = insert_batch(migrated, import_id, "me", rows)
+    assert again == BatchResult(inserted=0, duplicate=2)
+
+
+def test_a_row_with_an_id_and_one_without_are_different_heartbeats(migrated, import_id):
+    rows = [heartbeat(), heartbeat(source_row_id="41")]
+    assert insert_batch(migrated, import_id, "me", rows) == BatchResult(inserted=2, duplicate=0)
+
+
+# `heartbeat()`: the default fields, every other key column NULL, after `subject`.
+DEFAULT_PARTS = [
+    "me", "1700000000.0", "/src/app.py", "file", "coding", "demo", None, "Python",
+    None, None, None, None, "false", *[None] * 16,
+]  # fmt: skip
+
+
+def test_a_row_with_no_id_has_the_key_it_always_had(migrated, import_id):
+    insert_batch(migrated, import_id, "me", [heartbeat()])
+    (stored_key,) = migrated.execute("SELECT dedupe_key FROM heartbeats").fetchone()
+    assert len(DEFAULT_PARTS) == 1 + len(KEY_COLUMNS)
+    assert stored_key == key(migrated, DEFAULT_PARTS)
+
+
+def test_the_id_is_the_last_part_of_the_key_of_a_row_that_has_one(migrated, import_id):
+    insert_batch(migrated, import_id, "me", [heartbeat(source_row_id="41")])
+    (stored_key,) = migrated.execute("SELECT dedupe_key FROM heartbeats").fetchone()
+    assert stored_key == key(migrated, [*DEFAULT_PARTS, "41"])
