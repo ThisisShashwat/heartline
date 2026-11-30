@@ -1,0 +1,62 @@
+# Not run yet, and it cannot run until the author makes a GitHub repository and pushes: nothing has
+# been pushed or published (docs/releasing.md "The demo site" says what to set). tests/test_ci.py
+# reads this file like ci.yml: it parses, follows GitHub's workflow schema, and every command and
+# option it names exists.
+#
+# It builds the static demo (docs/demo.md) and publishes the folder to GitHub Pages. The demo is
+# synthetic data only, and its pages are static files with relative links, so it works from the
+# repository's sub-path.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deployment at a time, and a running one is let finish.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  UV_PYTHON: "3.12"
+
+jobs:
+  build:
+    name: Build the demo
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      # The default groups hold the documentation tools (Sphinx) and the test client the snapshot uses.
+      - run: uv sync --locked
+      - run: npm --prefix web ci
+      - run: uv run heartline demo build --out build/demo
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: build/demo
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

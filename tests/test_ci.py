@@ -124,6 +124,69 @@ def test_the_frontend_lock_file_it_caches_on_exists(workflow):
     assert (ROOT / "web" / "package-lock.json").is_file()
 
 
+PAGES = ROOT / ".github" / "workflows" / "pages.yml"
+
+
+@pytest.fixture(scope="module")
+def pages():
+    return yaml.safe_load(PAGES.read_text(encoding="utf-8"))
+
+
+class TestThePagesWorkflow:
+    """The demo site's workflow (T102): read, never run, like ci.yml."""
+
+    def test_it_follows_the_github_workflow_schema(self):
+        result = subprocess.run(
+            [
+                *(sys.executable, "-m", "check_jsonschema"),
+                *("--builtin-schema", "vendor.github-workflows"),
+                str(PAGES),
+            ],
+            capture_output=True,
+            text=True,
+        )
+        assert result.returncode == 0, result.stdout + result.stderr
+
+    def test_it_runs_on_a_push_to_main_and_by_hand(self, pages):
+        triggers = pages[True]  # YAML reads the key `on` as True
+        assert triggers["push"]["branches"] == ["main"]
+        assert "workflow_dispatch" in triggers
+
+    def test_it_may_write_pages_and_nothing_else(self, pages):
+        assert pages["permissions"] == {"contents": "read", "pages": "write", "id-token": "write"}
+
+    def test_it_builds_then_deploys_with_the_pages_environment(self, pages):
+        assert list(pages["jobs"]) == ["build", "deploy"]
+        deploy = pages["jobs"]["deploy"]
+        assert deploy["needs"] == "build"
+        assert deploy["environment"]["name"] == "github-pages"
+        assert [s["uses"] for s in deploy["steps"]] == ["actions/deploy-pages@v5"]
+
+    def test_every_action_is_pinned_to_a_major_version(self, pages):
+        used = [s["uses"] for s in steps(pages) if "uses" in s]
+        assert "actions/upload-pages-artifact@v5" in used
+        assert [u for u in used if not re.fullmatch(r"[\w./-]+@v\d+", u)] == []
+
+    def test_it_builds_the_demo_with_the_command_that_exists_and_uploads_what_it_builds(
+        self, pages
+    ):
+        from commands.tree import COMMANDS
+
+        [build] = [c for c in commands(pages, "build") if c.startswith("uv run heartline demo")]
+        assert build == "uv run heartline demo build --out build/demo"
+        assert "out" in COMMANDS["demo build"]
+        [upload] = [
+            s for s in steps(pages, "build") if "upload-pages-artifact" in s.get("uses", "")
+        ]
+        assert upload["with"]["path"] == "build/demo"
+
+    def test_the_lock_files_are_used_as_they_are(self, pages):
+        run = commands(pages, "build")
+        assert "uv sync --locked" in run
+        assert "npm --prefix web ci" in run
+        assert (ROOT / "web" / "package-lock.json").is_file()
+
+
 class TestTheOracleJob:
     def test_it_has_a_postgres_service_that_is_waited_for(self, workflow):
         service = workflow["jobs"]["oracle"]["services"]["postgres"]
