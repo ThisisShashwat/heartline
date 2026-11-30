@@ -70,6 +70,7 @@ README
 releasing
 changelog
 phase2
+phase3
 transcript-check
 export-check
 backlog
