@@ -57,6 +57,8 @@ example or a gap names the follow-up in the backlog.
 | `heartline.model.time.normalize_time` | a time as a number, a number as text or ISO 8601 | `tests/model/test_time.py::test_values_outside_every_band_are_rejected`, `tests/model/test_time.py::test_numeric_strings_equal_numbers`, `tests/robustness/test_rows.py::test_parse_row_answers_a_heartbeat_or_a_reject_with_a_reason` | epoch seconds or an `InvalidTime` with a reason | property | - |
 | `heartline.report.markdown.render_markdown`, `heartline.report.html.render_html` | the text of the data, in every place the report shows it | `tests/robustness/test_report.py::test_whatever_the_names_are_the_markdown_has_the_headings_rows_and_lines_of_its_template`, `tests/robustness/test_report.py::test_any_text_in_the_report_renders_in_both_forms`, `tests/report/test_html.py::test_whatever_the_names_are_the_page_has_the_tags_and_attributes_of_its_template` | whatever the text is, the Markdown has the heading levels, table rows and lines of its template and the page has the tags and attributes of its template | property | - |
 | `heartline.report.redact.scan_report` | the strings of a redacted report | `tests/robustness/test_report.py::test_a_stored_name_inside_any_scanned_string_stops_the_report`, `tests/robustness/test_report.py::test_a_string_with_no_name_in_it_does_not` | a stored name in any string the scan reads stops the report, and a string with no name in it does not | property | - |
+| `heartline.detect.dataset.load_parquet` | a Parquet table of sessions, its metadata and its cells | `tests/robustness/test_detect.py::test_any_bytes_are_a_table_or_a_value_error`, `tests/robustness/test_detect.py::test_metadata_of_any_shape_is_a_table_or_a_value_error`, `tests/robustness/test_detect.py::test_a_list_of_features_that_is_not_the_tables_is_a_table_or_a_value_error`, `tests/robustness/test_detect.py::test_a_feature_column_of_any_cells_is_numbers_or_a_value_error` | a table or a `ValueError` that names the file, for any bytes, for a `features` entry of the metadata that is any JSON (not a list of features, repeating a name, a version that is not a whole number) and for a feature column of text, lists, structs and numbers out of range | property | - |
+| `heartline.scoring.model.load` | a model file | `tests/robustness/test_detect.py::test_any_bytes_are_a_model_or_a_value_error`, `tests/robustness/test_detect.py::test_any_json_document_is_a_model_or_a_value_error`, `tests/robustness/test_detect.py::test_a_model_with_any_value_in_any_field_is_a_model_or_a_value_error`, `tests/scoring/test_model.py::test_loading_a_model_file_never_executes_anything` | a model or a `ValueError` that names the file, for any bytes and any JSON, and any value in any field of a valid model; the file is read as JSON text and nothing in it is run (a pickle that writes a file when unpickled writes none) | property | - |
 | `heartline.web.app.create_app` | the query strings of the HTTP API | `tests/robustness/test_web.py::test_any_query_string_is_an_answer_or_a_client_error` | every endpoint that reads a subject answers below 500 for any value of any parameter it declares (the endpoints and parameters are read from the app's OpenAPI document, so a new one is fuzzed) | property | - |
 
 ## Not in the table, and why
@@ -89,6 +91,12 @@ item. The tests above hold them.
 4. **The JSON parser's message of three lines**, with a quote of the file under it, was printed whole.
    `error:` lines now keep its first line.
 5. **`heartline.toml` that is not UTF-8** was a `ValueError` that did not name the file.
+6. **A Parquet table whose `features` metadata is JSON of another shape** (run 031, written with
+   the first version of the reader, so the property is a guard and not a find: with the shape check
+   taken out `test_metadata_of_any_shape_is_a_table_or_a_value_error` fails at 200 examples). The
+   reader checks the metadata (a list of objects with a text name and a whole-number version, each
+   name once), a nesting too deep for the JSON decoder is a `ValueError` and so are cells that are
+   not numbers, each naming the file.
 
 ## Known limits
 
