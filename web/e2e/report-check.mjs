@@ -9,6 +9,9 @@ import { pathToFileURL } from "node:url";
 
 process.env.PLAYWRIGHT_BROWSERS_PATH ??= "0"; // Chromium lives in web/node_modules
 const { chromium } = await import("@playwright/test");
+const { default: AxeBuilder } = await import("@axe-core/playwright");
+// WCAG 2.2 levels A and AA, as in e2e/a11y.ts.
+const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 const [file, shots] = process.argv.slice(2);
 if (!file || !shots) throw new Error("usage: report-check.mjs REPORT.html SHOTS_DIR");
@@ -79,6 +82,27 @@ for (const scheme of ["light", "dark"]) {
   }
 }
 
+// Axe over the page with every figure's data open, in both colour schemes. Axe injects its script,
+// which the page's policy forbids, so this is a context of its own with the policy bypassed: the
+// policy itself is what the runs above and the checks below look at.
+const axe = [];
+for (const scheme of ["light", "dark"]) {
+  const context = await browser.newContext({
+    colorScheme: scheme,
+    viewport: { width: 1280, height: 900 },
+    bypassCSP: true,
+  });
+  const page = await context.newPage();
+  await page.goto(url);
+  await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
+  const found = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+  const violations = found.violations.map(
+    (v) => `${v.id} (${v.impact}): ${v.help}; ${v.nodes.length} place(s), the first at ${v.nodes[0]?.target.join(" ")}`,
+  );
+  axe.push({ scheme, violations });
+  await context.close();
+}
+
 const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
 const page = await context.newPage();
 await page.addInitScript(record);
@@ -113,5 +137,5 @@ const print = await page.evaluate(() => ({
 await browser.close();
 
 console.log(
-  JSON.stringify({ runs, skip, landed, hiddenBefore, shownAfter, violationsAtLoad, blocked, violations, print }),
+  JSON.stringify({ runs, axe, skip, landed, hiddenBefore, shownAfter, violationsAtLoad, blocked, violations, print }),
 );

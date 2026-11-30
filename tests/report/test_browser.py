@@ -191,6 +191,15 @@ def test_the_index_has_its_style_runs_no_script_for_a_name_that_is_one_and_fits_
         assert run["scrollWidth"] <= run["innerWidth"], (run["scheme"], run["width"])
 
 
+def test_no_page_breaks_a_wcag_2_2_rule_in_either_colour_scheme(synthetic_day, hostile, index):
+    """axe-core over the report of a day, the report whose names are payloads and the index, with
+    every figure's data open (T093). Level A and AA of WCAG 2.2, no exceptions."""
+    for name, seen in {"day": synthetic_day, "hostile": hostile, "index": index}.items():
+        assert [a["scheme"] for a in seen["axe"]] == ["light", "dark"], name
+        for found in seen["axe"]:
+            assert found["violations"] == [], (name, found["scheme"])
+
+
 def test_the_policy_of_the_index_bites_and_its_skip_link_lands_on_the_main_part(index):
     assert index["violationsAtLoad"] == 0
     assert index["blocked"] == "blocked"
