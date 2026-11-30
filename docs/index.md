@@ -73,6 +73,7 @@ phase2
 phase3
 transcript-check
 export-check
+signals
 backlog
 worklog
 scheduling

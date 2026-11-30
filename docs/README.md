@@ -49,6 +49,8 @@ Read these in order to get caught up:
 
 34. [phase3.md](phase3.md): the plan for milestones 15 to 19 (catching unattended agent time, validating on the real account, a second detector, a reviewer workflow and a close-out), written in run 037. It opens with the job and the two things that cannot be shown (that honest AI-assisted work is not flagged, and any result on the data the defaults were read from), then what the real export says about each of the five signals the author named (three of them are tool fingerprints, not evidence of autonomy), what changed from the proposal, the rules (defaults argued from first principles, a written-down rule for keeping a flag, new features excluded until the retrain), the risks and the questions for the author. The items are in [backlog.md](backlog.md) from T104 on.
 
+35. [signals.md](signals.md): what the real export says about each flag and feature of phase 3, aggregates only, one section per signal written by the item that built it: `heartline` beside the rest of the account, how the numbers were made and what they cannot show. Starts with "read this first": `heartline` is the data the defaults were read from. Written by T104, extended by milestones 15 and 16.
+
 The documentation site is built from this folder with `uv run sphinx-build -W --keep-going -b html docs site` (T063, decisions.md). `index.md` is its home page and holds the table of contents; this file is the same list in reading order, for GitHub, and a test fails when a page is in neither.
 
 Ground truth for the dataset:
