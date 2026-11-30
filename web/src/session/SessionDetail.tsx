@@ -1,7 +1,9 @@
+import { useEffect, useRef } from "react";
 import type { Api } from "../api/client";
 import { unwrap } from "../api/errors";
 import type { components } from "../api/schema";
 import { Async } from "../Async";
+import { scrollable } from "../scrollable";
 import { useLoad } from "../useLoad";
 import { EVIDENCE_LIMIT, featureRows, flagSections, sessionFacts } from "./model";
 
@@ -41,9 +43,15 @@ export function SessionDetail({ api, subject, session, engines, thresholdS, tz, 
       ),
     [api, subject, number, thresholdS, tz],
   );
+  // Choosing a session puts the keyboard at its heading: the detail is above the table whose button
+  // chose it, so without this a viewer who cannot see the page would have to tab back to find it.
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), [number]);
   return (
     <section aria-labelledby="session-title" className="session-detail">
-      <h3 id="session-title">Session {number}</h3>
+      <h3 id="session-title" ref={heading} tabIndex={-1}>
+        Session {number}
+      </h3>
       <button type="button" onClick={onClose}>
         Close session {number}
       </button>
@@ -68,8 +76,8 @@ export function SessionDetail({ api, subject, session, engines, thresholdS, tz, 
                 <p>{flag.description}</p>
                 <p className="muted">Could also be: {flag.caveat}</p>
                 {flag.rows.length > 0 && (
-                  <div className="table-scroll">
-                    <table>
+                  <div className="table-scroll" ref={scrollable(`Evidence of ${flag.id}`)}>
+                    <table aria-label={`Evidence of ${flag.id}`}>
                       <thead>
                         <tr>
                           <th>Time ({tz})</th>
@@ -98,8 +106,8 @@ export function SessionDetail({ api, subject, session, engines, thresholdS, tz, 
       <h4>Features</h4>
       <Async state={features}>
         {(answer) => (
-          <div className="table-scroll">
-            <table>
+          <div className="table-scroll" ref={scrollable(`Features of session ${number}`)}>
+            <table aria-label={`Features of session ${number}`}>
               <thead>
                 <tr>
                   <th>Feature</th>

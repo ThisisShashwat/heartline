@@ -3,6 +3,7 @@ import type { Api } from "../api/client";
 import { unwrap } from "../api/errors";
 import type { components } from "../api/schema";
 import { Async } from "../Async";
+import { scrollable } from "../scrollable";
 import { useLoad } from "../useLoad";
 import { DEFAULT_TOLERANCE, TOLERANCES, engineOf, keyRows, labelTotals, runRows } from "./model";
 
@@ -111,9 +112,9 @@ function Tables({ runs, tz }: { runs: RunsValidation; tz: string }) {
   const engine = engineOf(runs);
   return (
     <>
-      <h3>By label</h3>
-      <div className="table-scroll">
-        <table>
+      <h3 id="runs-by-label">By label</h3>
+      <div className="table-scroll" ref={scrollable("By label")}>
+        <table aria-labelledby="runs-by-label">
           <thead>
             <tr>
               <th>Label</th>
@@ -134,9 +135,11 @@ function Tables({ runs, tz }: { runs: RunsValidation; tz: string }) {
           </tbody>
         </table>
       </div>
-      <h3>Observed against predicted{engine === null ? "" : `, credited by ${engine}`}</h3>
-      <div className="table-scroll">
-        <table>
+      <h3 id="runs-observed-predicted">
+        Observed against predicted{engine === null ? "" : `, credited by ${engine}`}
+      </h3>
+      <div className="table-scroll" ref={scrollable("Observed against predicted, per run")}>
+        <table aria-labelledby="runs-observed-predicted">
           <thead>
             <tr>
               <th>Run</th>
@@ -167,12 +170,12 @@ function Tables({ runs, tz }: { runs: RunsValidation; tz: string }) {
                 <td className="num">
                   {r.observedCredit}
                   <br />
-                  <span className="muted">{r.observedLost}</span>
+                  <span className="muted nowrap">{r.observedLost}</span>
                 </td>
                 <td className="num">
                   {r.predictedCredit}
                   <br />
-                  <span className="muted">{r.predictedLost}</span>
+                  <span className="muted nowrap">{r.predictedLost}</span>
                 </td>
               </tr>
             ))}
@@ -183,9 +186,9 @@ function Tables({ runs, tz }: { runs: RunsValidation; tz: string }) {
         Heartbeats are the observed <code>ai coding</code> ones and the predicted ones, paired one to one by type and
         entity. Precision is paired over predicted and recall paired over observed; n/a is an empty side.
       </p>
-      <h3>Does the ai_session key attribute the window?</h3>
-      <div className="table-scroll">
-        <table>
+      <h3 id="runs-key">Does the ai_session key attribute the window?</h3>
+      <div className="table-scroll" ref={scrollable("Does the ai_session key attribute the window?")}>
+        <table aria-labelledby="runs-key">
           <thead>
             <tr>
               <th>Run</th>

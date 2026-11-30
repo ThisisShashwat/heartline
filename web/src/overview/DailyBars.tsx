@@ -1,7 +1,11 @@
 import type { components } from "../api/schema";
+import { scrollable } from "../scrollable";
 import { dailyBars, tallestDay } from "./model";
 
 type EngineDurations = components["schemas"]["EngineDurations"];
+
+/** The name of the chart, and the start of its table's: a reader who meets one knows the other. */
+const DAYS_LABEL = "Credited time per day";
 
 /** One column per calendar day, grown from a single baseline. A day with no credit is a short
  * faint tick and not a gap, so a quiet day reads as quiet. Each column has a tooltip on hover or
@@ -22,7 +26,7 @@ export function DailyBars({ engine, tz }: { engine: EngineDurations; tz: string 
             {engine.engine}, days read in {tz}. Longest day: {tallest.label}, {tallest.credited}.
           </p>
           <div className="bar-chart">
-            <ol className="bars" aria-label="Credited time per day">
+            <ol className="bars" aria-label={DAYS_LABEL}>
               {bars.map((bar) => (
                 <li
                   key={bar.day}
@@ -48,8 +52,8 @@ export function DailyBars({ engine, tz }: { engine: EngineDurations; tz: string 
           </div>
           <details>
             <summary>Table view</summary>
-            <div className="table-scroll">
-              <table>
+            <div className="table-scroll" ref={scrollable(`${DAYS_LABEL}, as a table`)}>
+              <table aria-label={`${DAYS_LABEL}, as a table`}>
                 <thead>
                   <tr>
                     <th>Day</th>

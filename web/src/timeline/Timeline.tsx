@@ -3,11 +3,13 @@ import type { Api } from "../api/client";
 import { unwrap } from "../api/errors";
 import type { components } from "../api/schema";
 import { Async } from "../Async";
+import { scrollable } from "../scrollable";
 import { SessionDetail } from "../session/SessionDetail";
 import { useLoad, useRefresh } from "../useLoad";
 import { Chart, type ChartProps, type Range } from "./Chart";
 import {
   POINT_LIMIT,
+  TIMELINE_LABEL,
   type Span,
   axisSpan,
   engineUsed,
@@ -156,7 +158,7 @@ function Body({ api, subject, span, sessions, tz, engine, onEngine, settleMs = 2
             zoom={zoom}
             onZoom={setZoom}
             onSelect={(index) => setChosen(sessions.sessions[index]?.session ?? null)}
-            label={`Timeline. Sessions in the top row, heartbeats in the bottom row. ${summary}`}
+            label={`${TIMELINE_LABEL}. Sessions in the top row, heartbeats in the bottom row. ${summary}`}
           />
         </div>
       )}
@@ -215,8 +217,8 @@ function SessionTable({
   return (
     <details>
       <summary>Table view of the sessions</summary>
-      <div className="table-scroll">
-        <table>
+      <div className="table-scroll" ref={scrollable(`${TIMELINE_LABEL}, as a table`)}>
+        <table aria-label={`${TIMELINE_LABEL}, as a table`}>
           <thead>
             <tr>
               <th>Session</th>

@@ -4,6 +4,7 @@ import { unwrap } from "../api/errors";
 import type { components } from "../api/schema";
 import { Async } from "../Async";
 import { formatCount } from "../format";
+import { scrollable } from "../scrollable";
 import { useLoad, useRefresh } from "../useLoad";
 import { ariaSort, cellText, flagFindings, heading, isNumeric, nextSort, outlierLines, untested } from "./model";
 
@@ -66,8 +67,8 @@ function Loaded({ answer, pending, sort, onSort, api, tz, onOpen }: LoadedProps)
         {formatCount(answer.session_threshold_s)} s without a heartbeat · days in {answer.tz}. {answer.note} No column
         combines two flags, and nothing here ranks the subjects.
       </p>
-      <div className="table-scroll" aria-busy={pending}>
-        <table>
+      <div className="table-scroll" aria-busy={pending} ref={scrollable("The cohort, one row per subject")}>
+        <table aria-label="The cohort, one row per subject">
           <thead>
             <tr>
               {answer.columns.map((c) => (

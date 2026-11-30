@@ -24,6 +24,20 @@ it("shows the overview and, under it, the versions the API runs", async () => {
   expect(await screen.findByText("heartline 0.1.0 · DuckDB 2.0.0 · schema 3")).toBeTruthy();
 });
 
+it("starts with a link that skips to the view, which is a box the keyboard can be put in", async () => {
+  const { container } = render(<App api={appApi().api} tz="UTC" />);
+  const skip = screen.getByRole("link", { name: "Skip to the view" });
+  expect(skip.getAttribute("href")).toBe("#content");
+  expect(container.querySelector("a, button")).toBe(skip);
+  const content = container.querySelector("#content") as HTMLElement;
+  expect(content.getAttribute("tabindex")).toBe("-1");
+  // The views are inside it and the navigation is not, which is what the link skips.
+  expect(content.querySelector("nav")).toBeNull();
+  expect(content.contains(await screen.findByText(/timeline of demo/))).toBe(true);
+  content.focus();
+  expect(document.activeElement).toBe(content);
+});
+
 const SUBJECT = { subject: "demo", heartbeats: 11, first: 1699952400, last: 1699966050 };
 const SUMMARY = { ...SUBJECT, imports: 1, rejects: 0, counts: {} };
 

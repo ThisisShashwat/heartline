@@ -1,5 +1,6 @@
 import type { components } from "../api/schema";
 import { Async } from "../Async";
+import { scrollable } from "../scrollable";
 import type { Load } from "../useLoad";
 import { breakdownRows, pickEngine } from "./model";
 
@@ -52,8 +53,8 @@ function BreakdownTable({ engine, column }: { engine: EngineDurations; column: s
       {rows.length === 0 ? (
         <p className="muted">No heartbeats.</p>
       ) : (
-        <div className="table-scroll">
-          <table>
+        <div className="table-scroll" ref={scrollable("Breakdown")}>
+          <table aria-labelledby="breakdown-title">
             <thead>
               <tr>
                 <th>{column}</th>

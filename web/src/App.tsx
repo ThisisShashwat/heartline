@@ -38,6 +38,9 @@ export function App({ api, tz, demo }: { api: Api; tz: string; demo?: DemoMeta }
   };
   return (
     <main>
+      <a className="skip" href="#content">
+        Skip to the view
+      </a>
       {demo && <DemoBanner meta={demo} />}
       <h1>heartline</h1>
       <nav aria-label="Views">
@@ -52,36 +55,39 @@ export function App({ api, tz, demo }: { api: Api; tz: string; demo?: DemoMeta }
           </button>
         ))}
       </nav>
-      {/* Both stay mounted and the other is hidden, so going to the runs and back keeps the subject
-          and the zoom the viewer had, and asks for nothing again. */}
-      <div hidden={view !== "overview"}>
-        <Overview
-          api={api}
-          tz={tz}
-          requested={requested}
-          sections={({ subject, engine, onEngine }) => (
-            <Suspense fallback={<p className="muted">Loading the timeline…</p>}>
-              <Timeline
-                api={api}
-                subject={subject.subject}
-                first={subject.first}
-                last={subject.last}
-                tz={tz}
-                engine={engine}
-                onEngine={onEngine}
-              />
-            </Suspense>
-          )}
-        />
-      </div>
-      <div hidden={view !== "runs"}>
-        <Runs api={api} tz={tz} />
-      </div>
-      {cohortOpened && (
-        <div hidden={view !== "cohort"}>
-          <Cohort api={api} tz={tz} onOpen={open} />
+      {/* The views stay mounted and all but one are hidden, so going to the runs and back keeps the
+          subject and the zoom the viewer had, and asks for nothing again. The skip link lands on
+          the box around them, which is why it takes focus without being a stop of its own. */}
+      <div id="content" tabIndex={-1}>
+        <div hidden={view !== "overview"}>
+          <Overview
+            api={api}
+            tz={tz}
+            requested={requested}
+            sections={({ subject, engine, onEngine }) => (
+              <Suspense fallback={<p className="muted">Loading the timeline…</p>}>
+                <Timeline
+                  api={api}
+                  subject={subject.subject}
+                  first={subject.first}
+                  last={subject.last}
+                  tz={tz}
+                  engine={engine}
+                  onEngine={onEngine}
+                />
+              </Suspense>
+            )}
+          />
         </div>
-      )}
+        <div hidden={view !== "runs"}>
+          <Runs api={api} tz={tz} />
+        </div>
+        {cohortOpened && (
+          <div hidden={view !== "cohort"}>
+            <Cohort api={api} tz={tz} onOpen={open} />
+          </div>
+        )}
+      </div>
       <footer>
         <ApiStatus api={api} />
       </footer>

@@ -168,7 +168,7 @@ function Harness({ api, settleMs = 0 }: { api: ReturnType<typeof fakeApi>; settl
  * machine can delay past a test's first read of the shapes (the flake that showed as "expected 0
  * to be 2" in a full run); the first frame draws every series, so one path is the signal. */
 const chartBox = async () => {
-  const box = (await screen.findByRole("img", { name: /^Timeline\./ })) as HTMLElement;
+  const box = (await screen.findByRole("img", { name: /^Timeline of sessions and heartbeats\./ })) as HTMLElement;
   await waitFor(() => expect(box.querySelector("svg path")).not.toBeNull());
   return box;
 };
@@ -405,6 +405,13 @@ describe("the table view", () => {
     await waitFor(() => expect(cells()[0]?.[5]).toBe("9m 20s"));
     expect(within(table).getByText("wakatime credit")).toBeTruthy();
   });
+
+  it("is named like the chart it is the twin of", async () => {
+    render(<Harness api={server().api} />);
+    const box = await chartBox();
+    expect(box.getAttribute("aria-label")).toMatch(/^Timeline of sessions and heartbeats\. /);
+    expect(screen.getByRole("table", { name: "Timeline of sessions and heartbeats, as a table" })).toBeTruthy();
+  });
 });
 
 /* Choosing a session. On the 800 x 260 chart the plot is 784 px from x = 8 over 1,660 s, so
@@ -501,6 +508,16 @@ describe("a chosen session", () => {
     expect(await screen.findAllByText(/^: No evidence in this session$/)).toHaveLength(2);
   });
 
+  it("takes the keyboard to its heading, which is above the table whose button chose it", async () => {
+    render(<Harness api={server().api} />);
+    await chartBox();
+    fireEvent.click(screen.getByRole("button", { name: "Details of session 1" }));
+    const heading = await screen.findByRole("heading", { name: "Session 1" });
+    expect(document.activeElement).toBe(heading);
+    fireEvent.click(screen.getByRole("button", { name: "Details of session 0" }));
+    expect(document.activeElement).toBe(await screen.findByRole("heading", { name: "Session 0" }));
+  });
+
   it("moves to another session and drops the answer for the one left", async () => {
     let release: () => void = () => {};
     const held = new Promise<void>((resolve) => { release = resolve; });
@@ -555,7 +572,7 @@ describe("failures", () => {
   it("says why when the sessions cannot be had, and draws nothing", async () => {
     render(<Harness api={server({ sessionsStatus: 404 }).api} />);
     expect(await screen.findByRole("alert")).toHaveProperty("textContent", "no heartbeats for subject 'demo'");
-    expect(screen.queryByRole("img", { name: /^Timeline\./ })).toBeNull();
+    expect(screen.queryByRole("img", { name: /^Timeline of sessions and heartbeats\./ })).toBeNull();
   });
 
   it("says so when the server names no engine", async () => {

@@ -14,6 +14,9 @@
   --series-2: #eb6834;
   --track: #cde2fb;
   --critical: #d03b3b;
+  /* Text in the blue of series 1, darkened until it reaches 4.5 to 1 on the surface (series 1
+     itself is 4.3 to 1, enough for a mark and not for words). */
+  --link: #1d62bb;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -27,6 +30,8 @@
     --series-1: #3987e5;
     --series-2: #d95926;
     --track: #0d366b;
+    --critical: #ff6b6b;
+    --link: #3987e5;
   }
 }
 :root[data-theme="dark"] {
@@ -40,6 +45,8 @@
   --series-1: #3987e5;
   --series-2: #d95926;
   --track: #0d366b;
+  --critical: #ff6b6b;
+  --link: #3987e5;
 }
 
 body {
@@ -59,6 +66,17 @@ section, footer { background: var(--surface); }
 code { font-family: ui-monospace, "Cascadia Code", monospace; }
 .muted { color: var(--text-2); font-size: 0.9rem; }
 [role="alert"] { color: var(--critical); }
+
+/* The keyboard's place. One ring for everything a key can reach, in the text colour so that it shows
+   on the page and on the blue of a chosen button; the two buttons that already have an outline (the
+   view and the session that are chosen) take it over while focused, since an element has one outline.
+   A link that skips to the view is off the page until it is focused. */
+:focus-visible,
+nav button[aria-current="page"]:focus-visible,
+button[aria-pressed="true"]:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+#content:focus { outline: none; }
+.skip { position: absolute; left: -999px; top: 0; padding: 0.5rem 1rem; background: var(--text); color: var(--page); }
+.skip:focus { left: 16px; top: 8px; z-index: 2; }
 
 /* The static demo's notice, above every view (web/src/demo): data that is generated, said where nobody
    can miss it. The orange is the second series colour, which is no more than a signal here. */
@@ -159,7 +177,7 @@ th button.sort, button.link { border: 0; background: none; padding: 0; font: inh
 th button.sort { text-decoration: underline dotted; }
 th[aria-sort="descending"] button.sort::after { content: "\00a0\25BC"; }
 th[aria-sort="ascending"] button.sort::after { content: "\00a0\25B2"; }
-button.link { color: var(--series-1); text-decoration: underline; font-weight: 600; }
+button.link { color: var(--link); text-decoration: underline; font-weight: 600; }
 .table-scroll[aria-busy="true"] { opacity: 0.6; }
 .table-scroll th:first-child { position: sticky; left: 0; background: var(--surface); }
 .flag-finding h4 { margin: 1rem 0 0.25rem; font-size: 0.95rem; }

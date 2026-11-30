@@ -1,4 +1,5 @@
 import type { components } from "../api/schema";
+import { scrollable } from "../scrollable";
 import { engineRows } from "./model";
 
 type Durations = components["schemas"]["Durations"];
@@ -10,8 +11,8 @@ export function EngineTable({ durations }: { durations: Durations }) {
   return (
     <section aria-labelledby="engines-title">
       <h2 id="engines-title">Credited time by engine</h2>
-      <div className="table-scroll">
-        <table>
+      <div className="table-scroll" ref={scrollable("Credited time by engine")}>
+        <table aria-labelledby="engines-title">
           <thead>
             <tr>
               <th>Engine</th>

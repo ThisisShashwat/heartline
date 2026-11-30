@@ -11,6 +11,9 @@ type EngineUsed = components["schemas"]["EngineUsed"];
  * answer is time buckets, which is also what keeps a 100,000 heartbeat window cheap to draw. */
 export const POINT_LIMIT = 5_000;
 
+/** The name of the chart, and the start of its table's: a reader who meets one knows the other. */
+export const TIMELINE_LABEL = "Timeline of sessions and heartbeats";
+
 /** A heartbeat the timeline needs: its time in epoch seconds. */
 export interface Beat {
   time: number;
