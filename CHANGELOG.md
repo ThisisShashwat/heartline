@@ -134,7 +134,8 @@ interop. Each item lands here as it is built.
 ### Detector baseline
 
 **The model is a placeholder: it is fitted on invented data and measures nothing about real
-behaviour (docs/phase2.md, milestone 13; the model card is T089).**
+behaviour (docs/phase2.md, milestone 13; docs/model-card.md says what it is and must not be used
+for).**
 
 - `pip install 'heartline[detect]'` adds scikit-learn (the extra `detect`; `uv sync` has it in the
   dev group). Nothing else in heartline imports it: `import heartline.detect` without it stops with
@@ -153,6 +154,22 @@ behaviour (docs/phase2.md, milestone 13; the model card is T089).**
   shared and read by eye. `heartline.detect.models` fits both with scikit-learn and the two scores
   agree to 1e-9 (Hypothesis). The default features leave out the time of day and what a worker's own
   setup fixes (docs/features.md "Which features a model reads").
+- `heartline.detect.evaluate.evaluate` scores a model on groups it was not fitted on: per fold and
+  pooled ROC AUC, average precision, balanced accuracy at a threshold taken from the training
+  sessions, the Brier score, a reliability table, a logistic model's coefficients and permutation
+  importance, all from the pure Python score that a shipped file is run with
+  (`heartline.evaluation/1`, with a Markdown rendering).
+- Six checks come with every evaluation (`heartline.detect.checks`): a label shuffle, group
+  overlap, the score with and without the features a launch fixes and the hours of the day, identity
+  columns and a four week time shift. A group on both sides of a fold and an identity column as a
+  feature stop the evaluation with a `LeakageError`; the rest report `pass`, `fail` or `skipped`.
+- `heartline detect evaluate`, `fit`, `score` and `explain`: evaluate a table (a runs export or
+  every subject of a database), write a model as a JSON file, give each session of a subject the
+  probability a model file assigns with what moved it (`heartline.scores/1`), and read a model file
+  in words. `evaluate` and `fit` need the extra; `score` and `explain` run without scikit-learn.
+- docs/model-card.md (what the baseline is, what it must not be used for, its numbers on the
+  synthetic cohort held to a test, what the checks cannot see and the known failure modes) and
+  docs/detector-runbook.md (how to run `evaluate` on real labelled data when there is some).
 
 ### Performance
 

@@ -40,6 +40,8 @@ gaps
 features
 flags
 cohort
+model-card
+detector-runbook
 privacy
 robustness
 synthetic

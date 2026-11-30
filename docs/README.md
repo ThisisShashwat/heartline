@@ -39,6 +39,10 @@ Read these in order to get caught up:
 
 29. [export-check.md](export-check.md): the first run of heartline on a real Hackatime export (the author's own account, 2026-11-30), aggregates only: whether every row parses (0 rejects), what the synthetic fixtures got wrong and what was fixed, observed against predicted Hackatime credit per agent run of this repository (33.87 h against 33.92 h over 30 runs), the predictor's precision and recall, and what a reviewer sees in the `heartline` heartbeats. Written by run 032.
 
+30. [model-card.md](model-card.md): the detector baseline: it is trained on invented data and is a placeholder, what it is and must not be used for, the features it reads and leaves out, its numbers on the synthetic cohort (a test regenerates them) with the label shuffle and the ablations beside them, what the checks cannot see and the known failure modes. Written by T089; the checks are `src/heartline/detect/checks.py` (T087).
+
+31. [detector-runbook.md](detector-runbook.md): how to run `heartline detect evaluate` on real labelled data when there is some: what counts as a label, the steps from an export to an evaluation, how to read the checks first, what to write down for a surprise. Its commands are checked against the command tree. Written by T089.
+
 The documentation site is built from this folder with `uv run sphinx-build -W --keep-going -b html docs site` (T063, decisions.md). `index.md` is its home page and holds the table of contents; this file is the same list in reading order, for GitHub, and a test fails when a page is in neither.
 
 Ground truth for the dataset:

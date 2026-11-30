@@ -1,0 +1,82 @@
+# Model card: the detector baseline
+
+**The baseline is trained on invented data and is a placeholder.** Its training sessions come from `heartline synth`, three profiles (`human`, `autonomous`, `prompted`) that were written by the people who wrote the features, so a high score on them measures how well two generators can be told apart by features chosen with those generators in view. It says nothing about real people or real autonomous runs, and every output of `heartline detect` says so in the same words: *A baseline trained on invented data: a placeholder, not a detector of real behaviour.*
+
+## What it is
+
+Two small models, both fitted by `heartline detect fit` and stored as a JSON file (`heartline.model/1`, `scoring/model.py`):
+
+- a **logistic regression** (L2, balanced class weights, features standardised on the training sessions), and
+- a **decision tree** (depth 3, balanced, a leaf holds at least five groups' worth of sessions).
+
+Each tells one label, `autonomous` by default, from every other label in the table (`human`, `human-prompted`, ...) and gives a session a probability of it. A file is read as JSON and never executed; scoring one session is a few multiplications in pure Python (`heartline.scoring`), so a model somebody sends can be read by eye, explained (`heartline detect explain`) and run (`heartline detect score`) with no scikit-learn.
+
+The commands are in [cli.md](cli.md); what a session and each feature are is in [features.md](features.md). [detector-runbook.md](detector-runbook.md) says how to run all of this on real labelled data when there is some.
+
+## Intended use
+
+- **A reference and a harness check.** It is the simplest thing that can be evaluated honestly, so that a later model has a number to beat and the evaluation, the splits and the checks have something to run on.
+- **A reader's aid for one subject's sessions:** which sessions look more like the autonomous profile than the rest, and which features moved that, as one more piece of evidence beside the flags ([flags.md](flags.md)).
+
+## Uses it must not have
+
+- Withholding, reducing or reviewing pay on its score.
+- Ranking or comparing people.
+- Any decision about a person. Flags are evidence for a human reviewer, not verdicts, and a model's probability is weaker evidence than a flag: the flag shows what was seen, the probability shows only that a weighted sum of 23 numbers is high (for the logistic model; the tree's shows which rule a session fell under).
+- A claim about real behaviour from a score on this model, before it has been fitted and evaluated on real labelled sessions (below) and the checks have passed.
+
+## The features it reads and leaves out
+
+It reads every feature of the registry ([features.md](features.md)) except the ones in `heartline.detect.models.EXCLUDED`, each left out for a stated reason (`--features all` puts them back, and the checks below show what that does):
+
+- **the four time-of-day features** (`start_hour_local`, `night_share`, `start_weekday_local` and `active_hours_fraction`): time of day is a proxy for where a person lives, and a detector that keys on night hours flags students in other time zones;
+- **`prompt_count` and `first_prompt_offset_s`**: a worker launched with one prompt has a count of 1 and its prompt in the first heartbeat by construction;
+- **the four line and token sums** (`ai_line_changes_sum`, `human_line_changes_sum`, `ai_input_tokens_sum`, `ai_output_tokens_sum`): a worker's own setup fixes what is reported.
+
+It never reads an identity column (`subject`, `run_id`, `ai_session`, `wakatime_cli`, a session id or an absolute time): the loader, `fit_model` and `evaluate` refuse a table that lists one.
+
+## Evaluation on the synthetic cohort
+
+The numbers below are the pooled held-out sessions of 4 folds of whole subjects (seed 0) over the test cohort: twelve synthetic subjects, four of each profile, three days each, 121 sessions. Each fold refits the model on its training subjects only, medians and standardisation included; sessions are scored with the pure Python `score` that a shipped file is run with; the threshold behind the balanced accuracy comes from the training sessions. A test regenerates this block and fails when it differs (`tests/detect/test_card.py`).
+
+<!-- evaluation:start -->
+| model | sessions | ROC AUC | PR AUC | balanced accuracy | Brier |
+|---|---|---|---|---|---|
+| logistic | 121 | 1.000 | 1.000 | 0.991 | 0.000 |
+| tree | 121 | 0.471 | 0.425 | 0.500 | 0.250 |
+
+| check | result | what it found |
+|---|---|---|
+| label shuffle | pass | real ROC AUC 1.000; 20 shuffles of the subject labels: mean 0.411 (from 0.123 to 0.790), 0 of them at or above the real one. Near a half (within 0.117). |
+| group overlap | pass | 12 groups, each in one test set and never in its own evaluation set |
+| construction features | pass | ROC AUC 1.000 with the 6 features the launch fixes and 1.000 without: adding them raises it by +0.000. |
+| time of day | pass | ROC AUC 1.000 with the 4 features of the hours of the day and 1.000 without: adding them raises it by +0.000. |
+| identity columns | pass | none of the 23 features is a subject, a run, a session or a time |
+| time shift | pass | 121 sessions recomputed 28 days later: every feature the model reads is equal. |
+<!-- evaluation:end -->
+
+How to read it:
+
+- **The profiles were written knowing the features, so a high score measures the generators.** An ROC AUC of 1 and a Brier score of 0 for the logistic model mean that two generators differ in some of the numbers the features were made from, which they were built to. It is the ceiling of a harness check and not a result.
+- **The tree is a stump here and scores at chance (a little under, 0.471).** Twelve subjects give a minimum leaf of about fifty sessions, so a depth 3 tree cannot split more than once or twice and what it learns does not carry to a held-out subject. The logistic model is the baseline; a tree needs many more groups.
+- **The label shuffle is weak at this size.** With four subjects of each label, dealing the labels out again gives AUCs from 0.123 to 0.790 and a mean of 0.411, so the check allows 0.117 around a half; its allowance is three standard errors of the shuffled mean or 0.05, whichever is larger, and falls towards 0.05 as more groups narrow the spread. It still says that none of the 20 shuffled tables reached the real score and that the pipeline does not score a half by looking at its test labels (a test makes a pipeline that does and the check fails it).
+- **The two ablations pass**: adding the six launch-fixed features or the four hours-of-the-day features to the default set changes the ROC AUC by 0.000, because the default set already separates the profiles. On a real table a gain above 0.05 is a `fail` and means the score leans on how a worker was launched or on the clock.
+- **The time shift passes at four whole weeks.** At an hour, `credited_s_wakapi` and `credit_ratio_wakapi` move (Wakapi cuts a duration at local midnight), which `tests/detect/test_checks.py` pins.
+
+## What the checks cannot see
+
+- A feature that is a copy of the label under an ordinary name scores perfectly on every check, because the shuffle moves the label and not the copy. The importance table of `heartline detect evaluate` (one feature carrying everything) is where it shows.
+- Few groups. With fewer than about five groups of a label every number is an anecdote, whatever the checks say; the evaluation refuses fewer groups than folds.
+- Labels. A score is only as good as the labels it was fitted against: if the autonomous label is a launch setting and not a behaviour, the model learns the setting.
+
+## Known failure modes
+
+- **Time zones.** The default set leaves out the four time-of-day features for a reason, but the Wakapi credit it does read (`credited_s_wakapi`, `credit_ratio_wakapi`) is cut at local midnight, so it moves with `--tz` and with where a session falls against midnight (the one-hour shift of the checks shows it).
+- **A plugin that throttles.** What a heartbeat is depends on the editor plugin (how often it sends, whether it sends while idle); two plugins on the same behaviour give different gaps, and a model fitted on one reads the other as a different kind of worker.
+- **Short sessions.** A session of a few heartbeats has most features missing (`NULL`); a missing value is read as the training median with an indicator column, so a short session scores near the middle whatever it was.
+- **A cohort of agents.** The autonomous side of the real data is one account's workers, launched the same way; a model that learns that account, its machine and its prompts has learned the account. Grouping by run does not remove it, and the label shuffle at the subject level cannot see it.
+- **Whatever the profiles omit.** Real people take breaks, change projects, review diffs and answer messages in ways the generators do not.
+
+## What real labelled data it needs
+
+[detector-runbook.md](detector-runbook.md) has the steps. In short: sessions from real people, labelled by something the person did not control, from many people and runs (20 groups of each label is a floor that is a judgment and not a measurement: the shuffle's allowance narrows with more groups and the folds need at least as many groups of each label as there are folds), with the "AI prompted like a human" side collected by a setup that differs from the autonomous one in the behaviour and in nothing else. Until then the answer to "can it detect autonomous AI time?" is that nobody has measured, which the status sentence says.
