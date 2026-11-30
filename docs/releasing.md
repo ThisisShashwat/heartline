@@ -18,7 +18,7 @@ answer.
    agree.
 2. **Where the repository lives.** The repository has no remote, so the package has no project URLs and
    the CI workflow has never run. Once it has an address: add `[project.urls]` (source, issues,
-   documentation, changelog), push, and **read the first run of every CI job** (`.github/workflows/ci.yml`
+   documentation, changelog), push, and **read the first run of every CI job** (nine: `lint`, `frontend`, `test`, `wheel`, `oracle`, and since phase 2 `detect`, `schemas`, `accessibility` and `demo`; `.github/workflows/ci.yml`
    was only parsed and checked against GitHub's workflow schema, never executed; its action versions came
    from search results and should be checked against the actions' release pages). The `oracle` job also
    needs to pass once on `postgres:17`: it has only run on PostgreSQL 16.2, locally.
@@ -26,10 +26,13 @@ answer.
    relative links (`docs/guide/index.md`, ...) are dead there. Make them absolute once the address is
    known (`tests/test_packaging.py` checks only that the README is the long description).
 4. **The name.** Nobody has checked that `heartline` is free on PyPI, or that it should be the name.
-5. **Whether to release before real data.** Every fixture is synthetic, and `docs/architecture.md`
-   section 11 lists what a real Hackatime export, WakaTime dump or transcript would settle (the
-   Parked item "First contact with real exports"). The flags' default thresholds are judgement. Say so in
-   the release notes, or wait.
+5. **Whether to release before real data.** Every fixture is synthetic. One real Hackatime export (the
+   author's own account) has been checked, aggregates only ([export-check.md](export-check.md)),
+   and no WakaTime dump, API listing or other account has; `docs/architecture.md` section 11 lists what
+   each would settle. The flags' default thresholds are judgement, and the detector is trained on invented
+   data ([model-card.md](model-card.md)). Say so in the release notes, or wait.
+6. **Which documentation pages go on a public site**, if the demo is published: see "The demo site"
+   below. The internal logs name the author's machine.
 
 ## The local checklist
 
@@ -140,8 +143,8 @@ A static site over synthetic data: the dashboard, a sample report and the docume
   or serve the folder with any static server. `uv run heartline demo build --out DIR` builds elsewhere; it
   refuses a folder that holds anything but an earlier build.
 - **Test it:** `uv run pytest tests/demo/test_site.py -m slow -n0` builds it into a temporary folder and opens
-  every page in Chromium from `file://` with no server (`web/e2e/demo.spec.ts` and `site.spec.ts`, the
-  Playwright project `static`; `HEARTLINE_DEMO_DIR` names the folder when you run them by hand with
+  every page in Chromium from `file://` with no server (`web/e2e/demo.spec.ts`, `site.spec.ts` and
+  `a11y.static.spec.ts`, the Playwright project `static`; `HEARTLINE_DEMO_DIR` names the folder when you run them by hand with
   `npm --prefix web run e2e -- --project=static`).
 - **Publish it, as the author, once there is a GitHub repository:** push to `main`, then in the repository's
   Settings, Pages, set **Source to GitHub Actions**. `.github/workflows/pages.yml` then builds and deploys
@@ -164,9 +167,14 @@ of it.
 1. Set the version in `pyproject.toml` (`uv lock` follows) and move the `[Unreleased]` notes of
    `CHANGELOG.md` under a heading with the version and the date. There is one version source:
    `heartline --version` reads the installed metadata.
-2. Run the local checklist on the commit, commit, and tag it: `git tag -a v0.1.0 -m "heartline 0.1.0"`.
-3. Upload to the test index first and install from there into a new environment:
+2. **Freeze the schemas of the release.** `uv run python scripts/dump_schemas.py tests/schema_baseline`
+   copies the schema files into a folder the tests compare with from then on: a key lost or retyped since
+   the release, without a new major version in its schema string, fails `tests/test_schema_files.py`. It is
+   stronger than the check against the last commit, which moves with every commit (docs/schemas.md). Commit
+   the folder with the release; the next release replaces it.
+3. Run the local checklist on the commit, commit, and tag it: `git tag -a v0.1.0 -m "heartline 0.1.0"`.
+4. Upload to the test index first and install from there into a new environment:
    `uv publish --publish-url https://test.pypi.org/legacy/` (`--dry-run` shows what it would send).
-4. Push the commit and the tag, publish to PyPI with `uv publish`, and create the GitHub release from the
+5. Push the commit and the tag, publish to PyPI with `uv publish`, and create the GitHub release from the
    changelog entry.
-5. Afterwards, start the next `[Unreleased]` section.
+6. Afterwards, start the next `[Unreleased]` section.

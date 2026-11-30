@@ -104,8 +104,10 @@ and every view of every subject has its requests.
 and script goes to a file of the folder, no page has a root-absolute link or a link to where it was
 built, and the dashboard is one classic script that loads the snapshot first.
 
-The browser tests (`web/e2e/demo.spec.ts` and `site.spec.ts`, the Playwright project `static`) open
-the built folder from `file://` with **no server behind it**: the home page and its three links, the
+The browser tests (`web/e2e/demo.spec.ts`, `site.spec.ts` and `a11y.static.spec.ts`, the Playwright
+project `static`) open the built folder from `file://` with **no server behind it**. The last is the
+accessibility pass over the demo's dashboard (axe in both themes, the keyboard, the names; docs/web.md
+"Accessibility"). The others: the home page and its three links, the
 documentation's home page and another page, the sample report's headline and its link back, and each
 view of the dashboard (overview, runs, cohort) with data and the banner. Each test records every
 request the page makes and fails when one is not to a file, and fails on any script error or

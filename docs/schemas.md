@@ -56,11 +56,12 @@ Three things about the shapes:
 
 **A new optional key keeps the major version; a removed, renamed or retyped key bumps it, and a bump needs a line in decisions.md and the CHANGELOG.** A consumer reads the keys it knows, so what breaks it is a key that is gone, a key whose type changed (a number that is now text, an `anyOf` that lost a member), or a key that was always there and may now be missing. A key that is new, or a choice that gained a member, breaks nobody.
 
-Three tests hold this (`tests/test_schema_files.py`):
+Four tests hold this (`tests/test_schema_files.py`):
 
 1. The files are regenerated from the models and compared with the committed ones, so a model that changes without its file fails (the fix is `uv run python scripts/dump_schemas.py`).
 2. The committed file is the baseline: compared with the file in the last commit, a schema that lost or retyped a key, or made an always-present key optional, fails unless the major version in its `schema` string changed. It can only run where git has an earlier version, and it catches the break before the commit that makes it.
-3. A name whose major is above 1 must appear, as `heartline.<name>/<major>`, in decisions.md and in the CHANGELOG.
+3. **The release's frozen copy (T094).** `scripts/dump_schemas.py tests/schema_baseline` at a release copies the files into a folder that the same break test is run against, which unlike the last commit's file does not move with each commit, so a break made in two small steps is still one. The test is skipped, and says why, until a release has been frozen (docs/releasing.md "Publishing").
+4. A name whose major is above 1 must appear, as `heartline.<name>/<major>`, in decisions.md and in the CHANGELOG.
 
 To bump a major, change the `major` of the entry in the registry, the `schema` literal of its model (a test holds it to the registry's string), regenerate the files, and write the line in decisions.md and the CHANGELOG saying what changed and why.
 

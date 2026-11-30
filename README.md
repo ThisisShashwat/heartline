@@ -4,11 +4,26 @@ Forensics toolkit for WakaTime-compatible heartbeat data (Hackatime, WakaTime, W
 
 It imports exports, reproduces the duration rules of Hackatime, WakaTime and Wakapi (each labelled
 with how sure we are of it), reconstructs sessions, raises explainable flags and extracts
-per-session features. It works on files you already have: it never
+per-session features. It writes a reviewer's report (one HTML file, no script, with a redacted
+mode that can be sent), compares many subjects side by side, and has a baseline detector that
+is trained on invented data and is a placeholder. It works on files you already have: it never
 calls Hackatime or WakaTime with anyone's API key. A flag is evidence with the innocent
 explanations beside it, never a verdict.
 
-Status: alpha, not released. Nothing has been published to PyPI.
+Status: alpha, not released. Nothing has been published to PyPI. One real Hackatime export has
+been checked ([docs/export-check.md](docs/export-check.md)); the rest is synthetic.
+
+## See it first
+
+```bash
+uv sync
+npm --prefix web ci
+uv run heartline demo build
+```
+
+That builds a static site over made-up data into `build/demo` (about 3 minutes): the dashboard, a
+sample report and the documentation. Open `build/demo/index.html` from disk; no server is needed
+([docs/demo.md](docs/demo.md)).
 
 ## Try it on generated data
 
