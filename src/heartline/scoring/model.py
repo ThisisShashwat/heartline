@@ -189,13 +189,21 @@ def _logistic(model: Model, values: list[float]) -> float:
 
 
 def _tree(model: Model, values: list[float]) -> float:
-    """Walks the tree. scikit-learn compares a tree's columns as 32-bit floats, so this does too:
-    a value within a rounding error of a threshold goes the way it goes there."""
+    return tree_path(model, values)[1].probability
+
+
+def tree_path(model: Model, values: list[float]) -> tuple[list[tuple[Node, bool]], Node]:
+    """The branches a session passes and the leaf it ends in. Each branch is the node and whether
+    the session went left, its column's value being at most the threshold. scikit-learn compares a
+    tree's columns as 32-bit floats, so this does too: a value within a rounding error of a
+    threshold goes the way it goes there."""
     column = {name: _float32(v) for name, v in zip(model.columns(), values, strict=True)}
-    node = model.nodes[0]
+    node, steps = model.nodes[0], []
     while node.column is not None:
-        node = model.nodes[node.left if column[node.column] <= node.threshold else node.right]
-    return node.probability
+        left = column[node.column] <= node.threshold
+        steps.append((node, left))
+        node = model.nodes[node.left if left else node.right]
+    return steps, node
 
 
 def _float32(value: float) -> float:
