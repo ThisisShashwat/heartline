@@ -32,6 +32,7 @@ reviewing
 :maxdepth: 1
 
 cli
+schemas
 formats
 durations
 sessions

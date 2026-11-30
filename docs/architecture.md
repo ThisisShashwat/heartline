@@ -133,7 +133,7 @@ Container is detected by magic bytes (`PK\x03\x04` zip, `1f 8b` gzip), not by fi
 src/heartline/
   __init__.py        __version__, read from package metadata (pyproject.toml is the single source)
   cli.py             Typer root app: global options, registers command groups, no logic
-  commands/          {breakdown, cohort, days, db, detect, durations, features, flags, gaps, globals, group, importing, inspect, opening, options, outputs, privacy, redaction, render, report, report_all, report_files, runs, serve, sessions, synth, transcripts, verify}
+  commands/          {breakdown, cohort, days, db, detect, durations, features, flags, gaps, globals, group, importing, inspect, opening, options, outputs, privacy, redaction, render, report, report_all, report_files, runs, schema, serve, sessions, synth, transcripts, verify}
                      thin Typer modules, one per command or group; globals, group, opening, options,
                      redaction and render are the helpers they share
   model/             {heartbeat, time, vocab}
@@ -157,8 +157,8 @@ src/heartline/
                      the detector baseline (T084, T085, T086: `evaluate` scores held-out folds with the pure Python model and reports the metrics, a reliability table, coefficients and permutation importance; T087: `checks` asks six questions of every evaluation, a group on both sides of a fold and an identity column as a feature stop it): a labelled table of sessions from a Parquet export or a database, folds that never put a group on both sides, and the two models fitted with scikit-learn and written down as JSON. It needs the optional extra `detect` and `import heartline.detect` says how to install it; only the command layer imports it
   scoring/           {explain, model}
                      a fitted model as a JSON file and its score in pure Python (T085): imports only the standard library and pydantic, so `heartline detect score` runs without scikit-learn and a model file is read as JSON and never run
-  schemas/           {registry}
-                     the names of everything heartline prints as JSON (T090): `heartline.<name>/<major>`, each with the model that describes it as `module:Class` text and what produces it; imports nothing of heartline, so it reads where the detector's extra is not installed. The models of the `--json` outputs are `commands/outputs.py`, those of the API answers `web/models.py`
+  schemas/           {registry}  *.json
+                     the names of everything heartline prints as JSON (T090) and a committed JSON Schema file for each (T091, `scripts/dump_schemas.py`): `heartline.<name>/<major>`, each with the model that describes it as `module:Class` text and what produces it; imports nothing of heartline, so it reads where the detector's extra is not installed. The models of the `--json` outputs are `commands/outputs.py`, those of the API answers `web/models.py`
   cohort/            {columns, evidence, order, outliers, parallel, subject, table, write}
                      one row per subject (T078): its facts, each engine's total, the median and 90th percentile of each feature over its sessions and, per flag, the sessions with evidence and the credit inside them; the spread of each column and its outliers by robust z (T079); what each flag found in each subject, sortable by one flag or one column and never ranked (T080); the subjects read one after another or several at once, a cursor each (T083a)
   report/            {build, document, format, html, index, limits, markdown, markup, model, prose, redact, slugs, style, svg}

@@ -43,6 +43,8 @@ Read these in order to get caught up:
 
 31. [detector-runbook.md](detector-runbook.md): how to run `heartline detect evaluate` on real labelled data when there is some: what counts as a label, the steps from an export to an evaluation, how to read the checks first, what to write down for a surprise. Its commands are checked against the command tree. Written by T089.
 
+32. [schemas.md](schemas.md): the `schema` string every JSON output and API answer starts with, the table of names (held to the registry by a test), `heartline schema`, and the compatibility rule: a new optional key keeps the major version, a removed, renamed or retyped key bumps it. Written by T091, with T090.
+
 The documentation site is built from this folder with `uv run sphinx-build -W --keep-going -b html docs site` (T063, decisions.md). `index.md` is its home page and holds the table of contents; this file is the same list in reading order, for GitHub, and a test fails when a page is in neither.
 
 Ground truth for the dataset:
