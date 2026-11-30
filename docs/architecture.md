@@ -153,6 +153,10 @@ src/heartline/
   flags/             {evaluate, registry, report, thresholds}  rules/
   flags/rules/       {activity, clock, timing}
   privacy/           {export, fields, pseudonymize, salt, scan, sessions, tables, useragent}
+  detect/            {dataset, models, split}
+                     the detector baseline (T084, T085): a labelled table of sessions from a Parquet export or a database, folds that never put a group on both sides, and the two models fitted with scikit-learn and written down as JSON. It needs the optional extra `detect` and `import heartline.detect` says how to install it; only the command layer imports it
+  scoring/           {model}
+                     a fitted model as a JSON file and its score in pure Python (T085): imports only the standard library and pydantic, so `heartline detect score` runs without scikit-learn and a model file is read as JSON and never run
   cohort/            {columns, evidence, order, outliers, parallel, subject, table, write}
                      one row per subject (T078): its facts, each engine's total, the median and 90th percentile of each feature over its sessions and, per flag, the sessions with evidence and the credit inside them; the spread of each column and its outliers by robust z (T079); what each flag found in each subject, sortable by one flag or one column and never ranked (T080); the subjects read one after another or several at once, a cursor each (T083a)
   report/            {build, document, format, html, index, limits, markdown, markup, model, prose, redact, slugs, style, svg}
@@ -167,8 +171,10 @@ docs/
 **Layering.** Dependencies point down this list and never up or sideways, so every file reads top to bottom and there are no cycles:
 
 ```
-cli > commands > web > report > cohort > { transcripts | features | flags | privacy } > sessions > durations > { ingest | synth } > store > model
+cli > commands > web > report > { cohort | detect } > { transcripts | features | flags | privacy } > sessions > durations > { ingest | synth | scoring } > store > model
 ```
+
+`detect` needs scikit-learn, the optional extra, so a contract in `pyproject.toml` lets nothing but `commands` and `cli` import it. `scoring` is a model file and its pure Python score and imports nothing of heartline, so it works where the extra is not installed (T085).
 
 The four packages in the braces are siblings and do not import each other. `cohort` (T078) sits above them and below `report`: it puts the per-subject builders of `features`, `flags`, `sessions` and `durations` side by side, one row per subject, and `report` may import it (the triage index of T081 will). `privacy` may import only `model` and `store` (it is the security-critical path, so its import surface stays small and auditable). `synth` (T059) sits beside `ingest` and may import only `model`: it makes files and reads nothing stored, and the reader that gives its files their own format, `ingest/formats/synthetic.py`, lives in `ingest`, so the generator and the reader share only a field list that a test compares. The contract is enforced, not hoped for: `import-linter` runs a `layers` contract plus a `forbidden` contract each for `privacy` and `synth`, configured in `pyproject.toml`, and runs as a pytest test. T002 sets it up on the packages that exist, and every item that adds a package adds it to the contract in the same commit, so each later item is checked from the start.
 

@@ -38,6 +38,11 @@ dependencies = [
 [project.scripts]
 heartline = "heartline.cli:app"
 
+[project.optional-dependencies]
+detect = [
+    "scikit-learn>=1.9.1",
+]
+
 [build-system]
 requires = ["uv_build>=0.11.14,<0.12.0"]
 build-backend = "uv_build"
@@ -53,6 +58,7 @@ dev = [
     "pytest-xdist[psutil]>=3.8.0",
     "pyyaml>=6.0.3",
     "ruff>=0.17.5",
+    "scikit-learn>=1.9.1",
     "syrupy>=7.0.2",
     "trove-classifiers>=2026.9.21.13",
 ]
@@ -89,11 +95,59 @@ layers = [
     "heartline.commands",
     "heartline.web",
     "heartline.report",
-    "heartline.cohort",
+    "heartline.cohort | heartline.detect",
     "heartline.transcripts | heartline.features | heartline.flags | heartline.privacy",
     "heartline.sessions",
     "heartline.durations",
-    "heartline.ingest | heartline.synth",
+    "heartline.ingest | heartline.synth | heartline.scoring",
+    "heartline.store",
+    "heartline.model",
+]
+
+# The detector needs scikit-learn, which is an optional extra, so only the command line may import
+# it, and it imports sklearn inside the command that fits a model (backlog T084).
+[[tool.importlinter.contracts]]
+name = "Only the command layer imports the detector"
+type = "forbidden"
+source_modules = [
+    "heartline.web",
+    "heartline.report",
+    "heartline.cohort",
+    "heartline.transcripts",
+    "heartline.features",
+    "heartline.flags",
+    "heartline.privacy",
+    "heartline.sessions",
+    "heartline.durations",
+    "heartline.ingest",
+    "heartline.synth",
+    "heartline.store",
+    "heartline.model",
+    "heartline.scoring",
+]
+forbidden_modules = ["heartline.detect"]
+
+# Scoring a model file needs no other part of heartline and no library but pydantic, so it runs
+# where the detector's extra is not installed (backlog T085).
+[[tool.importlinter.contracts]]
+name = "Scoring imports nothing of heartline"
+type = "forbidden"
+source_modules = ["heartline.scoring"]
+forbidden_modules = [
+    "heartline.cli",
+    "heartline.commands",
+    "heartline.web",
+    "heartline.report",
+    "heartline.cohort",
+    "heartline.detect",
+    "heartline.transcripts",
+    "heartline.features",
+    "heartline.flags",
+    "heartline.privacy",
+    "heartline.sessions",
+    "heartline.durations",
+    "heartline.ingest",
+    "heartline.synth",
     "heartline.store",
     "heartline.model",
 ]
@@ -110,6 +164,8 @@ forbidden_modules = [
     "heartline.web",
     "heartline.report",
     "heartline.cohort",
+    "heartline.detect",
+    "heartline.scoring",
     "heartline.transcripts",
     "heartline.features",
     "heartline.flags",
@@ -130,6 +186,8 @@ forbidden_modules = [
     "heartline.web",
     "heartline.report",
     "heartline.cohort",
+    "heartline.detect",
+    "heartline.scoring",
     "heartline.transcripts",
     "heartline.features",
     "heartline.flags",

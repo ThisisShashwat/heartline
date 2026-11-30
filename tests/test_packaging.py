@@ -30,6 +30,17 @@ def metadata(wheel):
         return Parser().parsestr(archive.read(name).decode())
 
 
+def required(metadata, extra: str | None = None) -> list[str]:
+    """The `Requires-Dist` lines of the package itself, or of its extra `extra`."""
+    marker = f"extra == '{extra}'" if extra else None
+    lines = metadata.get_all("Requires-Dist")
+    return [d for d in lines if (marker in d if marker else "extra ==" not in d)]
+
+
+def named(requirements: list[str]) -> set[str]:
+    return {re.split(r"[ <>=;(~!]", d, maxsplit=1)[0] for d in requirements}
+
+
 @pytest.fixture(scope="module")
 def wheel_names(wheel):
     with zipfile.ZipFile(wheel) as archive:
@@ -78,8 +89,14 @@ class TestTheMetadata:
 
     def test_the_dependencies_are_the_ones_pyproject_lists(self, metadata):
         listed = {re.split(r"[ <>=;]", d, maxsplit=1)[0] for d in PYPROJECT["dependencies"]}
-        built = {re.split(r"[ <>=;(]", d, maxsplit=1)[0] for d in metadata.get_all("Requires-Dist")}
-        assert built == listed
+        assert named(required(metadata)) == listed
+
+    def test_the_detector_is_an_extra_and_scikit_learn_is_not_a_dependency(self, metadata):
+        """The tool that counts hours does not need numpy and scipy (docs/phase2.md section 5)."""
+        assert metadata.get_all("Provides-Extra") == ["detect"]
+        assert "scikit-learn" not in named(required(metadata))
+        assert named(required(metadata, extra="detect")) == {"scikit-learn"}
+        assert set(PYPROJECT["optional-dependencies"]) == {"detect"}
 
     def test_no_test_only_package_is_a_dependency(self, metadata):
         built = " ".join(metadata.get_all("Requires-Dist"))
@@ -131,11 +148,12 @@ class TestTheFiles:
             assert f"{root}/{needed}" in sdist_names
 
 
-def isolated(wheel, *command, cwd):
-    """Run `heartline ...` from the wheel alone, in an environment made for this one call."""
+def isolated(wheel, *command, cwd, program="heartline"):
+    """Run `heartline ...` (or another `program`) from the wheel alone, in an environment made for
+    this one call."""
     uv = shutil.which("uv")
     result = subprocess.run(
-        [uv, "run", "--isolated", "--no-project", "--with", str(wheel), "heartline", *command],
+        [uv, "run", "--isolated", "--no-project", "--with", str(wheel), program, *command],
         cwd=cwd,
         capture_output=True,
         text=True,
@@ -154,6 +172,18 @@ class TestTheInstalledWheel:
         result = isolated(wheel, "--version", cwd=tmp_path)
         assert result.returncode == 0, result.stderr
         assert result.stdout.strip() == f"heartline {PYPROJECT['version']}"
+
+    def test_the_detector_says_to_install_its_extra_and_nothing_else_needs_it(
+        self, wheel, tmp_path
+    ):
+        """No scikit-learn here: `import heartline.detect` stops with the way to install it, and
+        the command line and the app, which the other tests of this class run, still import."""
+        result = isolated(wheel, "-c", "import heartline.detect", cwd=tmp_path, program="python")
+        assert result.returncode == 1
+        assert "ImportError: heartline.detect needs scikit-learn" in result.stderr
+        assert "pip install 'heartline[detect]'" in result.stderr
+        both = "import sys, heartline.cli, heartline.web.app; assert 'sklearn' not in sys.modules"
+        assert isolated(wheel, "-c", both, cwd=tmp_path, program="python").returncode == 0
 
     def test_a_synthetic_file_imports_and_has_credit(self, wheel, tmp_path):
         """The generator, the importer, the migrations and the SQL of the Hackatime engine, all of
