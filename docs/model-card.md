@@ -49,6 +49,14 @@ The numbers below are the pooled held-out sessions of 4 folds of whole subjects 
 | logistic | 121 | 1.000 | 1.000 | 0.991 | 0.000 |
 | tree | 121 | 0.471 | 0.425 | 0.500 | 0.250 |
 
+| logistic model on | sessions | ROC AUC | PR AUC | balanced accuracy | Brier |
+|---|---|---|---|---|---|
+| the default set (25 features) | 121 | 1.000 | 1.000 | 0.991 | 0.000 |
+| without the 2 prompt rates | 121 | 1.000 | 1.000 | 0.991 | 0.000 |
+| with the 5 source features | 121 | 1.000 | 1.000 | 0.991 | 0.000 |
+| the 5 source features alone | 121 | 1.000 | 1.000 | 0.981 | 0.002 |
+| the 2 prompt rates alone | 121 | 1.000 | 1.000 | 0.991 | 0.013 |
+
 | check | result | what it found |
 |---|---|---|
 | label shuffle | pass | real ROC AUC 1.000; 20 shuffles of the subject labels: mean 0.408 (from 0.118 to 0.785), 0 of them at or above the real one. Near a half (within 0.117). |
@@ -63,6 +71,7 @@ The numbers below are the pooled held-out sessions of 4 folds of whole subjects 
 How to read it:
 
 - **The profiles were written knowing the features, so a high score measures the generators.** An ROC AUC of 1 and a Brier score of 0 for the logistic model mean that two generators differ in some of the numbers the features were made from, which they were built to. It is the ceiling of a harness check and not a result.
+- **The second table is every phase 3 decision scored with and without, and it shows nothing, by construction.** The five source features alone and the two prompt rates alone each separate the three profiles perfectly (ROC AUC 1.000), and adding or removing either group moves no number, because the profiles carry the fields they read on purpose (a Claude Code plugin's rows arrive a minute or more late, an editor's within seconds, and the autonomous profile prompts rarely: [synthetic.md](synthetic.md)). The invented cohort cannot tell a source feature that carries the tool from one that carries behaviour; the real account can, and that is what decided it ([signals.md](signals.md), "The detector on real sessions").
 - **The tree is a stump here and scores at chance (a little under, 0.471).** Twelve subjects give a minimum leaf of about fifty sessions, so a depth 3 tree cannot split more than once or twice and what it learns does not carry to a held-out subject. The logistic model is the baseline; a tree needs many more groups.
 - **The label shuffle is weak at this size.** With four subjects of each label, dealing the labels out again gives AUCs from 0.118 to 0.785 and a mean of 0.408, so the check allows 0.117 around a half; its allowance is three standard errors of the shuffled mean or 0.05, whichever is larger, and falls towards 0.05 as more groups narrow the spread. It still says that none of the 20 shuffled tables reached the real score and that the pipeline does not score a half by looking at its test labels (a test makes a pipeline that does and the check fails it).
 - **The three ablations pass**: adding the seven launch-fixed features, the four hours-of-the-day features or the five source features to the default set changes the ROC AUC by 0.000, because the default set already separates the profiles. On a real table a gain above 0.05 is a `fail` and means the score leans on how a worker was launched, on the clock or on which tool sent the rows.
