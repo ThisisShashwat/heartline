@@ -50,9 +50,31 @@ BEATS = [
     (20_000, "app", 1, NONE, NONE, NONE, NONE, NONE),
     (30_000, "file", NONE, 2_000_000_000, NONE, 3_000_000_000, NONE, NONE),
     (30_010, "file", NONE, 2_000_000_000, NONE, 3_000_000_000, NONE, NONE),
+    (40_000, "file", 5, NONE, NONE, NONE, NONE, NONE),  # session 5: 59 s of credit
+    (40_059, "file", NONE, NONE, NONE, NONE, NONE, NONE),
+    (50_000, "file", 5, NONE, NONE, NONE, NONE, NONE),  # session 6: 60 s of credit
+    (50_060, "file", NONE, NONE, NONE, NONE, NONE, NONE),
 ]
 
-GOLDEN = [
+# The Claude session (`ai_session`) of the heartbeat at an offset, for the offsets that have one.
+AI_SESSION = {0: "a", 10: "a", 20: "a", 30: "b", 40: "b", 60: "b", 20_000: "c"}
+
+# The phase 3 features, by session. Session 0: two Claude sessions (a, b), two prompts, credit
+# 10 + 10 + 10 + 10 + 20 = 60 s, so 2 prompts in a sixtieth of an hour = 120 an hour, and the two
+# prompts (both with an `ai_session`) over 2 Claude sessions = 1. Session 1: 30 s of credit is
+# under the minute that makes a rate. Session 3: one prompt in the Claude session c, no credit.
+# Session 5: 59 s, under the minute. Session 6: exactly 60 s, one prompt: 60 an hour.
+CADENCE = [
+    {"agent_sessions": 2, "prompts_per_credited_hour": 120.0, "prompts_per_agent_session": 1.0},
+    {"agent_sessions": 0, "prompts_per_credited_hour": None, "prompts_per_agent_session": None},
+    {"agent_sessions": 0, "prompts_per_credited_hour": None, "prompts_per_agent_session": None},
+    {"agent_sessions": 1, "prompts_per_credited_hour": None, "prompts_per_agent_session": 1.0},
+    {"agent_sessions": 0, "prompts_per_credited_hour": None, "prompts_per_agent_session": None},
+    {"agent_sessions": 0, "prompts_per_credited_hour": None, "prompts_per_agent_session": None},
+    {"agent_sessions": 0, "prompts_per_credited_hour": 60.0, "prompts_per_agent_session": None},
+]
+
+BASE = [
     {
         "prompt_count": 2,
         "prompt_length_mean": 32.5,
@@ -113,7 +135,23 @@ GOLDEN = [
         "write_ratio": None,
         "app_heartbeat_ratio": 0.0,
     },
+    *(
+        {
+            "prompt_count": 1,
+            "prompt_length_mean": 5.0,
+            "prompt_length_max": 5,
+            "first_prompt_offset_s": 0.0,
+            "ai_line_changes_sum": 0,
+            "human_line_changes_sum": 0,
+            "ai_input_tokens_sum": 0,
+            "ai_output_tokens_sum": 0,
+            "write_ratio": None,
+            "app_heartbeat_ratio": 0.0,
+        }
+        for _ in range(2)
+    ),
 ]
+GOLDEN = [{**row, **cadence} for row, cadence in zip(BASE, CADENCE, strict=True)]
 
 
 @pytest.fixture
@@ -126,6 +164,7 @@ def golden(con, store):
                 type=kind,
                 category="ai coding",
                 ai_prompt_length=length,
+                ai_session=AI_SESSION.get(at),
                 ai_line_changes=ai_lines,
                 human_line_changes=human_lines,
                 ai_input_tokens=tokens_in,
@@ -141,10 +180,10 @@ def golden(con, store):
 
 
 def test_there_is_one_row_per_session_in_time_order(golden):
-    assert len(golden) == 5
+    assert len(golden) == 7
 
 
-@pytest.mark.parametrize("session", range(5))
+@pytest.mark.parametrize("session", range(7))
 def test_each_session_has_the_numbers_worked_out_by_hand(golden, session):
     assert_same(golden[session], GOLDEN[session])
 

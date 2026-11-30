@@ -45,6 +45,9 @@ Each feature is `(name, version, type, definition, SQL)`. The definition below i
 | `ai_output_tokens_sum` | prompt | BIGINT | 1 | The sum of the output tokens over the session's heartbeats, 0 when none of them reports it. |
 | `write_ratio` | prompt | DOUBLE | 1 | The share of the session's heartbeats that are writes among those that say whether they are one, NULL when none does. |
 | `app_heartbeat_ratio` | prompt | DOUBLE | 1 | The share of the session's heartbeats whose type is app, which in a Claude session are the prompts and tool results the relabel found no file for. |
+| `agent_sessions` | prompt | BIGINT | 1 | The number of different Claude sessions (`ai_session` values) among the session's heartbeats, 0 when none has one. |
+| `prompts_per_credited_hour` | prompt | DOUBLE | 1 | The session's prompt heartbeats over its Hackatime credit in hours, NULL under 60 credited seconds, and per session at the threshold, which joins every Claude session that shares its hours (a Claude session's own rate is what the `sparse_prompts` flag reads). |
+| `prompts_per_agent_session` | prompt | DOUBLE | 1 | The prompt heartbeats that have an `ai_session` over the number of Claude sessions among the session's heartbeats, NULL when none has one. |
 | `distinct_entities` | entity | BIGINT | 1 | The number of different entities among the session's heartbeats, ignoring those with none. |
 | `entity_switches_per_min` | entity | DOUBLE | 1 | The entity switches per minute of the session's wall time, NULL for a session that is one instant. |
 | `revisit_rate` | entity | DOUBLE | 1 | The share of the session's entity switches that go to an entity the session had already visited, NULL when it has no switch. |
@@ -137,6 +140,9 @@ The detector baseline (`heartline.detect`, backlog T084 to T089) reads **every f
 | `live_heartbeat_share` | added in phase 3 and read only from its retrain (T115): it says which tool sent the rows, and a person prompting the same tool looks the same |
 | `live_prompt_share` | added in phase 3 and read only from its retrain (T115): it says which tool sent the rows, and a person prompting the same tool looks the same |
 | `editor_field_share` | added in phase 3 and read only from its retrain (T115): it says which tool sent the rows, and a person prompting the same tool looks the same |
+| `agent_sessions` | added in phase 3 and read only from its retrain (T115): per session at 900 s it joins every Claude session that shares the hours, an scheduler's with a worker's |
+| `prompts_per_credited_hour` | added in phase 3 and read only from its retrain (T115): per session at 900 s it joins every Claude session that shares the hours, an scheduler's with a worker's |
+| `prompts_per_agent_session` | added in phase 3 and read only from its retrain (T115): per session at 900 s it joins every Claude session that shares the hours, an scheduler's with a worker's |
 <!-- excluded:end -->
 
 A model is a JSON file read without scikit-learn, and a missing feature is never a 0 in it: it becomes the median of the rows the model was fitted on, and a feature that was ever missing in them has a column that says so. A model refuses a table whose feature versions or fingerprint differ from its own.

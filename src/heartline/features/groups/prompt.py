@@ -13,9 +13,14 @@ that is not an AI agent) has 0 for them and is not told apart from one that repo
 input token count is not summed: Hackatime has no column for it.
 """
 
-from heartline.features.registry import Feature, check_unique
+from heartline.features.groups.timing import GAPS
+from heartline.features.registry import Feature, check_unique, credit_column
 
 PROMPT = "ai_prompt_length > 0"
+CADENCE = ("agent_sessions", "prompts_per_credited_hour", "prompts_per_agent_session")
+"""The features of phase 3 (T105) that count Claude sessions and prompts per hour."""
+CREDIT_S = f"coalesce(sum({credit_column('hackatime')}) {GAPS}, 0.0)"
+MIN_CREDIT_S = 60.0  # under a minute of credit a rate per hour is noise, so it is NULL
 
 
 def _sum_feature(column: str, what: str) -> Feature:
@@ -83,6 +88,34 @@ FEATURES = check_unique(
             "The share of the session's heartbeats whose type is app, which in a Claude session "
             "are the prompts and tool results the relabel found no file for.",
             "count(*) FILTER (WHERE type = 'app') / count(*)",
+        ),
+        Feature(
+            "agent_sessions",
+            1,
+            "BIGINT",
+            "The number of different Claude sessions (`ai_session` values) among the session's "
+            "heartbeats, 0 when none has one.",
+            "count(DISTINCT ai_session)",
+        ),
+        Feature(
+            "prompts_per_credited_hour",
+            1,
+            "DOUBLE",
+            "The session's prompt heartbeats over its Hackatime credit in hours, NULL under "
+            f"{MIN_CREDIT_S:g} credited seconds, and per session at the threshold, which joins "
+            "every Claude session that shares its hours (a Claude session's own rate is what "
+            "the `sparse_prompts` flag reads).",
+            f"count(*) FILTER (WHERE {PROMPT}) "
+            f"/ nullif(CASE WHEN {CREDIT_S} >= {MIN_CREDIT_S} THEN {CREDIT_S} END / 3600.0, 0)",
+        ),
+        Feature(
+            "prompts_per_agent_session",
+            1,
+            "DOUBLE",
+            "The prompt heartbeats that have an `ai_session` over the number of Claude sessions "
+            "among the session's heartbeats, NULL when none has one.",
+            f"count(*) FILTER (WHERE {PROMPT} AND ai_session IS NOT NULL) "
+            "/ nullif(count(DISTINCT ai_session), 0)",
         ),
     ]
 )

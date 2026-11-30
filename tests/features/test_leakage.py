@@ -51,12 +51,29 @@ def test_the_identity_and_label_columns_are_not_features():
     assert {"run_id", "subject", "ai_session"} <= {*META_COLUMNS, *LABEL_COLUMNS, *IDENTIFYING}
 
 
+# The one way an identifying column may appear: counted or tested for presence, so that its values
+# (which name a run) never reach a number. `ai_session` is the Claude session id.
+COUNTED = {"ai_session": ("count(DISTINCT ai_session)", "ai_session IS NOT NULL")}
+
+
+def reads_of(column: str, sql: str) -> bool:
+    """Whether `sql` names `column` other than in the uses `COUNTED` allows for it."""
+    for use in COUNTED.get(column, ()):
+        sql = sql.replace(use, "")
+    return re.search(rf"\b{column}\b", sql) is not None
+
+
 @pytest.mark.parametrize("column", IDENTIFYING)
 def test_no_feature_and_no_input_column_reads_an_identifying_column(column):
-    reads = re.compile(rf"\b{column}\b")
     sources = [(f.name, f.sql) for f in all_features()]
     sources += [(c.name, c.sql) for c in all_columns()]
-    assert [name for name, sql in sources if reads.search(sql)] == []
+    assert [name for name, sql in sources if reads_of(column, sql)] == []
+
+
+def test_the_guard_for_a_counted_column_catches_a_bare_read():
+    assert not reads_of("ai_session", "count(DISTINCT ai_session) / 2")
+    assert reads_of("ai_session", "min(ai_session)")
+    assert reads_of("ai_session", "count(DISTINCT ai_session) + length(max(ai_session))")
 
 
 # `created_at` is a time, so a feature may read it only as a difference from `time` (the lag the

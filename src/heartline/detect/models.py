@@ -21,7 +21,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.tree import DecisionTreeClassifier
 
 from heartline.detect.dataset import Dataset, require_no_identity
-from heartline.features.groups import source, timeofday
+from heartline.features.groups import prompt, source, timeofday
 from heartline.scoring.model import STATUS, Feature, Model, Node, Trained
 
 Kind = Literal["logistic", "tree"]
@@ -35,6 +35,10 @@ _SETUP = (
 _TOOL = (
     "added in phase 3 and read only from its retrain (T115): it says which tool sent the rows, "
     "and a person prompting the same tool looks the same"
+)
+_UNIT = (
+    "added in phase 3 and read only from its retrain (T115): per session at 900 s it joins "
+    "every Claude session that shares the hours, an scheduler's with a worker's"
 )
 EXCLUDED: dict[str, str] = {
     **{
@@ -53,7 +57,10 @@ EXCLUDED: dict[str, str] = {
     "ai_input_tokens_sum": f"{_SETUP}, and so the input tokens",
     "ai_output_tokens_sum": f"{_SETUP}, and so the output tokens",
     **{feature.name: _TOOL for feature in source.FEATURES},
+    **dict.fromkeys(prompt.CADENCE, _UNIT),
 }
+PHASE3 = (*(feature.name for feature in source.FEATURES), *prompt.CADENCE)
+"""The excluded features that phase 3 added, which the retrain of T115 takes up or leaves out."""
 """The features the default set leaves out, each with why. `--features all` puts them back."""
 
 

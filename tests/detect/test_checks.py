@@ -19,7 +19,6 @@ from heartline.detect.checks import (
     ABLATION_GAIN,
     CONSTRUCTION,
     SHIFT_DAYS,
-    SOURCE,
     TIME_OF_DAY,
     _shuffled,
     construction_features,
@@ -227,13 +226,13 @@ def test_an_ablation_the_table_cannot_ask_is_skipped_and_says_why():
     assert "would read nothing else" in found.detail
 
 
-def test_the_feature_sets_of_the_ablations_are_the_excluded_ones_split_in_three():
-    from heartline.detect.models import EXCLUDED
+def test_the_feature_sets_of_the_ablations_are_the_excluded_ones_split_three_ways():
+    from heartline.detect.models import EXCLUDED, PHASE3
 
-    assert set(CONSTRUCTION) | set(TIME_OF_DAY) | set(SOURCE) == set(EXCLUDED)
+    assert set(CONSTRUCTION) | set(TIME_OF_DAY) | set(PHASE3) == set(EXCLUDED)
     assert not set(CONSTRUCTION) & set(TIME_OF_DAY)
-    assert not set(CONSTRUCTION) & set(SOURCE)
-    assert not set(TIME_OF_DAY) & set(SOURCE)
+    assert not set(CONSTRUCTION) & set(PHASE3)
+    assert not set(TIME_OF_DAY) & set(PHASE3)
     assert {"prompt_count", "first_prompt_offset_s"} <= set(CONSTRUCTION)
 
 
