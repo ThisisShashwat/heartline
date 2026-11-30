@@ -12,7 +12,8 @@ decided where the model is fitted (`detect.models`), never here.
 
 import json
 from collections import Counter
-from dataclasses import dataclass
+from collections.abc import Iterable
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import duckdb
@@ -90,12 +91,17 @@ def from_database(
     csv: Path | None = None,
     threshold_s: float = DEFAULT_THRESHOLD_S,
     features: list[Feature] | None = None,
+    shift_s: float = 0.0,
 ) -> Dataset:
     """The sessions of every subject in `con`, each labelled with its subject's label (`csv`, then
-    the header of its file: `features.subject_labels.subject_labels`).
+    the header of its file: `features.subject_labels.subject_labels`). With `shift_s` every
+    heartbeat, and the window of `params` if it has one, is moved that many seconds first: the
+    table the same behaviour would give at another time (`detect.checks.time_shift`).
 
     Raises ValueError for a subject with no label, naming it, and for what `load_parquet` refuses.
     """
+    if shift_s and params.window:
+        params = replace(params, window=(params.window[0] + shift_s, params.window[1] + shift_s))
     features = all_features() if features is None else features
     labelled = subject_labels(con, csv)
     unlabelled = [name for name in subjects(con) if labelled.get(name) is None]
@@ -108,7 +114,7 @@ def from_database(
     rows: list[tuple] = []
     for name in subjects(con):
         with (
-            subject_relation(con, name) as relation,
+            subject_relation(con, name, shift_s) as relation,
             chunked_feature_table(con, relation, name, params, features, threshold_s) as table,
         ):
             rows += [(*row, labelled[name]) for row in table.fetchall()]
@@ -172,6 +178,7 @@ def _info(feature: Feature) -> dict:
 def _dataset(columns: dict[str, list], meta: dict, source: str) -> Dataset:
     """The `Dataset` of column-oriented `columns` and the metadata of the features in them."""
     wanted = [info["name"] for info in meta["features"]]
+    require_no_identity(wanted)
     missing = [name for name in wanted if name not in columns]
     if missing:
         raise ValueError(f"{source} lacks the feature columns {', '.join(missing)}")
@@ -217,3 +224,22 @@ def _labels(columns: dict[str, list], source: str) -> tuple[str, ...]:
 NOT_FEATURES = frozenset((*META_COLUMNS, *LABEL_COLUMNS))
 """The columns of a feature table that a model must not be trained on (`features.assemble`,
 `features.labels`): who, when and which run."""
+
+IDENTITY = frozenset((*NOT_FEATURES, "ai_session", "time", "created_at"))
+"""The columns that name a person, a run, a session of the AI or an absolute time. A model that
+reads one learns who or when and not how the time was spent; one that reads the label is the label.
+`NOT_FEATURES` and the identifiers of the transcript and of the plugin's source."""
+
+
+class LeakageError(ValueError):
+    """The table or the folds let the label into the score, so a number from them means nothing."""
+
+
+def require_no_identity(names: Iterable[str]) -> None:
+    """Raises `LeakageError` naming each of `names` that is an identity column."""
+    found = sorted(IDENTITY.intersection(names))
+    if found:
+        raise LeakageError(
+            f"{', '.join(found)} cannot be a feature: it says who or when, so a model would learn "
+            "the group and not the behaviour"
+        )

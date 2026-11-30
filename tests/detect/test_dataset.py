@@ -12,7 +12,14 @@ import numpy as np
 import pytest
 
 from factories import heartbeat
-from heartline.detect.dataset import NOT_FEATURES, Dataset, from_database, load_parquet
+from heartline.detect.dataset import (
+    IDENTITY,
+    NOT_FEATURES,
+    Dataset,
+    LeakageError,
+    from_database,
+    load_parquet,
+)
 from heartline.detect.split import Group
 from heartline.durations.base import EngineParams
 from heartline.features.export import export_features
@@ -176,3 +183,42 @@ def test_a_database_with_one_label_is_refused(con, tmp_path):
 def test_the_columns_that_are_not_features_are_who_when_and_which_run():
     assert {"subject", "run_id", "label", "start_time", "end_time"} <= NOT_FEATURES
     assert not {feature.name for feature in all_features()} & NOT_FEATURES
+
+
+@pytest.mark.parametrize(
+    "column", ["subject", "run_id", "ai_session", "wakatime_cli", "start_time"]
+)
+def test_a_table_that_lists_an_identity_column_as_a_feature_is_refused(runs, tmp_path, column):
+    named = tmp_path / "named.parquet"
+    info = json.dumps([{"name": column, "version": 1}])
+    duckdb.sql(
+        f"COPY (SELECT label, 1 AS {column} FROM read_parquet('{runs.as_posix()}')) "
+        f"TO '{named.as_posix()}' (FORMAT parquet, KV_METADATA {{features: '{info}', "
+        "feature_version: 'abc'})"
+    )
+    with pytest.raises(LeakageError, match=f"{column} cannot be a feature"):
+        load_parquet(named)
+
+
+def test_no_feature_of_the_registry_is_an_identity_column():
+    assert not {feature.name for feature in all_features()} & IDENTITY
+
+
+def test_a_shifted_database_table_has_the_same_features_four_weeks_later(con, tmp_path):
+    put_subjects(con, ["a", "b"])
+    labels = write_labels(tmp_path / "labels.csv", "a,x\nb,y\n")
+    now = from_database(con, PARAMS, labels)
+    later = from_database(con, PARAMS, labels, shift_s=28 * 86_400)
+    np.testing.assert_array_equal(now.values, later.values)
+    assert now.labels == later.labels
+
+
+def test_shifting_the_table_moves_the_window_with_it(con, tmp_path):
+    put_subjects(con, ["a", "b"])
+    labels = write_labels(tmp_path / "labels.csv", "a,x\nb,y\n")
+    shift = 7 * 86_400
+    window = EngineParams(window=(START - 1, START + 1000))
+    assert from_database(con, window, labels).sessions == 2
+    # The rows are a week later and so is the window: the same two sessions. A window left where it
+    # was would hold none of them.
+    assert from_database(con, window, labels, shift_s=shift).sessions == 2

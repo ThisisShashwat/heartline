@@ -104,11 +104,16 @@ def build_comparison(
 
 
 @contextmanager
-def subject_relation(con: duckdb.DuckDBPyConnection, subject: str) -> Iterator[str]:
-    """A temporary view of one subject's heartbeats, which works on a read-only connection."""
+def subject_relation(
+    con: duckdb.DuckDBPyConnection, subject: str, shift_s: float = 0.0
+) -> Iterator[str]:
+    """A temporary view of one subject's heartbeats, which works on a read-only connection. With
+    `shift_s` every `time` is moved by that many seconds, for asking what a table would be later."""
     literal = "'" + subject.replace("'", "''") + "'"
+    moved = f'* REPLACE ("time" + {float(shift_s)!r} AS "time")' if shift_s else "*"
     con.execute(
-        f"CREATE OR REPLACE TEMP VIEW {VIEW} AS SELECT * FROM heartbeats WHERE subject = {literal}"
+        f"CREATE OR REPLACE TEMP VIEW {VIEW} AS SELECT {moved} FROM heartbeats "
+        f"WHERE subject = {literal}"
     )
     try:
         yield VIEW
