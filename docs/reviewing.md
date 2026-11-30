@@ -35,6 +35,10 @@ The report is made to be read in two minutes, and that is a design target and no
 is tested is a proxy (the summary is at most 120 words, every section opens with a plain sentence, and
 the headline numbers come before the first heading of detail). No reviewer has read one yet.
 
+## One project at a time
+
+The question is often about one project in an account that has many. `heartline subjects copy --project NAME --from me --to me-NAME` makes a subject of that project's heartbeats (the source keeps all of its rows, and running it again adds nothing), and then every command and the report take `--subject me-NAME`. The copy's Hackatime credit is the project's row under `breakdown --by project --attribution group`, not the `owner` row; [the command reference](cli.md) says why, and that `cohort` would count the copy beside the account it came from.
+
 ## Your first real export
 
 Everything here has run on generated data only. When you hold a real export, the order that

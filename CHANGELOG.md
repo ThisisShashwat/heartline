@@ -257,6 +257,17 @@ for).**
   need. The report and the redacted export finish inside 2 GB and the feature export inside 1 GB, only
   slower (`docs/architecture.md` section 5 has each stage at several limits).
 
+### Subjects
+
+- `heartline subjects copy --project NAME --from SUBJECT --to SUBJECT` copies the heartbeats of one
+  project of a subject into a subject of its own, so that every engine, session, flag and report can
+  answer about one project (`--json` prints `heartline.subjects-copy/1`). The source is not changed,
+  the rows keep every column but `seq` (new, in the source's order), the dedupe key (the one an import
+  into the target makes) and the import, and running it again adds nothing. Before, the same needed
+  hand-written SQL (run 032). `docs/cli.md` "One project at a time" says what the copy's credit is
+  (Hackatime's grouped credit of the project, a test holds that) and that `cohort` counts a copy as a
+  subject.
+
 ### Changed
 
 - `heartline days --as-of` reads a date or a time with no offset in `--tz`, as `--since` and `--until`
