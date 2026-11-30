@@ -77,9 +77,9 @@ class TestTheCommandsTable:
     ADDOPTS = PYPROJECT["tool"]["pytest"]["ini_options"]["addopts"]
 
     def test_the_suite_runs_in_parallel_by_module(self):
-        assert "-n auto" in self.ADDOPTS
+        assert "-n logical --maxprocesses 4" in self.ADDOPTS
         assert "--dist loadscope" in self.ADDOPTS
-        assert "`-n auto --dist loadscope`" in RELEASING
+        assert "`-n logical --maxprocesses 4 --dist loadscope`" in RELEASING
 
     def test_each_command_in_the_table_is_written_out(self):
         for command in [

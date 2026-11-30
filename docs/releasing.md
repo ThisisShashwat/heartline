@@ -77,24 +77,39 @@ The suite runs in parallel and has two Hypothesis profiles (T096, run 028). Whic
 
 | Command | Examples a property | Processes | For |
 | --- | --- | --- | --- |
-| `uv run pytest` | 20 (`default`) | one per physical core | every day, before each commit |
+| `uv run pytest` | 20 (`default`) | one per logical CPU, at most 4 | every day, before each commit |
 | `uv run pytest -n0 path::test -x` | 20 | one | a single test, `-k`, a debugger |
-| `uv run pytest --cov --hypothesis-profile=ci` | 200, derandomised (`ci`) | one per physical core | the release checklist; CI runs it with `HYPOTHESIS_PROFILE=ci` |
+| `uv run pytest --cov --hypothesis-profile=ci` | 200, derandomised (`ci`) | one per logical CPU, at most 4 | the release checklist; CI runs it with `HYPOTHESIS_PROFILE=ci` |
 | `uv run pytest -m slow -n0` | 20 | one | the benchmarks, which are never part of the gate and write big files to `.tmp/`, and the demo site's build and browser tests (`tests/demo/test_site.py`, about 5 minutes) |
 
 - **Same tests everywhere.** Both profiles collect the same tests; only how hard a property tries
   differs. A property that names its own count (`tests/budget.py`: `examples(25)`) runs 25 under `ci`
   and a fifth of that, never under 5, by default; the import cuts of `tests/robustness/test_import.py`
   step 4 times further apart by default. Nothing is skipped and no assertion changed.
-- **How it runs in parallel.** `pyproject.toml` has `-n auto --dist loadscope` (pytest-xdist, with
-  psutil so that `auto` counts physical cores). `tests/conftest.py` makes the scope of a test its
-  module, so a module's own fixtures are built once and a file whose tests build on each other
+- **How it runs in parallel.** `pyproject.toml` has `-n logical --maxprocesses 4 --dist loadscope`
+  (pytest-xdist, with psutil so that `logical` counts logical CPUs; the cap keeps a large machine from
+  starting dozens of workers, each of which may run a browser). It was `-n auto`, which counts physical
+  cores and gave two workers on this machine (2 cores, 4 logical CPUs); run 036 measured four workers
+  on the same tests: 963.7 s against 1,389.8 s (the list below). My reading, not proved: much of a
+  worker's time is spent waiting on the disk and on child processes (a browser, `uv build`,
+  `sphinx`), which a third and fourth worker fill; each test did take longer (summed 3,494 s against
+  2,622 s), and the wall time still fell by 31 percent. `tests/conftest.py` makes the scope of a test
+  its module, so a module's own fixtures are built once and a file whose tests build on each other
   (`tests/test_guide.py`) stays on one worker; the cohort tests (`tests/cohort/` and
   `tests/features/test_subject_labels.py`) are one group, because the twelve subject database and its
   table are slow to build. The longest groups are handed out first (`LONGEST` in `tests/conftest.py`).
   Measure again after the suite changes: `uv run pytest --durations=0`, sum the lines by file, and move
   what is on top. `@pytest.mark.xdist_group` does nothing here (pytest 9.2 with pytest-xdist 3.8), which
   is why the groups are made by a scheduler subclass.
+- **What the suite cost in run 036** (`uv run pytest --durations=0`, default profile, no `--cov`;
+  `scripts/clock_probe.py` beside each, the loop alone in seconds): at `1eb8d53`, 2 workers, 4,670
+  passed and 16 skipped in **1,389.8 s** (probe 4.7 before and 11.8 after), 2,622 s of summed per-test
+  time, of which 4,031 entries under 1 s are 719 s and the 134 of 3 s and over are 1,245 s; after a
+  change to `tests/commands/test_detect.py` (222 s to 100 s alone) and `-n logical`, 4 workers, 4,672
+  passed in **963.7 s** (probe 5.1 before and 4.4 after). The probe moved by a factor of 2 inside one
+  run, so a difference of a few percent between two runs here means nothing; 31 percent is more than
+  the noise seen. The table of what is slow, and why 8 minutes is still out of reach without moving
+  the end to end tests out of the everyday run (backlog T096b), is in docs/worklog.md run 036.
 - **The dashboard is built once, before the workers start** (`tests/dashboard.py`), when it is missing
   or older than `web/src`; no test runs `npm run build`, because a build empties the folder that other
   workers read. After editing `web/`, the next run builds it.

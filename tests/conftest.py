@@ -44,14 +44,15 @@ settings.register_profile("default", max_examples=20, deadline=None)
 settings.register_profile("ci", max_examples=200, derandomize=True, deadline=None)
 settings.load_profile(os.environ.get("HYPOTHESIS_PROFILE", "default"))
 
-# Running in parallel. pyproject.toml runs `-n auto --dist loadscope` (pytest-xdist): the tests of a
-# group go to one worker, one after another, and the groups go to whichever worker is free. A
-# module is a group, named by its path, so what it builds once for its tests (a module fixture),
-# and what a test leaves for the next (tests/test_guide.py builds a folder up page by page), stay
-# on one worker. GROUPS joins modules that share a session fixture too costly to build on every
-# worker. (`--dist loadgroup` with `@pytest.mark.xdist_group` would do the same, but with pytest
-# 9.2 and pytest-xdist 3.8 the mark had no effect: tests of one group ran on both workers, seen on a
-# two-file project of six tests. So the groups are made by the scheduler below.)
+# Running in parallel. pyproject.toml runs `-n logical --maxprocesses 4 --dist loadscope`
+# (pytest-xdist): the tests of a group go to one worker, one after another, and the groups go to
+# whichever worker is free. A module is a group, named by its path, so what it builds once for its
+# tests (a module fixture), and what a test leaves for the next (tests/test_guide.py builds a
+# folder up page by page), stay on one worker. GROUPS joins modules that share a session fixture
+# too costly to build on every worker. (`--dist loadgroup` with `@pytest.mark.xdist_group` would do
+# the same, but with pytest 9.2 and pytest-xdist 3.8 the mark had no effect: tests of one group ran
+# on both workers, seen on a two-file project of six tests. So the groups are made by the
+# scheduler below.)
 GROUPS = {
     # The twelve subject `cohort` fixture takes about 35 s to build and its table about as long.
     "cohort": ("tests/cohort/", "tests/features/test_subject_labels.py"),

@@ -2,7 +2,7 @@
 
 The build is read by `heartline serve`'s tests, by the wheel and by the guide, and it is what the
 browser tests drive, so it has to be there and current before any test starts. With the suite in
-parallel (`-n auto`) a test that ran `npm run build` itself would empty the folder while another
+parallel (`-n logical`) a test that ran `npm run build` itself would empty the folder while another
 worker read it, so `tests/conftest.py` builds it in the process that starts the workers, when it is
 missing or older than the sources, and no test builds it.
 """
