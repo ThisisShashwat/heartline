@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "_RejectRow": {
+      "additionalProperties": false,
+      "properties": {
+        "import_id": {
+          "title": "Import Id",
+          "type": "integer"
+        },
+        "row_index": {
+          "title": "Row Index",
+          "type": "integer"
+        },
+        "error": {
+          "title": "Error",
+          "type": "string"
+        },
+        "raw": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Raw"
+        }
+      },
+      "required": [
+        "import_id",
+        "row_index",
+        "error",
+        "raw"
+      ],
+      "title": "_RejectRow",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "rows": {
+      "items": {
+        "$ref": "#/$defs/_RejectRow"
+      },
+      "title": "Rows",
+      "type": "array"
+    },
+    "schema": {
+      "const": "heartline.inspect-rejects/1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "rows"
+  ],
+  "title": "heartline.inspect-rejects/1",
+  "type": "object"
+}

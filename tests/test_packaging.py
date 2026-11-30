@@ -133,6 +133,9 @@ class TestTheFiles:
         assert any(n.startswith("heartline/durations/reference/") for n in wheel_names)
         assert any(n.endswith("sessionize.sql") for n in wheel_names)
         assert "heartline/web/static/index.html" in wheel_names
+        assert {"heartline/schemas/days.json", "heartline/schemas/evaluation.json"} <= set(
+            wheel_names
+        )
 
     def test_the_wheel_holds_no_tests_and_no_other_top_level_package(self, wheel_names):
         tops = {n.split("/")[0] for n in wheel_names}
@@ -215,6 +218,14 @@ class TestTheInstalledWheel:
         blocked = isolated(wheel, "detect", "fit", "--out", "x.json", cwd=tmp_path)
         assert blocked.returncode == 1
         assert "pip install 'heartline[detect]'" in blocked.stderr
+
+    def test_the_schemas_are_printed_from_the_wheel_alone(self, wheel, tmp_path):
+        listed = isolated(wheel, "schema", "--list", cwd=tmp_path)
+        assert listed.returncode == 0, listed.stderr
+        assert "heartline.days/1" in listed.stdout
+        printed = isolated(wheel, "schema", "heartline.evaluation/1", cwd=tmp_path)
+        assert printed.returncode == 0, printed.stderr
+        assert json.loads(printed.stdout)["title"] == "heartline.evaluation/1"
 
     def test_a_synthetic_file_imports_and_has_credit(self, wheel, tmp_path):
         """The generator, the importer, the migrations and the SQL of the Hackatime engine, all of

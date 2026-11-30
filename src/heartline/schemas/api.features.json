@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "FeatureValue": {
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "integer"
+        },
+        "dtype": {
+          "title": "Dtype",
+          "type": "string"
+        },
+        "definition": {
+          "title": "Definition",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "dtype",
+        "definition",
+        "value"
+      ],
+      "title": "FeatureValue",
+      "type": "object"
+    }
+  },
+  "description": "Every registered feature of one session, in the order docs/features.md lists them.",
+  "properties": {
+    "schema": {
+      "const": "heartline.api.features/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "subject": {
+      "title": "Subject",
+      "type": "string"
+    },
+    "session": {
+      "title": "Session",
+      "type": "integer"
+    },
+    "threshold_s": {
+      "title": "Threshold S",
+      "type": "number"
+    },
+    "tz": {
+      "title": "Tz",
+      "type": "string"
+    },
+    "feature_version": {
+      "title": "Feature Version",
+      "type": "string"
+    },
+    "features": {
+      "items": {
+        "$ref": "#/$defs/FeatureValue"
+      },
+      "title": "Features",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "subject",
+    "session",
+    "threshold_s",
+    "tz",
+    "feature_version",
+    "features"
+  ],
+  "title": "heartline.api.features/1",
+  "type": "object"
+}

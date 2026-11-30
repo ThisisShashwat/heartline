@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "database": {
+      "title": "Database",
+      "type": "string"
+    },
+    "duckdb_version": {
+      "title": "Duckdb Version",
+      "type": "string"
+    },
+    "storage_version": {
+      "title": "Storage Version",
+      "type": "string"
+    },
+    "schema_version": {
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "row_counts": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "title": "Row Counts",
+      "type": "object"
+    },
+    "schema": {
+      "const": "heartline.database-info/1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "database",
+    "duckdb_version",
+    "storage_version",
+    "schema_version",
+    "row_counts"
+  ],
+  "title": "heartline.database-info/1",
+  "type": "object"
+}

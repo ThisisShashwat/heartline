@@ -1,0 +1,160 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "FlagEvidence": {
+      "properties": {
+        "seq": {
+          "title": "Seq",
+          "type": "integer"
+        },
+        "start_time": {
+          "title": "Start Time",
+          "type": "number"
+        },
+        "end_time": {
+          "title": "End Time",
+          "type": "number"
+        },
+        "value": {
+          "title": "Value",
+          "type": "number"
+        },
+        "detail": {
+          "title": "Detail",
+          "type": "string"
+        }
+      },
+      "required": [
+        "seq",
+        "start_time",
+        "end_time",
+        "value",
+        "detail"
+      ],
+      "title": "FlagEvidence",
+      "type": "object"
+    },
+    "FlagResult": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "caveat": {
+          "title": "Caveat",
+          "type": "string"
+        },
+        "settings": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "Settings",
+          "type": "object"
+        },
+        "evidence_count": {
+          "title": "Evidence Count",
+          "type": "integer"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/FlagEvidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "description",
+        "caveat",
+        "settings",
+        "evidence_count",
+        "evidence"
+      ],
+      "title": "FlagResult",
+      "type": "object"
+    }
+  },
+  "description": "What `heartline flags --json` prints. A flag is evidence for a reviewer, never a verdict.",
+  "properties": {
+    "schema": {
+      "const": "heartline.flags/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "subject": {
+      "title": "Subject",
+      "type": "string"
+    },
+    "note": {
+      "title": "Note",
+      "type": "string"
+    },
+    "scope": {
+      "title": "Scope",
+      "type": "string"
+    },
+    "window": {
+      "anyOf": [
+        {
+          "items": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Window"
+    },
+    "evidence_span": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Evidence Span"
+    },
+    "session_threshold_s": {
+      "title": "Session Threshold S",
+      "type": "number"
+    },
+    "flags": {
+      "items": {
+        "$ref": "#/$defs/FlagResult"
+      },
+      "title": "Flags",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "subject",
+    "note",
+    "scope",
+    "window",
+    "evidence_span",
+    "session_threshold_s",
+    "flags"
+  ],
+  "title": "heartline.flags/1",
+  "type": "object"
+}

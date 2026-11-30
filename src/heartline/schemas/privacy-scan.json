@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "_Hit": {
+      "additionalProperties": false,
+      "properties": {
+        "column": {
+          "title": "Column",
+          "type": "string"
+        },
+        "kind": {
+          "title": "Kind",
+          "type": "string"
+        },
+        "values": {
+          "title": "Values",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "column",
+        "kind",
+        "values"
+      ],
+      "title": "_Hit",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "file": {
+      "title": "File",
+      "type": "string"
+    },
+    "clean": {
+      "title": "Clean",
+      "type": "boolean"
+    },
+    "values_checked": {
+      "title": "Values Checked",
+      "type": "integer"
+    },
+    "literals": {
+      "title": "Literals",
+      "type": "integer"
+    },
+    "patterns": {
+      "title": "Patterns",
+      "type": "integer"
+    },
+    "hits": {
+      "items": {
+        "$ref": "#/$defs/_Hit"
+      },
+      "title": "Hits",
+      "type": "array"
+    },
+    "schema": {
+      "const": "heartline.privacy-scan/1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "file",
+    "clean",
+    "values_checked",
+    "literals",
+    "patterns",
+    "hits"
+  ],
+  "title": "heartline.privacy-scan/1",
+  "type": "object"
+}

@@ -10,6 +10,7 @@ import json
 import re
 from pathlib import Path
 
+import jsonschema
 import pytest
 from typer.testing import CliRunner
 
@@ -18,7 +19,8 @@ from heartline.cli import app
 from heartline.schemas.registry import ENTRIES, by_source, model_class
 from heartline.web.app import create_app
 
-DOCS = Path(__file__).parents[1] / "docs"
+ROOT = Path(__file__).parents[1]
+DOCS = ROOT / "docs"
 EXAMPLES = DOCS / "examples"
 runner = CliRunner(env={"COLUMNS": "200"})
 
@@ -139,3 +141,6 @@ def test_each_command_prints_the_schema_it_is_registered_under(day_db, cohort, t
         assert document["schema"] == entry.schema, words
         assert next(iter(document)) == "schema", f"{words}: the schema string is the first key"
         model_class(entry).model_validate(document)
+        committed = ROOT / "src" / "heartline" / "schemas" / f"{entry.name}.json"
+        file_schema = json.loads(committed.read_text(encoding="utf-8"))
+        jsonschema.Draft202012Validator(file_schema).validate(document)

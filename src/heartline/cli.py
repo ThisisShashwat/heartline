@@ -19,6 +19,7 @@ from heartline.commands import (
     privacy,
     report,
     runs,
+    schema,
     serve,
     sessions,
     synth,
@@ -46,6 +47,7 @@ app.command(name="verify")(verify.verify)
 app.add_typer(inspect.app, name="inspect")
 app.add_typer(privacy.app, name="privacy")
 app.command(name="import")(importing.import_files)
+app.command(name="schema")(schema.schema)
 app.command(name="serve")(serve.serve)
 app.command(name="synth")(synth.synth)
 

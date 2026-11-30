@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Pair": {
+      "additionalProperties": false,
+      "description": "What two engines did with the same heartbeats, and the sentence that says why.",
+      "properties": {
+        "outcome_a": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Outcome A"
+        },
+        "outcome_b": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Outcome B"
+        },
+        "heartbeats": {
+          "title": "Heartbeats",
+          "type": "integer"
+        },
+        "credit_a_s": {
+          "title": "Credit A S",
+          "type": "number"
+        },
+        "credit_b_s": {
+          "title": "Credit B S",
+          "type": "number"
+        },
+        "difference_s": {
+          "title": "Difference S",
+          "type": "number"
+        },
+        "explanation": {
+          "title": "Explanation",
+          "type": "string"
+        }
+      },
+      "required": [
+        "outcome_a",
+        "outcome_b",
+        "heartbeats",
+        "credit_a_s",
+        "credit_b_s",
+        "difference_s",
+        "explanation"
+      ],
+      "title": "Pair",
+      "type": "object"
+    },
+    "Side": {
+      "additionalProperties": false,
+      "properties": {
+        "engine": {
+          "title": "Engine",
+          "type": "string"
+        },
+        "fidelity": {
+          "title": "Fidelity",
+          "type": "string"
+        },
+        "timeout_s": {
+          "title": "Timeout S",
+          "type": "number"
+        },
+        "credited_s": {
+          "title": "Credited S",
+          "type": "number"
+        },
+        "server_s": {
+          "title": "Server S",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "engine",
+        "fidelity",
+        "timeout_s",
+        "credited_s",
+        "server_s"
+      ],
+      "title": "Side",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "subject": {
+      "title": "Subject",
+      "type": "string"
+    },
+    "a": {
+      "$ref": "#/$defs/Side"
+    },
+    "b": {
+      "$ref": "#/$defs/Side"
+    },
+    "pairs": {
+      "items": {
+        "$ref": "#/$defs/Pair"
+      },
+      "title": "Pairs",
+      "type": "array"
+    },
+    "schema": {
+      "const": "heartline.durations-compare/1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "subject",
+    "a",
+    "b",
+    "pairs"
+  ],
+  "title": "heartline.durations-compare/1",
+  "type": "object"
+}

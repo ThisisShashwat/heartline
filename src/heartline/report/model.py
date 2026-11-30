@@ -6,6 +6,8 @@ its builder), and is made by validating that mapping: a number is never worked o
 here, and a mapping that drifts from its model fails the build of the report.
 """
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 SCHEMA = "heartline.report/1"
@@ -299,7 +301,7 @@ class Rhythm(Model):
 
 
 class Report(Model):
-    schema_: str = Field(SCHEMA, alias="schema")
+    schema_: Literal["heartline.report/1"] = Field(SCHEMA, alias="schema")
     subject: str
     source: Source
     window: Window

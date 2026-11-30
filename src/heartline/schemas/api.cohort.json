@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "CohortColumn": {
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "dtype": {
+          "title": "Dtype",
+          "type": "string"
+        },
+        "definition": {
+          "title": "Definition",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "dtype",
+        "definition"
+      ],
+      "title": "CohortColumn",
+      "type": "object"
+    }
+  },
+  "description": "The cohort table without its feature columns: a row for every subject that has heartbeats.\nThe columns are `heartline cohort table --json`'s, the facts, each engine's credit and, per\nflag, the sessions with evidence and the credit inside them. A flag is evidence for a reviewer,\nnever a verdict, and no column combines two of them.",
+  "properties": {
+    "schema": {
+      "const": "heartline.api.cohort/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "note": {
+      "title": "Note",
+      "type": "string"
+    },
+    "session_threshold_s": {
+      "title": "Session Threshold S",
+      "type": "number"
+    },
+    "tz": {
+      "title": "Tz",
+      "type": "string"
+    },
+    "scope": {
+      "title": "Scope",
+      "type": "string"
+    },
+    "window": {
+      "anyOf": [
+        {
+          "items": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Window"
+    },
+    "sort": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Sort"
+    },
+    "columns": {
+      "items": {
+        "$ref": "#/$defs/CohortColumn"
+      },
+      "title": "Columns",
+      "type": "array"
+    },
+    "rows": {
+      "items": {
+        "additionalProperties": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "type": "object"
+      },
+      "title": "Rows",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "note",
+    "session_threshold_s",
+    "tz",
+    "scope",
+    "window",
+    "sort",
+    "columns",
+    "rows"
+  ],
+  "title": "heartline.api.cohort/1",
+  "type": "object"
+}

@@ -307,7 +307,7 @@ def text_fields(model, seen=None):
     seen.add(model)
     for name, field in model.model_fields.items():
         for leaf in leaves(field.annotation):
-            if leaf is str:
+            if leaf is str or isinstance(leaf, str):  # a Literal's value is a string too
                 found.add(f"{model.__name__}.{name}")
             elif isinstance(leaf, type) and hasattr(leaf, "model_fields"):
                 found |= text_fields(leaf, seen)

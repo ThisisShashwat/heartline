@@ -1,0 +1,238 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Feature": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "minimum": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ],
+      "title": "Feature",
+      "type": "object"
+    },
+    "Node": {
+      "additionalProperties": false,
+      "description": "A node of the tree. A leaf has no `column`; a branch goes `left` when the column's value is\nat most `threshold` and `right` otherwise (scikit-learn's rule). Children come after their\nparent in the list, so a walk down always ends.",
+      "properties": {
+        "column": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Column"
+        },
+        "threshold": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Threshold"
+        },
+        "left": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Left"
+        },
+        "right": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Right"
+        },
+        "probability": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Probability",
+          "type": "number"
+        },
+        "sessions": {
+          "minimum": 0,
+          "title": "Sessions",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "probability",
+        "sessions"
+      ],
+      "title": "Node",
+      "type": "object"
+    },
+    "Trained": {
+      "additionalProperties": false,
+      "description": "What the model was fitted on, so a reader of the file can judge it.",
+      "properties": {
+        "sessions": {
+          "minimum": 0,
+          "title": "Sessions",
+          "type": "integer"
+        },
+        "groups": {
+          "minimum": 0,
+          "title": "Groups",
+          "type": "integer"
+        },
+        "group_by": {
+          "title": "Group By",
+          "type": "string"
+        },
+        "labels": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Labels",
+          "type": "object"
+        }
+      },
+      "required": [
+        "sessions",
+        "groups",
+        "group_by",
+        "labels"
+      ],
+      "title": "Trained",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "heartline.model/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "logistic",
+        "tree"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "status": {
+      "title": "Status",
+      "type": "string"
+    },
+    "positive": {
+      "title": "Positive",
+      "type": "string"
+    },
+    "negative": {
+      "title": "Negative",
+      "type": "string"
+    },
+    "features": {
+      "items": {
+        "$ref": "#/$defs/Feature"
+      },
+      "title": "Features",
+      "type": "array"
+    },
+    "fingerprint": {
+      "title": "Fingerprint",
+      "type": "string"
+    },
+    "medians": {
+      "items": {
+        "type": "number"
+      },
+      "title": "Medians",
+      "type": "array"
+    },
+    "indicators": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Indicators",
+      "type": "array"
+    },
+    "means": {
+      "default": [],
+      "items": {
+        "type": "number"
+      },
+      "title": "Means",
+      "type": "array"
+    },
+    "scales": {
+      "default": [],
+      "items": {
+        "type": "number"
+      },
+      "title": "Scales",
+      "type": "array"
+    },
+    "coefficients": {
+      "default": [],
+      "items": {
+        "type": "number"
+      },
+      "title": "Coefficients",
+      "type": "array"
+    },
+    "intercept": {
+      "default": 0.0,
+      "title": "Intercept",
+      "type": "number"
+    },
+    "nodes": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Node"
+      },
+      "title": "Nodes",
+      "type": "array"
+    },
+    "trained": {
+      "$ref": "#/$defs/Trained"
+    }
+  },
+  "required": [
+    "schema",
+    "kind",
+    "status",
+    "positive",
+    "negative",
+    "features",
+    "fingerprint",
+    "medians",
+    "indicators",
+    "trained"
+  ],
+  "title": "heartline.model/1",
+  "type": "object"
+}

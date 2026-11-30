@@ -32,10 +32,11 @@ WRITERS = {
     "synth",
     "detect fit",
     "detect explain",
+    "schema",
 }
 # The commands that never open the database: `verify` and `detect explain` read a file the user
 # names and `synth` writes one.
-NO_DATABASE = {"verify", "synth", "detect explain"}
+NO_DATABASE = {"verify", "synth", "detect explain", "schema"}
 FLAGS = {"db": "--db", "subject": "--subject", "tz": "--tz", "as_json": "--json"}
 
 runner = CliRunner(env={"COLUMNS": "200"})

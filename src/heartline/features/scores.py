@@ -7,6 +7,7 @@ person: every result carries the model's status sentence and the flags' fixed se
 """
 
 import math
+from typing import Literal
 
 import duckdb
 from pydantic import BaseModel, ConfigDict, Field
@@ -46,7 +47,7 @@ class SessionScore(BaseModel):
 class ScoreReport(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, populate_by_name=True)
 
-    schema_: str = Field(default=SCHEMA, alias="schema")
+    schema_: Literal["heartline.scores/1"] = Field(default=SCHEMA, alias="schema")
     status: str  # the model's own: a baseline trained on invented data is a placeholder
     note: (
         str  # the flags' fixed sentence, which the caller gives (`features` does not import flags)

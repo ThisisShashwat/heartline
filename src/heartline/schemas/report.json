@@ -1,0 +1,1435 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Bin": {
+      "additionalProperties": false,
+      "properties": {
+        "low_s": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Low S"
+        },
+        "high_s": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "High S"
+        },
+        "gaps": {
+          "title": "Gaps",
+          "type": "integer"
+        },
+        "seconds": {
+          "title": "Seconds",
+          "type": "number"
+        },
+        "share": {
+          "title": "Share",
+          "type": "number"
+        }
+      },
+      "required": [
+        "low_s",
+        "high_s",
+        "gaps",
+        "seconds",
+        "share"
+      ],
+      "title": "Bin",
+      "type": "object"
+    },
+    "Breakdown": {
+      "additionalProperties": false,
+      "description": "The JSON of `heartline breakdown --by COLUMN --attribution A --engine hackatime`.",
+      "properties": {
+        "subject": {
+          "title": "Subject",
+          "type": "string"
+        },
+        "engine": {
+          "title": "Engine",
+          "type": "string"
+        },
+        "fidelity": {
+          "title": "Fidelity",
+          "type": "string"
+        },
+        "timeout_s": {
+          "title": "Timeout S",
+          "type": "number"
+        },
+        "by": {
+          "title": "By",
+          "type": "string"
+        },
+        "attribution": {
+          "title": "Attribution",
+          "type": "string"
+        },
+        "attributions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Attributions",
+          "type": "array"
+        },
+        "rule": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Rule",
+          "type": "array"
+        },
+        "total_s": {
+          "title": "Total S",
+          "type": "number"
+        },
+        "grouped_s": {
+          "title": "Grouped S",
+          "type": "number"
+        },
+        "lost_s": {
+          "title": "Lost S",
+          "type": "number"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/Row"
+          },
+          "title": "Rows",
+          "type": "array"
+        }
+      },
+      "required": [
+        "subject",
+        "engine",
+        "fidelity",
+        "timeout_s",
+        "by",
+        "attribution",
+        "attributions",
+        "rule",
+        "total_s",
+        "grouped_s",
+        "lost_s",
+        "rows"
+      ],
+      "title": "Breakdown",
+      "type": "object"
+    },
+    "Cell": {
+      "additionalProperties": false,
+      "properties": {
+        "day": {
+          "title": "Day",
+          "type": "string"
+        },
+        "hour": {
+          "title": "Hour",
+          "type": "integer"
+        },
+        "credited_s": {
+          "title": "Credited S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "day",
+        "hour",
+        "credited_s"
+      ],
+      "title": "Cell",
+      "type": "object"
+    },
+    "Comparison": {
+      "additionalProperties": false,
+      "description": "The JSON of `heartline durations compare A B`.",
+      "properties": {
+        "subject": {
+          "title": "Subject",
+          "type": "string"
+        },
+        "a": {
+          "$ref": "#/$defs/Side"
+        },
+        "b": {
+          "$ref": "#/$defs/Side"
+        },
+        "pairs": {
+          "items": {
+            "$ref": "#/$defs/Pair"
+          },
+          "title": "Pairs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "subject",
+        "a",
+        "b",
+        "pairs"
+      ],
+      "title": "Comparison",
+      "type": "object"
+    },
+    "Count": {
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        },
+        "rows": {
+          "title": "Rows",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "value",
+        "rows"
+      ],
+      "title": "Count",
+      "type": "object"
+    },
+    "Day": {
+      "additionalProperties": false,
+      "properties": {
+        "day": {
+          "title": "Day",
+          "type": "string"
+        },
+        "heartbeats": {
+          "title": "Heartbeats",
+          "type": "integer"
+        },
+        "credited_s": {
+          "title": "Credited S",
+          "type": "number"
+        },
+        "counts": {
+          "title": "Counts",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "day",
+        "heartbeats",
+        "credited_s",
+        "counts"
+      ],
+      "title": "Day",
+      "type": "object"
+    },
+    "Days": {
+      "additionalProperties": false,
+      "description": "The JSON of `heartline days`, with the days that count tallied. Hackatime's own streak\nrule: the report's scope and window do not narrow it.",
+      "properties": {
+        "subject": {
+          "title": "Subject",
+          "type": "string"
+        },
+        "tz": {
+          "title": "Tz",
+          "type": "string"
+        },
+        "as_of_day": {
+          "title": "As Of Day",
+          "type": "string"
+        },
+        "streak": {
+          "title": "Streak",
+          "type": "integer"
+        },
+        "active_days": {
+          "title": "Active Days",
+          "type": "integer"
+        },
+        "days": {
+          "items": {
+            "$ref": "#/$defs/Day"
+          },
+          "title": "Days",
+          "type": "array"
+        }
+      },
+      "required": [
+        "subject",
+        "tz",
+        "as_of_day",
+        "streak",
+        "active_days",
+        "days"
+      ],
+      "title": "Days",
+      "type": "object"
+    },
+    "EngineGaps": {
+      "additionalProperties": false,
+      "properties": {
+        "engine": {
+          "title": "Engine",
+          "type": "string"
+        },
+        "fidelity": {
+          "title": "Fidelity",
+          "type": "string"
+        },
+        "timeout_s": {
+          "title": "Timeout S",
+          "type": "number"
+        },
+        "gaps": {
+          "title": "Gaps",
+          "type": "integer"
+        },
+        "at_or_above": {
+          "title": "At Or Above",
+          "type": "integer"
+        },
+        "at_or_above_share": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "At Or Above Share"
+        },
+        "short_of_full": {
+          "title": "Short Of Full",
+          "type": "integer"
+        },
+        "lost_s": {
+          "title": "Lost S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "engine",
+        "fidelity",
+        "timeout_s",
+        "gaps",
+        "at_or_above",
+        "at_or_above_share",
+        "short_of_full",
+        "lost_s"
+      ],
+      "title": "EngineGaps",
+      "type": "object"
+    },
+    "EngineHours": {
+      "additionalProperties": false,
+      "description": "What one engine credits (the JSON of `heartline durations --engine NAME`).",
+      "properties": {
+        "subject": {
+          "title": "Subject",
+          "type": "string"
+        },
+        "engine": {
+          "title": "Engine",
+          "type": "string"
+        },
+        "fidelity": {
+          "title": "Fidelity",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "timeout_s": {
+          "title": "Timeout S",
+          "type": "number"
+        },
+        "total": {
+          "$ref": "#/$defs/Total"
+        },
+        "group_by": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Group By",
+          "type": "array"
+        },
+        "tz": {
+          "title": "Tz",
+          "type": "string"
+        },
+        "groups": {
+          "items": {
+            "$ref": "#/$defs/Group"
+          },
+          "title": "Groups",
+          "type": "array"
+        }
+      },
+      "required": [
+        "subject",
+        "engine",
+        "fidelity",
+        "description",
+        "timeout_s",
+        "total",
+        "group_by",
+        "tz",
+        "groups"
+      ],
+      "title": "EngineHours",
+      "type": "object"
+    },
+    "EngineSessions": {
+      "additionalProperties": false,
+      "properties": {
+        "engine": {
+          "title": "Engine",
+          "type": "string"
+        },
+        "fidelity": {
+          "title": "Fidelity",
+          "type": "string"
+        },
+        "timeout_s": {
+          "title": "Timeout S",
+          "type": "number"
+        },
+        "inside_s": {
+          "title": "Inside S",
+          "type": "number"
+        },
+        "between_s": {
+          "title": "Between S",
+          "type": "number"
+        },
+        "total_s": {
+          "title": "Total S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "engine",
+        "fidelity",
+        "timeout_s",
+        "inside_s",
+        "between_s",
+        "total_s"
+      ],
+      "title": "EngineSessions",
+      "type": "object"
+    },
+    "Evidence": {
+      "additionalProperties": false,
+      "properties": {
+        "seq": {
+          "title": "Seq",
+          "type": "integer"
+        },
+        "start_time": {
+          "title": "Start Time",
+          "type": "number"
+        },
+        "end_time": {
+          "title": "End Time",
+          "type": "number"
+        },
+        "value": {
+          "title": "Value",
+          "type": "number"
+        },
+        "detail": {
+          "title": "Detail",
+          "type": "string"
+        }
+      },
+      "required": [
+        "seq",
+        "start_time",
+        "end_time",
+        "value",
+        "detail"
+      ],
+      "title": "Evidence",
+      "type": "object"
+    },
+    "FlagResult": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "caveat": {
+          "title": "Caveat",
+          "type": "string"
+        },
+        "settings": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "Settings",
+          "type": "object"
+        },
+        "evidence_count": {
+          "title": "Evidence Count",
+          "type": "integer"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "description",
+        "caveat",
+        "settings",
+        "evidence_count",
+        "evidence"
+      ],
+      "title": "FlagResult",
+      "type": "object"
+    },
+    "Flags": {
+      "additionalProperties": false,
+      "description": "The JSON of `heartline flags`: evidence a reviewer may want to look at, never a verdict.",
+      "properties": {
+        "subject": {
+          "title": "Subject",
+          "type": "string"
+        },
+        "note": {
+          "title": "Note",
+          "type": "string"
+        },
+        "scope": {
+          "title": "Scope",
+          "type": "string"
+        },
+        "window": {
+          "anyOf": [
+            {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Window"
+        },
+        "evidence_span": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Evidence Span"
+        },
+        "session_threshold_s": {
+          "title": "Session Threshold S",
+          "type": "number"
+        },
+        "flags": {
+          "items": {
+            "$ref": "#/$defs/FlagResult"
+          },
+          "title": "Flags",
+          "type": "array"
+        }
+      },
+      "required": [
+        "subject",
+        "note",
+        "scope",
+        "window",
+        "evidence_span",
+        "session_threshold_s",
+        "flags"
+      ],
+      "title": "Flags",
+      "type": "object"
+    },
+    "Gaps": {
+      "additionalProperties": false,
+      "description": "The JSON of `heartline gaps`: every gap between heartbeats, binned, and what each engine\ndoes with the long ones.",
+      "properties": {
+        "subject": {
+          "title": "Subject",
+          "type": "string"
+        },
+        "gaps": {
+          "title": "Gaps",
+          "type": "integer"
+        },
+        "bins": {
+          "items": {
+            "$ref": "#/$defs/Bin"
+          },
+          "title": "Bins",
+          "type": "array"
+        },
+        "longest": {
+          "items": {
+            "$ref": "#/$defs/LongGap"
+          },
+          "title": "Longest",
+          "type": "array"
+        },
+        "engines": {
+          "items": {
+            "$ref": "#/$defs/EngineGaps"
+          },
+          "title": "Engines",
+          "type": "array"
+        }
+      },
+      "required": [
+        "subject",
+        "gaps",
+        "bins",
+        "longest",
+        "engines"
+      ],
+      "title": "Gaps",
+      "type": "object"
+    },
+    "Group": {
+      "additionalProperties": false,
+      "properties": {
+        "heartbeats": {
+          "title": "Heartbeats",
+          "type": "integer"
+        },
+        "credited_s": {
+          "title": "Credited S",
+          "type": "number"
+        },
+        "server_s": {
+          "title": "Server S",
+          "type": "integer"
+        },
+        "lost_s": {
+          "title": "Lost S",
+          "type": "number"
+        },
+        "group": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": "Group",
+          "type": "object"
+        }
+      },
+      "required": [
+        "heartbeats",
+        "credited_s",
+        "server_s",
+        "lost_s",
+        "group"
+      ],
+      "title": "Group",
+      "type": "object"
+    },
+    "Hours": {
+      "additionalProperties": false,
+      "properties": {
+        "engines": {
+          "items": {
+            "$ref": "#/$defs/EngineHours"
+          },
+          "title": "Engines",
+          "type": "array"
+        },
+        "comparisons": {
+          "items": {
+            "$ref": "#/$defs/Comparison"
+          },
+          "title": "Comparisons",
+          "type": "array"
+        }
+      },
+      "required": [
+        "engines",
+        "comparisons"
+      ],
+      "title": "Hours",
+      "type": "object"
+    },
+    "LongGap": {
+      "additionalProperties": false,
+      "properties": {
+        "start": {
+          "title": "Start",
+          "type": "number"
+        },
+        "end": {
+          "title": "End",
+          "type": "number"
+        },
+        "gap_s": {
+          "title": "Gap S",
+          "type": "number"
+        },
+        "project_before": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Project Before"
+        },
+        "project_after": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Project After"
+        }
+      },
+      "required": [
+        "start",
+        "end",
+        "gap_s",
+        "project_before",
+        "project_after"
+      ],
+      "title": "LongGap",
+      "type": "object"
+    },
+    "Pair": {
+      "additionalProperties": false,
+      "description": "What two engines did with the same heartbeats, and the sentence that says why.",
+      "properties": {
+        "outcome_a": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Outcome A"
+        },
+        "outcome_b": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Outcome B"
+        },
+        "heartbeats": {
+          "title": "Heartbeats",
+          "type": "integer"
+        },
+        "credit_a_s": {
+          "title": "Credit A S",
+          "type": "number"
+        },
+        "credit_b_s": {
+          "title": "Credit B S",
+          "type": "number"
+        },
+        "difference_s": {
+          "title": "Difference S",
+          "type": "number"
+        },
+        "explanation": {
+          "title": "Explanation",
+          "type": "string"
+        }
+      },
+      "required": [
+        "outcome_a",
+        "outcome_b",
+        "heartbeats",
+        "credit_a_s",
+        "credit_b_s",
+        "difference_s",
+        "explanation"
+      ],
+      "title": "Pair",
+      "type": "object"
+    },
+    "Projects": {
+      "additionalProperties": false,
+      "description": "Where the time went, by Hackatime's rule: projects under both attributions, then languages\nand categories.",
+      "properties": {
+        "named": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Named",
+          "type": "array"
+        },
+        "unmatched": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Unmatched",
+          "type": "array"
+        },
+        "project": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Breakdown"
+          },
+          "title": "Project",
+          "type": "object"
+        },
+        "language": {
+          "$ref": "#/$defs/Breakdown"
+        },
+        "category": {
+          "$ref": "#/$defs/Breakdown"
+        }
+      },
+      "required": [
+        "named",
+        "unmatched",
+        "project",
+        "language",
+        "category"
+      ],
+      "title": "Projects",
+      "type": "object"
+    },
+    "Quantiles": {
+      "additionalProperties": false,
+      "properties": {
+        "p50": {
+          "title": "P50",
+          "type": "number"
+        },
+        "p90": {
+          "title": "P90",
+          "type": "number"
+        },
+        "max": {
+          "title": "Max",
+          "type": "number"
+        }
+      },
+      "required": [
+        "p50",
+        "p90",
+        "max"
+      ],
+      "title": "Quantiles",
+      "type": "object"
+    },
+    "Rejection": {
+      "additionalProperties": false,
+      "properties": {
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "rows": {
+          "title": "Rows",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "reason",
+        "rows"
+      ],
+      "title": "Rejection",
+      "type": "object"
+    },
+    "Rhythm": {
+      "additionalProperties": false,
+      "description": "When the credited time happened: seconds by local day and hour, only cells that earned\nsomething. A gap is counted where the heartbeat that ends it is.",
+      "properties": {
+        "subject": {
+          "title": "Subject",
+          "type": "string"
+        },
+        "engine": {
+          "title": "Engine",
+          "type": "string"
+        },
+        "tz": {
+          "title": "Tz",
+          "type": "string"
+        },
+        "total_s": {
+          "title": "Total S",
+          "type": "number"
+        },
+        "cells": {
+          "items": {
+            "$ref": "#/$defs/Cell"
+          },
+          "title": "Cells",
+          "type": "array"
+        }
+      },
+      "required": [
+        "subject",
+        "engine",
+        "tz",
+        "total_s",
+        "cells"
+      ],
+      "title": "Rhythm",
+      "type": "object"
+    },
+    "Row": {
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        },
+        "heartbeats": {
+          "title": "Heartbeats",
+          "type": "integer"
+        },
+        "credited_s": {
+          "title": "Credited S",
+          "type": "number"
+        },
+        "server_s": {
+          "title": "Server S",
+          "type": "integer"
+        },
+        "share": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Share"
+        }
+      },
+      "required": [
+        "value",
+        "heartbeats",
+        "credited_s",
+        "server_s",
+        "share"
+      ],
+      "title": "Row",
+      "type": "object"
+    },
+    "SessionCredit": {
+      "additionalProperties": false,
+      "properties": {
+        "credited_s": {
+          "title": "Credited S",
+          "type": "number"
+        },
+        "ratio": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Ratio"
+        }
+      },
+      "required": [
+        "credited_s",
+        "ratio"
+      ],
+      "title": "SessionCredit",
+      "type": "object"
+    },
+    "SessionRow": {
+      "additionalProperties": false,
+      "description": "One session (the JSON of an entry of `heartline sessions`).",
+      "properties": {
+        "session": {
+          "title": "Session",
+          "type": "integer"
+        },
+        "start": {
+          "title": "Start",
+          "type": "number"
+        },
+        "end": {
+          "title": "End",
+          "type": "number"
+        },
+        "wall_s": {
+          "title": "Wall S",
+          "type": "number"
+        },
+        "heartbeats": {
+          "title": "Heartbeats",
+          "type": "integer"
+        },
+        "write_ratio": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Write Ratio"
+        },
+        "credit": {
+          "additionalProperties": {
+            "$ref": "#/$defs/SessionCredit"
+          },
+          "title": "Credit",
+          "type": "object"
+        },
+        "projects": {
+          "items": {
+            "$ref": "#/$defs/Share"
+          },
+          "title": "Projects",
+          "type": "array"
+        },
+        "languages": {
+          "items": {
+            "$ref": "#/$defs/Share"
+          },
+          "title": "Languages",
+          "type": "array"
+        }
+      },
+      "required": [
+        "session",
+        "start",
+        "end",
+        "wall_s",
+        "heartbeats",
+        "write_ratio",
+        "credit",
+        "projects",
+        "languages"
+      ],
+      "title": "SessionRow",
+      "type": "object"
+    },
+    "Sessions": {
+      "additionalProperties": false,
+      "description": "Sessions split by gaps longer than the threshold; the engines' totals are the command's.",
+      "properties": {
+        "threshold_s": {
+          "title": "Threshold S",
+          "type": "number"
+        },
+        "count": {
+          "title": "Count",
+          "type": "integer"
+        },
+        "wall_s": {
+          "title": "Wall S",
+          "type": "number"
+        },
+        "length_s": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Quantiles"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "engines": {
+          "items": {
+            "$ref": "#/$defs/EngineSessions"
+          },
+          "title": "Engines",
+          "type": "array"
+        },
+        "longest": {
+          "items": {
+            "$ref": "#/$defs/SessionRow"
+          },
+          "title": "Longest",
+          "type": "array"
+        }
+      },
+      "required": [
+        "threshold_s",
+        "count",
+        "wall_s",
+        "length_s",
+        "engines",
+        "longest"
+      ],
+      "title": "Sessions",
+      "type": "object"
+    },
+    "Share": {
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        },
+        "heartbeats": {
+          "title": "Heartbeats",
+          "type": "integer"
+        },
+        "share": {
+          "title": "Share",
+          "type": "number"
+        }
+      },
+      "required": [
+        "value",
+        "heartbeats",
+        "share"
+      ],
+      "title": "Share",
+      "type": "object"
+    },
+    "Side": {
+      "additionalProperties": false,
+      "properties": {
+        "engine": {
+          "title": "Engine",
+          "type": "string"
+        },
+        "fidelity": {
+          "title": "Fidelity",
+          "type": "string"
+        },
+        "timeout_s": {
+          "title": "Timeout S",
+          "type": "number"
+        },
+        "credited_s": {
+          "title": "Credited S",
+          "type": "number"
+        },
+        "server_s": {
+          "title": "Server S",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "engine",
+        "fidelity",
+        "timeout_s",
+        "credited_s",
+        "server_s"
+      ],
+      "title": "Side",
+      "type": "object"
+    },
+    "Source": {
+      "additionalProperties": false,
+      "description": "Where the heartbeats came from: how many, in what formats, and what was left out.",
+      "properties": {
+        "rows": {
+          "title": "Rows",
+          "type": "integer"
+        },
+        "imports": {
+          "title": "Imports",
+          "type": "integer"
+        },
+        "rows_read": {
+          "title": "Rows Read",
+          "type": "integer"
+        },
+        "rows_inserted": {
+          "title": "Rows Inserted",
+          "type": "integer"
+        },
+        "rows_duplicate": {
+          "title": "Rows Duplicate",
+          "type": "integer"
+        },
+        "rows_rejected": {
+          "title": "Rows Rejected",
+          "type": "integer"
+        },
+        "formats": {
+          "items": {
+            "$ref": "#/$defs/Count"
+          },
+          "title": "Formats",
+          "type": "array"
+        },
+        "rejects": {
+          "items": {
+            "$ref": "#/$defs/Rejection"
+          },
+          "title": "Rejects",
+          "type": "array"
+        },
+        "synthetic": {
+          "title": "Synthetic",
+          "type": "boolean"
+        },
+        "synthetic_notes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Synthetic Notes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "rows",
+        "imports",
+        "rows_read",
+        "rows_inserted",
+        "rows_duplicate",
+        "rows_rejected",
+        "formats",
+        "rejects",
+        "synthetic",
+        "synthetic_notes"
+      ],
+      "title": "Source",
+      "type": "object"
+    },
+    "Total": {
+      "additionalProperties": false,
+      "properties": {
+        "heartbeats": {
+          "title": "Heartbeats",
+          "type": "integer"
+        },
+        "credited_s": {
+          "title": "Credited S",
+          "type": "number"
+        },
+        "server_s": {
+          "title": "Server S",
+          "type": "integer"
+        },
+        "lost_s": {
+          "title": "Lost S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "heartbeats",
+        "credited_s",
+        "server_s",
+        "lost_s"
+      ],
+      "title": "Total",
+      "type": "object"
+    },
+    "Window": {
+      "additionalProperties": false,
+      "properties": {
+        "first": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "First"
+        },
+        "last": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Last"
+        },
+        "since": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Since"
+        },
+        "until": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Until"
+        },
+        "tz": {
+          "title": "Tz",
+          "type": "string"
+        },
+        "scope": {
+          "title": "Scope",
+          "type": "string"
+        }
+      },
+      "required": [
+        "first",
+        "last",
+        "since",
+        "until",
+        "tz",
+        "scope"
+      ],
+      "title": "Window",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "heartline.report/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "subject": {
+      "title": "Subject",
+      "type": "string"
+    },
+    "source": {
+      "$ref": "#/$defs/Source"
+    },
+    "window": {
+      "$ref": "#/$defs/Window"
+    },
+    "hours": {
+      "$ref": "#/$defs/Hours"
+    },
+    "days": {
+      "$ref": "#/$defs/Days"
+    },
+    "projects": {
+      "$ref": "#/$defs/Projects"
+    },
+    "sessions": {
+      "$ref": "#/$defs/Sessions"
+    },
+    "gaps": {
+      "$ref": "#/$defs/Gaps"
+    },
+    "flags": {
+      "$ref": "#/$defs/Flags"
+    },
+    "rhythm": {
+      "$ref": "#/$defs/Rhythm"
+    },
+    "limits": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Limits",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "subject",
+    "source",
+    "window",
+    "hours",
+    "days",
+    "projects",
+    "sessions",
+    "gaps",
+    "flags",
+    "rhythm",
+    "limits"
+  ],
+  "title": "heartline.report/1",
+  "type": "object"
+}
