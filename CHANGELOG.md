@@ -112,6 +112,29 @@ interop. Each item lands here as it is built.
   out, the flags' evidence when asked for, and a link from a row to that subject's overview. It reads
   nothing until it is first opened.
 
+### Detector baseline
+
+**The model is a placeholder: it is fitted on invented data and measures nothing about real
+behaviour (docs/phase2.md, milestone 13; the model card is T089).**
+
+- `pip install 'heartline[detect]'` adds scikit-learn (the extra `detect`; `uv sync` has it in the
+  dev group). Nothing else in heartline imports it: `import heartline.detect` without it stops with
+  the way to install it, and the command line, the API and the wheel without the extra do not touch
+  it.
+- `heartline.detect.dataset` loads a labelled table of sessions from the Parquet of `heartline
+  features export --runs` or from a database (a label per subject, from a CSV or the header of its
+  file), and refuses a table with no label, sessions without one or only one label.
+  `heartline.detect.split` makes folds that never put a run or a subject on both sides of a fold,
+  with every label in every training and test set, and the same folds whatever order the groups
+  come in.
+- `heartline.scoring.model` is a fitted model as a JSON file and its score in pure Python: a
+  logistic regression (L2, balanced) or a depth-3 tree, a missing feature replaced by the median of
+  the training rows with a column that says it was missing (never a 0), the features' versions and
+  fingerprint checked against the table. The file is read as JSON and never run, so a model can be
+  shared and read by eye. `heartline.detect.models` fits both with scikit-learn and the two scores
+  agree to 1e-9 (Hypothesis). The default features leave out the time of day and what a worker's own
+  setup fixes (docs/features.md "Which features a model reads").
+
 ### Performance
 
 - A subject of 10,000,000 heartbeats now goes through every command and endpoint that reads it
