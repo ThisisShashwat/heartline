@@ -45,7 +45,7 @@ file gives you a permanent `heartline` command.
 
 ```text
 $ heartline db init
-heartline.duckdb: applied migrations [1, 2, 3, 4], schema version 4
+heartline.duckdb: applied migrations [1, 2, 3, 4, 5], schema version 5
 ```
 
 heartline keeps everything in one [DuckDB](https://duckdb.org/) file. It is `./heartline.duckdb` unless

@@ -8,6 +8,12 @@ rest, and copes with what a crashed run leaves: a start with no end is an open r
 cannot use (not JSON, not an object, an event it does not know, a missing or bad `run_id` or `at`,
 an end whose start is missing, a repeat of an event it already has) is counted and skipped.
 
+A run has at most one start and one end. When the file holds a second one, the first stays and the
+later one is a `Repeat`: counted in `skipped`, listed in `RunsFile.repeats` and counted in
+`Run.repeats`, so a command can warn and name the run. (`scripts/agent.sh` once wrote a second end
+event for a run, one second after the real one, from a broken script tail; it must never replace
+the real one.)
+
 A run killed before `scripts/agent.sh` could write its end event is `incomplete`. It is never
 dropped: it is read, listed and given a window. `transcripts/runends.py` can fill its end from the
 last line of its transcript, and `end_source` records that the end was not an event.
@@ -43,6 +49,7 @@ class Run:
     exit_code: int | None
     is_error: bool | None
     end_source: str | None = None  # EVENT, TRANSCRIPT, or None when no end is known
+    repeats: int = 0  # later start or end events of this run that were ignored
 
     @property
     def open(self) -> bool:
@@ -61,24 +68,39 @@ class Run:
 
 
 @dataclass(frozen=True)
+class Repeat:
+    """A later start or end event of a run that already has one: ignored, the first is kept."""
+
+    run_id: str
+    event: str  # START or END
+    line: int  # 1-based, in the file
+
+
+@dataclass(frozen=True)
 class RunsFile:
     runs: list[Run]  # in the order their start events appear
-    skipped: int  # non-empty lines that gave nothing
+    skipped: int  # non-empty lines that gave nothing, the repeats among them
+    repeats: list[Repeat]  # the repeated events, in file order
 
 
 def read_runs(path: Path) -> RunsFile:
     """The runs in the file. Raises OSError when it cannot be read."""
     starts: dict[str, dict] = {}
     ends: dict[str, dict] = {}
+    repeats: list[Repeat] = []
     skipped = 0
     with path.open("r", encoding="utf-8", errors="replace") as handle:
-        for text in handle:
+        for number, text in enumerate(handle, start=1):
             if not text.strip():
                 continue
-            if not _keep(_event(text), starts, ends):
+            event = _event(text)
+            if not _keep(event, starts, ends):
                 skipped += 1
+                if event is not None:
+                    repeats.append(Repeat(event["run_id"], event["event"], number))
     skipped += sum(1 for run_id in ends if run_id not in starts)
-    return RunsFile([_run(start, ends.get(run_id)) for run_id, start in starts.items()], skipped)
+    runs = [_run(start, ends.get(run_id), repeats) for run_id, start in starts.items()]
+    return RunsFile(runs, skipped, repeats)
 
 
 def _event(text: str) -> dict | None:
@@ -106,7 +128,7 @@ def _keep(event: dict | None, starts: dict[str, dict], ends: dict[str, dict]) ->
     return True
 
 
-def _run(start: dict, end: dict | None) -> Run:
+def _run(start: dict, end: dict | None, repeats: list[Repeat]) -> Run:
     end = end or {}
     return Run(
         run_id=start["run_id"],
@@ -121,6 +143,7 @@ def _run(start: dict, end: dict | None) -> Run:
         exit_code=_integer(end.get("exit_code")),
         is_error=end["is_error"] if isinstance(end.get("is_error"), bool) else None,
         end_source=EVENT if end else None,
+        repeats=sum(1 for repeat in repeats if repeat.run_id == start["run_id"]),
     )
 
 
@@ -136,7 +159,7 @@ def save_runs(con: duckdb.DuckDBPyConnection, runs: list[Run]) -> None:
     """Put the runs in the `runs` table, replacing a run that is there already: a run that was
     open when it was first saved gets its end when the file is saved again."""
     con.executemany(
-        "INSERT OR REPLACE INTO runs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT OR REPLACE INTO runs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [
             (
                 r.run_id,
@@ -151,6 +174,7 @@ def save_runs(con: duckdb.DuckDBPyConnection, runs: list[Run]) -> None:
                 r.exit_code,
                 r.is_error,
                 r.end_source,
+                r.repeats,
             )
             for r in runs
         ],

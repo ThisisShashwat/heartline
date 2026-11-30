@@ -18,6 +18,7 @@ from heartline.transcripts.verify import DEFAULT_TOLERANCE_S, RunValidation, as_
 
 ENGINE_NAMES = ", ".join(ENGINES)
 NO_END = "no end event, so it was killed or crashed, or it is the last run and still going"
+KEEPS_THE_FIRST = "a run keeps its first start event and its first end event"
 OWNS_THE_REST = "it owns the time until the next run starts, or all time after it if it is the last"
 
 EngineOption = Annotated[
@@ -104,8 +105,25 @@ def load(
             f"{found.skipped} lines skipped."
         )
     )
+    for repeat in found.repeats:
+        console().print(
+            plain(
+                f"warning: run {repeat.run_id} has a later {repeat.event} event (line "
+                f"{repeat.line}), ignored: {KEEPS_THE_FIRST}."
+            )
+        )
     for line in _load_notes(runs, resolutions):
         console().print(plain(line))
+
+
+def _repeat_warnings(runs: list[Run]) -> list[str]:
+    """One warning per run that had later start or end events when the file was loaded."""
+    return [
+        f"warning: run {run.run_id} had {run.repeats} later start or end "
+        f"event{'s' * (run.repeats != 1)} ignored when it was loaded: {KEEPS_THE_FIRST}."
+        for run in runs
+        if run.repeats
+    ]
 
 
 def _load_notes(runs: list[Run], resolutions: list[Resolution]) -> list[str]:
@@ -167,7 +185,8 @@ def _print_validation(found: list[RunValidation], tz: str) -> None:
         cells += [*_session_cells(v), *_credit_cells(v, engines)]
         listing.add_row(*(plain(cell) for cell in cells))
     console().print(listing)
-    for note in [*_notes(found), *_incomplete_notes([v.run for v in found], tz)]:
+    runs = [v.run for v in found]
+    for note in [*_notes(found), *_repeat_warnings(runs), *_incomplete_notes(runs, tz)]:
         console().print(plain(note))
 
 

@@ -48,6 +48,7 @@ def test_a_run_with_its_end_event():
         exit_code=0,
         is_error=False,
         end_source="event",
+        repeats=1,  # fixture line 12, a second start
     )
     assert (first.open, first.status) == (False, "ok")
 
@@ -99,11 +100,20 @@ def test_the_reader_never_writes_the_file(tmp_path):
 
 
 def test_the_real_runs_file_has_the_keys_the_reader_expects():
-    # Every line of the repository's own ground truth is used: none is skipped.
+    # Every line of the repository's own ground truth is used, bar the later duplicates of an event
+    # (the log is append-only and has one: see the next test).
     found = read_runs(REAL)
     assert found.runs
-    assert found.skipped == 0
+    assert found.skipped == len(found.repeats)
     assert all(run.mode == "autonomous" and run.task for run in found.runs)
+
+
+def test_run_20261130T050715Z_keeps_its_real_end_and_not_the_bogus_second_one():
+    """agent.sh wrote an end line with exit 127 and no session one second after the real one (exit
+    0, session e15facbe-...): the file is never edited, so the reader has to keep the first."""
+    run = {run.run_id: run for run in read_runs(REAL).runs}["20261130T050715Z"]
+    assert (run.exit_code, run.is_error, run.status, run.repeats) == (0, False, "ok", 1)
+    assert (run.session_id or "").startswith("e15facbe-")
 
 
 def test_a_start_line_with_no_end_line_in_the_real_file_is_kept_as_an_incomplete_run():
@@ -251,10 +261,15 @@ def test_the_migration_gives_a_run_saved_before_it_the_source_event(monkeypatch)
         "INSERT INTO runs VALUES ('b', 3, NULL, 't', 'm', 'autonomous', 'c', 'w', NULL, NULL, NULL)"
     )
     monkeypatch.undo()
-    assert migrations.migrate(old) == [4]
+    assert migrations.migrate(old) == [4, 5]
     assert old.execute("SELECT run_id, end_source FROM runs ORDER BY run_id").fetchall() == [
         ("a", "event"),
         ("b", None),
+    ]
+    # Runs saved before 0005 have no repeats recorded, which reads as none.
+    assert old.execute("SELECT run_id, repeats FROM runs ORDER BY run_id").fetchall() == [
+        ("a", 0),
+        ("b", 0),
     ]
 
 
