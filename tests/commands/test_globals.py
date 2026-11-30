@@ -33,10 +33,12 @@ WRITERS = {
     "detect fit",
     "detect explain",
     "schema",
+    "demo build",
+    "demo snapshot",
 }
-# The commands that never open the database: `verify` and `detect explain` read a file the user
-# names and `synth` writes one.
-NO_DATABASE = {"verify", "synth", "detect explain", "schema"}
+# The commands that never open a database of the user's: `verify` and `detect explain` read a file
+# the user names, `synth` writes one, and `demo build` and `demo snapshot` make their own.
+NO_DATABASE = {"verify", "synth", "detect explain", "schema", "demo build", "demo snapshot"}
 FLAGS = {"db": "--db", "subject": "--subject", "tz": "--tz", "as_json": "--json"}
 
 runner = CliRunner(env={"COLUMNS": "200"})
