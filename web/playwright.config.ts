@@ -6,6 +6,7 @@ import { defineConfig, devices } from "@playwright/test";
 // the environment says otherwise (`npm run e2e:install`, e2e/install.mjs says why).
 process.env.PLAYWRIGHT_BROWSERS_PATH ??= "0";
 
+const STATIC = /(demo|site)\.spec\.ts/;
 const PAGES_PORT = 8765;
 const PERF_PORT = 8766;
 
@@ -40,7 +41,7 @@ export default defineConfig({
   projects: [
     {
       name: "pages",
-      testIgnore: /perf\.spec\.ts/,
+      testIgnore: [/perf\.spec\.ts/, STATIC],
       use: { baseURL: `http://127.0.0.1:${PAGES_PORT}` },
     },
     {
@@ -48,6 +49,9 @@ export default defineConfig({
       testMatch: /perf\.spec\.ts/,
       use: { baseURL: `http://127.0.0.1:${PERF_PORT}` },
     },
+    // The static demo (docs/demo.md), opened from `file://` with no server: no baseURL and no
+    // webServer. The folder is HEARTLINE_DEMO_DIR, or `build/demo` (e2e/site.ts).
+    { name: "static", testMatch: STATIC },
   ],
   webServer: [...server("pages", "main", PAGES_PORT), ...server("perf", "perf", PERF_PORT)],
 });

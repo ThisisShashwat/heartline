@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:demo": "tsc --noEmit && vite build --mode demo",
     "test": "vitest run",
     "measure": "vitest run --config vitest.measure.config.ts",
     "e2e": "playwright test",

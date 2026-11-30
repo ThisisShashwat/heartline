@@ -60,6 +60,15 @@ code { font-family: ui-monospace, "Cascadia Code", monospace; }
 .muted { color: var(--text-2); font-size: 0.9rem; }
 [role="alert"] { color: var(--critical); }
 
+/* The static demo's notice, above every view (web/src/demo): data that is generated, said where nobody
+   can miss it. The orange is the second series colour, which is no more than a signal here. */
+.demo-banner {
+  margin: 0 0 1rem; padding: 0.5rem 0.75rem; background: var(--surface);
+  border: 1px solid var(--baseline); border-left: 4px solid var(--series-2); border-radius: 4px;
+}
+.demo-banner p { margin: 0; }
+.demo-banner a { color: inherit; }
+
 .controls { display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem; }
 select {
   font: inherit; color: inherit; background: var(--surface);

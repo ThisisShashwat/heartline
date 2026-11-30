@@ -48,6 +48,15 @@ each of its three tolerances for `run-observed` against `run-predicted`.
 whatever the viewer's zone is) and the number of requests. The snapshot is about 6 MB for the twelve
 subjects, and a request the dashboard makes that is not in it is answered with a sentence that says so.
 
+## The dashboard
+
+`npm run build:demo` builds the dashboard to read the snapshot in place of `/api`, as one classic
+script that opens from `file://`; every view has the banner "Demo data, synthetic: this is not a
+real person's time". How, and the one thing that differs from a server (a zoomed window of a subject
+with more than 5,000 heartbeats stays in buckets), is in [web.md](web.md#the-demo-build-t099).
+
+## Testing the snapshot
+
 `tests/demo/test_snapshot.py` holds it: every path the front end gets has an answer, the constants
 (the point limit, the evidence limit, the five columns, the three tolerances) are the front end's,
 and every view of every subject has its requests.

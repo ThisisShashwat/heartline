@@ -166,3 +166,32 @@ it("shows the overview of the subject a row of the cohort opens, and again after
   fireEvent.click(screen.getByRole("button", { name: "Open the overview of beta" }));
   expect(picker().value).toBe("beta");
 });
+
+const DEMO = {
+  synthetic: true as const,
+  note: "Made by heartline synth.",
+  tz: "UTC",
+  subjects: [],
+  observed: "run-observed",
+  predicted: "run-predicted",
+  requests: 0,
+};
+
+it("shows a banner above every view of the demo, with the way back to its home page", async () => {
+  render(<App api={cohortAppApi().api} tz="UTC" demo={DEMO} />);
+  const banner = screen.getByLabelText("About this demo");
+  expect(banner.textContent).toContain("Demo data, synthetic: this is not a real person's time.");
+  expect(banner.textContent).toContain("Made by heartline synth.");
+  const link = screen.getByRole("link", { name: "Back to the demo's home page" });
+  expect(link.getAttribute("href")).toBe("../index.html");
+  for (const view of ["Runs", "Cohort", "Overview"]) {
+    fireEvent.click(screen.getByRole("button", { name: view }));
+    expect(screen.getByLabelText("About this demo")).toBe(banner);
+  }
+  await screen.findByText(/timeline of alpha/);
+});
+
+it("has no banner when it is not the demo", () => {
+  render(<App api={appApi().api} tz="UTC" />);
+  expect(screen.queryByLabelText("About this demo")).toBeNull();
+});

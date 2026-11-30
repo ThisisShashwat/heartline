@@ -2,6 +2,8 @@ import { Suspense, lazy, useState } from "react";
 import type { Api } from "./api/client";
 import { ApiStatus } from "./ApiStatus";
 import { Cohort } from "./cohort/Cohort";
+import type { DemoMeta } from "./demo/answer";
+import { DemoBanner } from "./demo/DemoBanner";
 import { Overview } from "./overview/Overview";
 import { Runs } from "./runs/Runs";
 
@@ -17,7 +19,8 @@ const VIEWS = [
 
 type ViewId = (typeof VIEWS)[number]["id"];
 
-export function App({ api, tz }: { api: Api; tz: string }) {
+/** `demo` is given by the static demo (web/src/demo), which has a banner above every view. */
+export function App({ api, tz, demo }: { api: Api; tz: string; demo?: DemoMeta }) {
   const [view, setView] = useState<ViewId>("overview");
   // The cohort view reads every subject, about half a second each, so it is not asked for until
   // the viewer first opens it. From then on it stays mounted like the others.
@@ -35,6 +38,7 @@ export function App({ api, tz }: { api: Api; tz: string }) {
   };
   return (
     <main>
+      {demo && <DemoBanner meta={demo} />}
       <h1>heartline</h1>
       <nav aria-label="Views">
         {VIEWS.map((v) => (
