@@ -60,7 +60,7 @@ def check_zone(name: str) -> None:
     """Raises ValueError unless `name` is an IANA zone, since it goes into SQL text."""
     try:
         ZoneInfo(name)
-    except (ZoneInfoNotFoundError, ValueError):
+    except (ZoneInfoNotFoundError, ValueError, OSError):  # OSError: Windows, a name such as `"`
         raise ValueError(f"unknown time zone {name!r}, use a name such as Asia/Kolkata") from None
 
 
