@@ -9,6 +9,7 @@ from heartline.commands import (
     cohort,
     days,
     db,
+    detect,
     durations,
     features,
     flags,
@@ -38,6 +39,7 @@ app.command(name="gaps")(gaps.gaps)
 app.command(name="flags")(flags.flags)
 app.command(name="report")(report.report)
 app.add_typer(cohort.app, name="cohort")
+app.add_typer(detect.app, name="detect")
 app.add_typer(transcripts.app, name="transcripts")
 app.add_typer(runs.app, name="runs")
 app.command(name="verify")(verify.verify)

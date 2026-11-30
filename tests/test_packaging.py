@@ -185,6 +185,37 @@ class TestTheInstalledWheel:
         both = "import sys, heartline.cli, heartline.web.app; assert 'sklearn' not in sys.modules"
         assert isolated(wheel, "-c", both, cwd=tmp_path, program="python").returncode == 0
 
+    def test_a_model_file_is_scored_and_explained_without_scikit_learn(
+        self, wheel, tmp_path, cohort
+    ):
+        """The model is fitted here, where scikit-learn is, and read by the wheel, where it is
+        not: `detect explain` and `detect score` are the commands of someone who was sent a file."""
+        from typer.testing import CliRunner
+
+        from heartline.cli import app
+
+        model = tmp_path / "model.json"
+        fitted = CliRunner().invoke(
+            app, ["detect", "fit", "--out", str(model), "--db", str(cohort.path)]
+        )
+        assert fitted.exit_code == 0, fitted.output
+        for command in (
+            ["synth", "--out", "demo.json", "--days", "2"],
+            ["--db", "demo.duckdb", "import", "demo.json", "--subject", "demo"],
+        ):
+            assert isolated(wheel, *command, cwd=tmp_path).returncode == 0
+        explained = isolated(wheel, "detect", "explain", str(model), cwd=tmp_path)
+        assert explained.returncode == 0, explained.stderr
+        assert explained.stdout.startswith("Logistic regression telling `autonomous`")
+        scored = isolated(
+            wheel, "--db", "demo.duckdb", "detect", "score", str(model), "--json", cwd=tmp_path
+        )
+        assert scored.returncode == 0, scored.stderr
+        assert json.loads(scored.stdout)["sessions"]
+        blocked = isolated(wheel, "detect", "fit", "--out", "x.json", cwd=tmp_path)
+        assert blocked.returncode == 1
+        assert "pip install 'heartline[detect]'" in blocked.stderr
+
     def test_a_synthetic_file_imports_and_has_credit(self, wheel, tmp_path):
         """The generator, the importer, the migrations and the SQL of the Hackatime engine, all of
         them as the wheel holds them."""
