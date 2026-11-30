@@ -139,7 +139,7 @@ def _run(start: dict, end: dict | None, repeats: list[Repeat]) -> Run:
         mode=_text(start.get("mode")),
         claude=_text(start.get("claude")),
         wakatime_cli=_text(start.get("wakatime_cli")),
-        session_id=_text(end.get("session_id")),
+        session_id=_text(end.get("session_id")) or None,  # a killed run's end line has ""
         exit_code=_integer(end.get("exit_code")),
         is_error=end["is_error"] if isinstance(end.get("is_error"), bool) else None,
         end_source=EVENT if end else None,

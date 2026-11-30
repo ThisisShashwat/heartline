@@ -261,7 +261,7 @@ def test_the_migration_gives_a_run_saved_before_it_the_source_event(monkeypatch)
         "INSERT INTO runs VALUES ('b', 3, NULL, 't', 'm', 'autonomous', 'c', 'w', NULL, NULL, NULL)"
     )
     monkeypatch.undo()
-    assert migrations.migrate(old) == [4, 5]
+    assert migrations.migrate(old) == [m.version for m in everything()[3:]]
     assert old.execute("SELECT run_id, end_source FROM runs ORDER BY run_id").fetchall() == [
         ("a", "event"),
         ("b", None),
@@ -282,3 +282,17 @@ def test_no_file_content_makes_the_reader_raise(lines):
         path.write_text("\n".join(lines), encoding="utf-8", errors="replace")
         found = read_runs(path)
     assert len({run.run_id for run in found.runs}) == len(found.runs)
+
+
+def test_an_empty_session_id_is_no_session_id(tmp_path):
+    """A run killed by SIGTERM (run 030) has `"session_id":""` and `exit_code` 143 in its end line:
+    there is no session to compare `ai_session` with, so it is none, not the empty text."""
+    path = tmp_path / "runs.jsonl"
+    path.write_text(
+        '{"event":"start","run_id":"a","at":"2023-11-14T09:00:00Z"}\n'
+        '{"event":"end","run_id":"a","at":"2023-11-14T10:00:00Z","session_id":"","exit_code":143,'
+        '"is_error":null}\n',
+        encoding="utf-8",
+    )
+    (run,) = read_runs(path).runs
+    assert (run.session_id, run.exit_code, run.status) == (None, 143, "error")
