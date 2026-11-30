@@ -33,7 +33,7 @@ Everything you need for a first impression is above the first heading:
 
 > **Generated data.** Nothing in this report is a person's time.
 
-1,883 heartbeats, 2024-01-01 to 2024-01-12 (UTC). The engines credit hackatime 50h 06m 37s, wakatime 62h 06m 15s, wakapi 59h 29m 24s. Days of 15 minutes or more: 10 of 10, streak 6. 31 sessions. 0 of 12 flags have evidence, which is not a verdict.
+1,883 heartbeats, 2024-01-01 to 2024-01-12 (UTC). The engines credit hackatime 50h 06m 37s, wakatime 62h 06m 15s, wakapi 59h 29m 24s. Days of 15 minutes or more: 10 of 10, streak 6. 31 sessions. 0 of 13 flags have evidence, which is not a verdict.
 ```
 
 The notice says what kind of report this is (raw, redacted, or about generated data), and the summary is

@@ -27,6 +27,7 @@
   | `ai_coding_only_time` | 0 |
   | `sparse_prompts` | 0 |
   | `unbroken_agent_session` | 0 |
+  | `round_the_clock_days` | 0 |
   
   ## `future_time`: 1 evidence row
   
@@ -165,6 +166,16 @@
   - `min_hours` = 6 (default)
   - `max_editor_share` = 0 (default)
   
+  ## `round_the_clock_days`: no evidence
+  
+  Local days on which heartbeats that no editor filled in fall in at least the given number of the 24 clock hours, with the hours and the heartbeats.
+  
+  Could also be: An all-nighter, a travel day across zones and a recording left running look the same, and a day on which an editor's heartbeats fill the other hours is not counted by this flag.
+  
+  Thresholds used:
+  
+  - `min_hours` = 22 (default)
+  
   '''
 # ---
 # name: test_the_markdown_report_matches_its_golden
@@ -195,6 +206,7 @@
   | `ai_coding_only_time` | 0 |
   | `sparse_prompts` | 0 |
   | `unbroken_agent_session` | 0 |
+  | `round_the_clock_days` | 0 |
   
   ## `future_time`: 2 evidence rows
   
@@ -342,6 +354,16 @@
   
   - `min_hours` = 6 (default)
   - `max_editor_share` = 0 (default)
+  
+  ## `round_the_clock_days`: no evidence
+  
+  Local days on which heartbeats that no editor filled in fall in at least the given number of the 24 clock hours, with the hours and the heartbeats.
+  
+  Could also be: An all-nighter, a travel day across zones and a recording left running look the same, and a day on which an editor's heartbeats fill the other hours is not counted by this flag.
+  
+  Thresholds used:
+  
+  - `min_hours` = 22 (default)
   
   '''
 # ---

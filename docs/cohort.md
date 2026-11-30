@@ -162,7 +162,7 @@ $ heartline cohort table
 └──────────────┴────────────────┴────────────┴─────────────┴──────────┴─────────────┴────────────┴──────────┘
 active days: days with a heartbeat. hackatime s, wakatime s and wakapi s: what the engine credits
 for all of the subject's heartbeats, the gaps between sessions included.
-116 columns in all: --json or --out FILE has them.
+118 columns in all: --json or --out FILE has them.
 ```
 
 ### `cohort outliers`
@@ -204,14 +204,15 @@ two flags. `--limit N` shows the first N subjects that have evidence.
 
 ```text
 $ heartline cohort flags
-3 subjects, 12 flags checked, in order of subject
+3 subjects, 13 flags checked, in order of subject
 Flags are evidence for a human reviewer, not verdicts.
-┌──────────────┬────────────┬─────────────────────┬──────────┬──────────┬────────────┐
-│ subject      │ label      │ flag                │ evidence │ sessions │ credited s │
-├──────────────┼────────────┼─────────────────────┼──────────┼──────────┼────────────┤
-│ autonomous-1 │ autonomous │ ai_coding_only_time │ 5        │ 5        │ 74245.0    │
-│              │            │ sparse_prompts      │ 5        │ 5        │ 74245.0    │
-└──────────────┴────────────┴─────────────────────┴──────────┴──────────┴────────────┘
+┌──────────────┬────────────┬──────────────────────┬──────────┬──────────┬────────────┐
+│ subject      │ label      │ flag                 │ evidence │ sessions │ credited s │
+├──────────────┼────────────┼──────────────────────┼──────────┼──────────┼────────────┤
+│ autonomous-1 │ autonomous │ ai_coding_only_time  │ 5        │ 5        │ 74245.0    │
+│              │            │ sparse_prompts       │ 5        │ 5        │ 74245.0    │
+│              │            │ round_the_clock_days │ 1        │ 1        │ 17533.0    │
+└──────────────┴────────────┴──────────────────────┴──────────┴──────────┴────────────┘
 2 subjects have no evidence of these flags.
 evidence: the pieces of evidence. sessions: the sessions that hold some. credited s: what Hackatime
 credits inside those sessions.
@@ -220,6 +221,9 @@ watching or reviewing it, so this says only that no editor heartbeat carries the
 sparse_prompts: could also be: One large task given to an agent that then runs for an hour, plan
 mode and a long refactor look the same, and a source that reports no prompt at all looks like a
 session that had none, so a session needs at least one prompt to count.
+round_the_clock_days: could also be: An all-nighter, a travel day across zones and a recording left
+running look the same, and a day on which an editor's heartbeats fill the other hours is not counted
+by this flag.
 ```
 
 The listing is for reading. The numbers of every subject and flag, with each flag's settings and

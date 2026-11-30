@@ -12,9 +12,9 @@ from dataclasses import dataclass, replace
 
 import duckdb
 
-from heartline.durations.base import EngineParams
+from heartline.durations.base import EngineParams, check_zone
 from heartline.durations.report import resolve_subject, subject_relation, temp_table
-from heartline.durations.scoped import quote_identifier, scoped_rows
+from heartline.durations.scoped import quote_identifier, scoped_rows, text
 from heartline.flags.registry import EVIDENCE_COLUMNS, Flag
 from heartline.flags.rules import all_flags, get_flag
 from heartline.sessions.sessionize import DEFAULT_THRESHOLD_S, check_threshold, sessionize_sql
@@ -59,17 +59,23 @@ def flag_rows(
     threshold_s: float = DEFAULT_THRESHOLD_S,
     sessions: bool = False,
     stored: Collection[str] | None = None,
+    local_time: bool = False,
 ) -> str:
     """The input of a flag as a parenthesised SELECT: the rows of `relation` that the scope and
     window of `params` leave, and `imported_at_s`. With `sessions` each row also has the
-    sessionizer's `session`, `gap_s` and `starts` at `threshold_s`. `stored` names the stored
-    columns to keep, all of them when None.
+    sessionizer's `session`, `gap_s` and `starts` at `threshold_s`. With `local_time` it has the
+    wall clock of the row in the zone `params.tz`. `stored` names the stored columns to keep, all
+    of them when None.
 
-    Raises ValueError for a scope that does not exist or a threshold that is not positive.
+    Raises ValueError for a scope that does not exist, a threshold that is not positive or, with
+    `local_time`, a zone that does not exist.
     """
     plain = replace(params, group_by=(), timeout_s=None)
     kept = "h.*" if stored is None else ", ".join(f"h.{quote_identifier(c)}" for c in stored)
     columns = f"{kept}, epoch(i.imported_at) AS imported_at_s"
+    if local_time:
+        check_zone(params.tz)
+        columns += f', to_timestamp(h."time") AT TIME ZONE {text(params.tz)} AS local_time'
     joins = "LEFT JOIN imports AS i ON i.id = h.import_id"
     if sessions:
         members = sessionize_sql(relation, plain, threshold_s)
@@ -155,10 +161,14 @@ def _inputs(
     all 36 of them took 5 GB to build at 10 million heartbeats, and the flags name 10.
     """
     if len(flags) < 2 or not any(flag.sessions for flag in flags):
-        yield lambda flag: flag_rows(relation, params, threshold_s, flag.sessions)
+        yield lambda flag: flag_rows(
+            relation, params, threshold_s, flag.sessions, local_time=flag.local_time
+        )
         return
     named = stored_columns_named(flags, con.table(relation).columns)
-    rows = flag_rows(relation, params, threshold_s, True, named)
+    rows = flag_rows(
+        relation, params, threshold_s, True, named, any(flag.local_time for flag in flags)
+    )
     with temp_table(con, SHARED_ROWS, rows) as table:
         yield lambda flag: quote_identifier(table)
 

@@ -38,6 +38,7 @@ def test_the_registered_flags_have_unique_ids_and_can_be_fetched():
         "ai_coding_only_time",
         "sparse_prompts",
         "unbroken_agent_session",
+        "round_the_clock_days",
     ]
     assert [get_flag(i).id for i in ids] == ids
 
@@ -61,7 +62,9 @@ def test_every_registered_flag_returns_the_evidence_columns_and_nothing_on_a_qui
     con, store, registered
 ):
     store([heartbeat(time=T, entity="/quiet", created_at=T + 1.0)])
-    rows = flag_rows("heartbeats", EngineParams(), 900.0, registered.sessions)
+    rows = flag_rows(
+        "heartbeats", EngineParams(), 900.0, registered.sessions, local_time=registered.local_time
+    )
     found = con.sql(registered.query(rows, registered.settings()))
     assert tuple(found.columns) == EVIDENCE_COLUMNS
     assert run(con, registered.id).count == 0

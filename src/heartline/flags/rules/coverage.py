@@ -1,4 +1,5 @@
-"""Coverage rules: how much of the clock heartbeats cover while no editor spoke (backlog T106).
+"""Coverage rules: how much of the clock heartbeats cover while no editor spoke (backlog T106,
+T107).
 
 Both look at heartbeats that no editor filled in, the fields an editor sends and an agent plugin
 does not (`lineno`, `cursorpos`, `human_line_changes`). Length and coverage alone do not tell an
@@ -54,5 +55,42 @@ UNBROKEN_AGENT_SESSION = Flag(
     sessions=True,
 )
 
-FLAGS = [UNBROKEN_AGENT_SESSION]
+ROUND_THE_CLOCK_DAYS = Flag(
+    "round_the_clock_days",
+    "Local days on which heartbeats that no editor filled in fall in at least the given number "
+    "of the 24 clock hours, with the hours and the heartbeats.",
+    "An all-nighter, a travel day across zones and a recording left running look the same, and a "
+    "day on which an editor's heartbeats fill the other hours is not counted by this flag.",
+    (
+        Param(
+            "min_hours",
+            22.0,
+            "The fewest clock hours with a heartbeat that count: a person who sleeps 3 hours "
+            "covers at most 21.",
+            minimum=1.0,
+            maximum=24.0,
+        ),
+    ),
+    f"""
+    WITH agent AS (
+        SELECT seq, time, local_time FROM {{rows}} WHERE NOT ({EDITOR_FIELD})
+    ),
+    days AS (
+        SELECT CAST(local_time AS DATE) AS day,
+               arg_min(seq, struct_pack(t := time, s := seq)) AS seq, min(time) AS start_time,
+               max(time) AS end_time, count(*) AS heartbeats,
+               count(DISTINCT date_part('hour', local_time)) AS hours
+        FROM agent
+        GROUP BY 1
+    )
+    SELECT seq, start_time, end_time, CAST(hours AS DOUBLE) AS value,
+           'heartbeats in ' || CAST(hours AS VARCHAR) || ' of the 24 clock hours of '
+           || CAST(day AS VARCHAR) || ', ' || CAST(heartbeats AS VARCHAR) || ' of them' AS detail
+    FROM days
+    WHERE hours >= {{min_hours}}
+    """,
+    local_time=True,
+)
+
+FLAGS = [UNBROKEN_AGENT_SESSION, ROUND_THE_CLOCK_DAYS]
 check_unique([flag.id for flag in FLAGS])
