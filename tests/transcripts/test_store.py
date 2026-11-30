@@ -6,8 +6,17 @@ from pathlib import Path
 
 import pytest
 
+from factories import heartbeat
+from heartline.store.imports import create_import
+from heartline.store.insert import insert_batch
 from heartline.transcripts.predict import APP, FILE, Predicted
-from heartline.transcripts.store import SOURCE_FORMAT, Machine, store_predicted, to_heartbeat
+from heartline.transcripts.store import (
+    SOURCE_FORMAT,
+    Machine,
+    observed_sync_times,
+    store_predicted,
+    to_heartbeat,
+)
 from heartline.transcripts.tree import predict_tree
 
 ROOT = Path(__file__).parents[1] / "fixtures" / "claude-transcripts" / "projects"
@@ -166,3 +175,44 @@ def test_the_meta_is_kept_as_json(con, meta):
     stored = store_predicted(con, "p", [], "x", meta=meta)
     (kept,) = con.execute("SELECT meta FROM imports WHERE id = ?", [stored.import_id]).fetchone()
     assert (None if kept is None else json.loads(kept)) == meta
+
+
+WINDOWS = Machine("2.28.4", "windows")
+
+
+@pytest.mark.parametrize(
+    ("entity", "kind", "machine", "expected"),
+    [
+        # Seen in a real Hackatime export: a transcript's Windows path is stored with slashes.
+        (r"F:\Codes\demo\docs\a.md", FILE, WINDOWS, "F:/Codes/demo/docs/a.md"),
+        (r"C:\Users\me\x.py", FILE, Machine("2.28.4", "Windows"), "C:/Users/me/x.py"),
+        ("F:/Codes/demo/a.md", FILE, WINDOWS, "F:/Codes/demo/a.md"),  # already slashes
+        (r"F:\Codes\demo\a.md", FILE, None, r"F:\Codes\demo\a.md"),  # no machine named
+        (r"/home/me/a\b.py", FILE, Machine("2.28.4", "linux"), r"/home/me/a\b.py"),
+        (r"/Users/me/a.py", FILE, Machine("2.28.4", "darwin"), "/Users/me/a.py"),
+        ("Claude 0a1b-sess", APP, WINDOWS, "Claude 0a1b-sess"),  # a label, not a path
+        (r"Claude a\b", APP, WINDOWS, r"Claude a\b"),
+    ],
+)
+def test_a_windows_file_entity_is_stored_with_forward_slashes(entity, kind, machine, expected):
+    row = to_heartbeat(predicted(entity=entity, entity_type=kind), machine)
+    assert row.entity == expected
+
+
+def put_observed(con, subject, created):
+    rows = [
+        heartbeat(time=1_700_000_000.0 + n, entity=f"/f{n}.py", created_at=c) for n, c in created
+    ]
+    insert_batch(con, create_import(con, subject, "hackatime-export"), subject, rows)
+
+
+def test_the_observed_sync_times_are_the_distinct_created_at_in_order(con):
+    put_observed(con, "seen", [(0, 1_700_000_300.0), (1, 1_700_000_100.0), (2, 1_700_000_300.0)])
+    put_observed(con, "other", [(3, 1_700_000_999.0)])
+    assert observed_sync_times(con, "seen") == [1_700_000_100.0, 1_700_000_300.0]
+
+
+def test_rows_with_no_created_at_give_no_sync_times(con):
+    put_observed(con, "seen", [(0, None), (1, None)])
+    assert observed_sync_times(con, "seen") == []
+    assert observed_sync_times(con, "nobody") == []

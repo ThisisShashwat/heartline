@@ -24,7 +24,7 @@ from heartline.ingest.useragent import derived_columns
 from heartline.model.heartbeat import Heartbeat
 from heartline.store.imports import create_import, finish_import
 from heartline.store.insert import insert_batch
-from heartline.transcripts.predict import CATEGORY, Predicted
+from heartline.transcripts.predict import CATEGORY, FILE, Predicted
 from heartline.transcripts.useragent import render_user_agent
 
 SOURCE_FORMAT = "claude-predicted"
@@ -49,6 +49,20 @@ class Stored:
     duplicate: int
 
 
+def stored_entity(predicted: Predicted, machine: Machine | None) -> str:
+    """The entity as the server stores it. On Windows a `file` entity has its backslashes turned
+    into forward slashes (`C:\\x\\y.py` is `C:/x/y.py`), which wakatime-cli's `pkg/windows` does
+    and which is not vendored here: the rule is what a real export shows (892 of 892 distinct file
+    entities of one project, docs/export-check.md), and nothing else about that package is
+    assumed (the case of the drive letter and UNC paths were not seen). An `app` entity is a
+    label, never a path. Other systems are not changed: `realpath` needs the machine's disk.
+    """
+    windows = machine is not None and machine.os_name.lower() == "windows"
+    if windows and predicted.entity_type == FILE:
+        return predicted.entity.replace("\\", "/")
+    return predicted.entity
+
+
 def to_heartbeat(predicted: Predicted, machine: Machine | None = None) -> Heartbeat:
     """The stored row for a predicted heartbeat.
 
@@ -69,7 +83,7 @@ def to_heartbeat(predicted: Predicted, machine: Machine | None = None) -> Heartb
     return Heartbeat(
         source_format=SOURCE_FORMAT,
         time=predicted.time,
-        entity=predicted.entity,
+        entity=stored_entity(predicted, machine),
         type=predicted.entity_type,
         category=CATEGORY,
         editor=derived.get("editor"),
@@ -84,6 +98,23 @@ def to_heartbeat(predicted: Predicted, machine: Machine | None = None) -> Heartb
         ai_prompt_length=predicted.ai_prompt_length or None,
         ai_line_changes=predicted.ai_line_changes,
     )
+
+
+def observed_sync_times(con: duckdb.DuckDBPyConnection, subject: str) -> list[float]:
+    """When the server received each batch of a subject's heartbeats: the distinct `created_at`.
+
+    wakatime-cli sends one request per sync and the server stamps its rows when it stores them, so
+    the batches of an observed export are the groups of rows that share a `created_at` (the export
+    writes it in whole seconds). On this repository's own export those give a prediction within
+    0.1 percent of the heartbeats and about 1,190 of the 1,353 `app` ones, where one batch for the
+    whole tree gives 6 (docs/export-check.md). Empty when the subject has no `created_at`.
+    """
+    rows = con.execute(
+        "SELECT DISTINCT created_at FROM heartbeats "
+        "WHERE subject = ? AND created_at IS NOT NULL ORDER BY created_at",
+        [subject],
+    ).fetchall()
+    return [row[0] for row in rows]
 
 
 def store_predicted(

@@ -11,7 +11,12 @@ from heartline.commands.options import DEFAULT_DB, DbOption, bound
 from heartline.commands.render import console, fail, plain, table
 from heartline.durations.base import check_zone
 from heartline.transcripts.predict import APP, FILE
-from heartline.transcripts.store import SOURCE_FORMAT, Machine, store_predicted
+from heartline.transcripts.store import (
+    SOURCE_FORMAT,
+    Machine,
+    observed_sync_times,
+    store_predicted,
+)
 from heartline.transcripts.tree import Prediction, scan_tree
 from heartline.transcripts.useragent import WAKATIME_CLI_VERSION
 
@@ -43,6 +48,15 @@ def predict(
             "heartbeats. With none, the whole tree is one sync, which rewrites the most.",
         ),
     ] = None,
+    sync_times_from: Annotated[
+        str | None,
+        typer.Option(
+            metavar="SUBJECT",
+            help="Take the syncs from the heartbeats Hackatime recorded: every distinct "
+            "`created_at` of this subject, in the same database, is one sync. Added to any "
+            "--sync-time.",
+        ),
+    ] = None,
     tz: Annotated[
         str, typer.Option(help="Time zone in which a --sync-time with no offset is read.")
     ] = "UTC",
@@ -72,12 +86,19 @@ def predict(
     """
     check_zone(tz)
     syncs = [bound(text, tz, "--sync-time") for text in sync_time or []]
-    prediction = scan_tree(root, sync_times=syncs or None, plugin=plugin)
-    if not prediction.transcripts:
-        fail(f"no *.jsonl transcripts under {root}")
     machine = None if os_name is None else Machine(cli_version, os_name)
-    meta = {"root": str(root), "sync_times": syncs, "plugin": plugin, "os": os_name}
     with open_writable(db) as con:
+        if sync_times_from is not None:
+            observed = observed_sync_times(con, sync_times_from)
+            if not observed:
+                fail(f"subject {sync_times_from!r} has no heartbeats with a created_at")
+            syncs += observed
+        prediction = scan_tree(root, sync_times=syncs or None, plugin=plugin)
+        if not prediction.transcripts:
+            fail(f"no *.jsonl transcripts under {root}")
+        meta = {"root": str(root), "sync_times": syncs, "plugin": plugin, "os": os_name}
+        if sync_times_from is not None:
+            meta["sync_times_from"] = sync_times_from
         stored = store_predicted(con, subject, prediction.heartbeats, root.name, machine, meta)
     _show(root, prediction, subject, stored.inserted, stored.duplicate)
 

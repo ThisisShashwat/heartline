@@ -37,8 +37,8 @@ Each rule has a golden in `tests/transcripts/test_predict.py` and `test_counting
 ## `heartline transcripts predict` (T032)
 
 ```
-heartline transcripts predict ROOT --subject NAME [--sync-time WHEN]... [--tz ZONE]
-                              [--plugin STRING] [--os linux|windows|darwin] [--cli-version V] [--db FILE]
+heartline transcripts predict ROOT --subject NAME [--sync-time WHEN]... [--sync-times-from SUBJECT]
+                              [--tz ZONE] [--plugin STRING] [--os linux|windows|darwin] [--cli-version V] [--db FILE]
 ```
 
 It walks `ROOT` (a `projects` directory), predicts and rewrites as above (`tree.scan_tree`), and stores the result as `claude-predicted` rows under `--subject`, the way an import stores a file (`transcripts/store.py`): an `imports` row with the counts and a `meta` that says what the prediction assumed (the root, the sync times, the plugin string, the OS), rows stamped with it, and deduplication per subject, so predicting the same tree again inserts nothing. It prints the transcripts read with their lines, malformed lines and predicted heartbeats, and how many heartbeats are file and app after the rewrite. `heartline inspect stats --subject NAME` shows the rows.
@@ -47,6 +47,8 @@ It walks `ROOT` (a `projects` directory), predicts and rewrites as above (`tree.
 - **What a stored row has.** `entity`, `type`, `category` (always `ai coding`), `is_write`, `ai_line_changes` (a Read has 0, an app heartbeat NULL), `ai_prompt_length`, the three token counts (a zero is NULL, as wakatime-cli leaves it out), `ai_session`, `user_agent`, and from the user agent by Hackatime's own parser `editor` (`claude-code`), `ai_model` (the model token, such as `sonnet/4-5`) and, only when `--os` says which machine the transcripts came from, `operating_system`. `--os` also puts wakatime-cli's header in front of the user agent (`wakatime/<cli version> (<os>-unknown-unknown) go1 ...`), since that header is where the OS is read; the machine's own pieces are not in a transcript.
 - **What it leaves empty**: `project` (wakatime-cli finds it from the project folder, which does not say which name that gives), `machine`, `branch`, `language` and `ai_subscription_plan`.
 - **`--sync-time`** is the batching of the rewrite (see above). Without it the whole tree is one sync.
+- **`--sync-times-from SUBJECT`** takes the syncs from a real export: every distinct `created_at` of that subject (in the same database) is one sync, and any `--sync-time` is added. wakatime-cli sends one request per sync and the server stamps its rows when it stores them, so the rows that share a `created_at` are one sync's batch. It is what makes the `app` count come out: one batch for the whole tree rewrites nearly every `app` heartbeat into a file one, while Hackatime stored many, because most prompts and tool results arrive in a batch with no file heartbeat of their session. The numbers are in docs/export-check.md. It is an error when the subject has no `created_at`.
+- **`--os windows` also fixes the entity.** A real export stores a Windows `file` entity with forward slashes (`F:/Codes/x/y.md` for a transcript's `F:\Codes\x\y.md`), so with `--os windows` the predicted entity is written that way and `runs validate` can pair it; without it no entity pairs. That is all that is known: the source of the rewrite (`pkg/windows`) is not vendored, and the case of a drive letter and UNC paths were not seen.
 - **A directory with no `*.jsonl`** is an error, and a malformed line is counted and skipped.
 
 ## Runs: the labels (T033)
