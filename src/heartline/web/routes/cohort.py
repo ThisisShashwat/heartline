@@ -1,6 +1,8 @@
 """The cohort: every subject of the database side by side. A flag is evidence and an outlier is
 unusual compared with the others, never a verdict (docs/cohort.md)."""
 
+import os
+
 import duckdb
 from fastapi import APIRouter
 
@@ -35,6 +37,10 @@ router = APIRouter(prefix="/api/cohort")
 # The features' medians and percentiles are most of what a subject costs and the dashboard shows
 # none of them, so the table has none. `heartline cohort table --json` has them.
 FEATURES: list[Feature] = []
+
+# More than four subjects at once leave the app too little for its other requests, and the trial of
+# T083a gained little from a fourth (architecture.md section 5).
+MAX_WORKERS = 4
 
 
 @router.get("")
@@ -74,6 +80,7 @@ def cohort_flags(cur: Cursor, query: CohortFlagsParams) -> CohortFlags:
         query.threshold,
         None,
         query.sort,
+        _workers(),
     )
     return CohortFlags.model_validate(evidence_dict(found))
 
@@ -84,5 +91,10 @@ def _table(cur: duckdb.DuckDBPyConnection, held: TableCache, query: CohortWindow
     params = query.engine_params()
     return held.get(
         query.table_key(),
-        lambda: build_cohort_table(cur, params, FEATURES, None, query.threshold),
+        lambda: build_cohort_table(cur, params, FEATURES, None, query.threshold, None, _workers()),
     )
+
+
+def _workers() -> int:
+    """Subjects read at once: as many as the machine has cores, at most `MAX_WORKERS`."""
+    return min(MAX_WORKERS, os.cpu_count() or 1)

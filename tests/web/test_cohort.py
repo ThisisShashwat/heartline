@@ -478,6 +478,47 @@ class TestTheTableIsKept:
             assert get(fresh).json() == first
 
 
+class TestSubjectsAreReadAtOnce:
+    """The routes ask for as many workers as the machine has cores, at most four."""
+
+    @pytest.fixture
+    def asked(self, monkeypatch):
+        """The `workers` each builder was called with, by builder."""
+        seen = {"table": [], "evidence": []}
+        table, evidence = cohort_routes.build_cohort_table, cohort_routes.build_evidence_table
+
+        def table_spy(*args, **kwargs):
+            seen["table"].append(args[6] if len(args) > 6 else kwargs.get("workers"))
+            return table(*args, **kwargs)
+
+        def evidence_spy(*args, **kwargs):
+            seen["evidence"].append(args[7] if len(args) > 7 else kwargs.get("workers"))
+            return evidence(*args, **kwargs)
+
+        monkeypatch.setattr(cohort_routes, "build_cohort_table", table_spy)
+        monkeypatch.setattr(cohort_routes, "build_evidence_table", evidence_spy)
+        return seen
+
+    @pytest.mark.parametrize(("cores", "workers"), [(1, 1), (2, 2), (4, 4), (64, 4), (None, 1)])
+    def test_up_to_four_and_no_more_than_the_machine_has(
+        self, four, asked, monkeypatch, cores, workers
+    ):
+        monkeypatch.setattr("os.cpu_count", lambda: cores)
+        with TestClient(create_app(four)) as client:
+            assert get(client).status_code == 200
+            assert get(client, "/api/cohort/flags").status_code == 200
+        assert asked == {"table": [workers], "evidence": [workers]}
+
+    def test_the_answers_are_what_one_worker_gives(self, four, monkeypatch):
+        with TestClient(create_app(four)) as client:
+            monkeypatch.setattr("os.cpu_count", lambda: 1)
+            alone = get(client, "/api/cohort").json(), get(client, "/api/cohort/flags").json()
+        with TestClient(create_app(four)) as client:
+            monkeypatch.setattr("os.cpu_count", lambda: 4)
+            together = get(client, "/api/cohort").json(), get(client, "/api/cohort/flags").json()
+        assert close(together, alone)
+
+
 class TestOutliersRefusals:
     path = "/api/cohort/outliers"
 
