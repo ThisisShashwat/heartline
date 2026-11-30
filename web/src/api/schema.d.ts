@@ -299,6 +299,11 @@ export interface components {
          *     never a verdict, and no column combines two of them.
          */
         Cohort: {
+            /**
+             * Schema
+             * @constant
+             */
+            schema?: "heartline.api.cohort/1";
             /** Note */
             note: string;
             /** Session Threshold S */
@@ -346,6 +351,11 @@ export interface components {
          *     innocent explanation beside it, never a verdict; no column combines two flags.
          */
         CohortFlags: {
+            /**
+             * Schema
+             * @constant
+             */
+            schema?: "heartline.cohort-flags/1";
             /** Note */
             note: string;
             /** Sort */
@@ -363,6 +373,11 @@ export interface components {
          *     cohort and says nothing about why.
          */
         CohortOutliers: {
+            /**
+             * Schema
+             * @constant
+             */
+            schema?: "heartline.cohort-outliers/1";
             /** Note */
             note: string;
             /** Limit */
@@ -400,6 +415,11 @@ export interface components {
         };
         /** Durations */
         Durations: {
+            /**
+             * Schema
+             * @constant
+             */
+            schema?: "heartline.api.durations/1";
             /** Subject */
             subject: string;
             /** Tz */
@@ -497,6 +517,11 @@ export interface components {
          * @description What `heartline flags --json` prints. A flag is evidence for a reviewer, never a verdict.
          */
         Flags: {
+            /**
+             * Schema
+             * @constant
+             */
+            schema?: "heartline.flags/1";
             /** Subject */
             subject: string;
             /** Note */
@@ -534,6 +559,11 @@ export interface components {
         };
         /** Health */
         Health: {
+            /**
+             * Schema
+             * @constant
+             */
+            schema?: "heartline.api.health/1";
             /**
              * Status
              * @constant
@@ -585,6 +615,11 @@ export interface components {
          * @description Either `points` (every heartbeat, `bucket_s` null) or `buckets`, never both.
          */
         HeartbeatWindow: {
+            /**
+             * Schema
+             * @constant
+             */
+            schema?: "heartline.api.heartbeats/1";
             /** Subject */
             subject: string;
             /** Total */
@@ -701,6 +736,11 @@ export interface components {
         };
         /** Runs */
         Runs: {
+            /**
+             * Schema
+             * @constant
+             */
+            schema?: "heartline.runs/1";
             /** Runs */
             runs: components["schemas"]["Run"][];
         };
@@ -709,6 +749,11 @@ export interface components {
          * @description What `heartline runs validate --json` prints, run by run.
          */
         RunsValidation: {
+            /**
+             * Schema
+             * @constant
+             */
+            schema?: "heartline.runs-validation/1";
             /** Runs */
             runs: components["schemas"]["RunValidation"][];
         };
@@ -717,6 +762,11 @@ export interface components {
          * @description Every registered feature of one session, in the order docs/features.md lists them.
          */
         SessionFeatures: {
+            /**
+             * Schema
+             * @constant
+             */
+            schema?: "heartline.api.features/1";
             /** Subject */
             subject: string;
             /** Session */
@@ -783,6 +833,11 @@ export interface components {
         };
         /** Sessions */
         Sessions: {
+            /**
+             * Schema
+             * @constant
+             */
+            schema?: "heartline.api.sessions/1";
             /** Subject */
             subject: string;
             /** Threshold S */
@@ -838,6 +893,11 @@ export interface components {
         };
         /** Summary */
         Summary: {
+            /**
+             * Schema
+             * @constant
+             */
+            schema?: "heartline.api.summary/1";
             /** Subject */
             subject: string | null;
             /** Heartbeats */

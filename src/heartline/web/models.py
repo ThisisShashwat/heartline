@@ -2,10 +2,13 @@
 
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class Health(BaseModel):
+    schema_: Literal["heartline.api.health/1"] = Field(
+        default="heartline.api.health/1", alias="schema"
+    )
     status: Literal["ok"]
     heartline_version: str
     duckdb_version: str
@@ -25,6 +28,9 @@ class Count(BaseModel):
 
 
 class Summary(BaseModel):
+    schema_: Literal["heartline.api.summary/1"] = Field(
+        default="heartline.api.summary/1", alias="schema"
+    )
     subject: str | None  # None is every subject
     heartbeats: int
     first: float | None  # None when there are no heartbeats
@@ -58,6 +64,9 @@ class HeartbeatBucket(BaseModel):
 class HeartbeatWindow(BaseModel):
     """Either `points` (every heartbeat, `bucket_s` null) or `buckets`, never both."""
 
+    schema_: Literal["heartline.api.heartbeats/1"] = Field(
+        default="heartline.api.heartbeats/1", alias="schema"
+    )
     subject: str
     total: int  # heartbeats in the window, whether or not they are all returned
     first: float | None  # the earliest and latest of them
@@ -99,6 +108,9 @@ class EngineUsed(BaseModel):
 
 
 class Sessions(BaseModel):
+    schema_: Literal["heartline.api.sessions/1"] = Field(
+        default="heartline.api.sessions/1", alias="schema"
+    )
     subject: str
     threshold_s: float
     tz: str
@@ -129,6 +141,9 @@ class EngineDurations(BaseModel):
 
 
 class Durations(BaseModel):
+    schema_: Literal["heartline.api.durations/1"] = Field(
+        default="heartline.api.durations/1", alias="schema"
+    )
     subject: str
     tz: str
     engines: list[EngineDurations]
@@ -154,6 +169,7 @@ class FlagResult(BaseModel):
 class Flags(BaseModel):
     """What `heartline flags --json` prints. A flag is evidence for a reviewer, never a verdict."""
 
+    schema_: Literal["heartline.flags/1"] = Field(default="heartline.flags/1", alias="schema")
     subject: str
     note: str  # the fixed sentence saying so
     scope: str
@@ -176,6 +192,9 @@ class FeatureValue(BaseModel):
 class SessionFeatures(BaseModel):
     """Every registered feature of one session, in the order docs/features.md lists them."""
 
+    schema_: Literal["heartline.api.features/1"] = Field(
+        default="heartline.api.features/1", alias="schema"
+    )
     subject: str
     session: int  # as numbered by `/api/sessions` at the same threshold, scope and window
     threshold_s: float
@@ -196,6 +215,9 @@ class Cohort(BaseModel):
     flag, the sessions with evidence and the credit inside them. A flag is evidence for a reviewer,
     never a verdict, and no column combines two of them."""
 
+    schema_: Literal["heartline.api.cohort/1"] = Field(
+        default="heartline.api.cohort/1", alias="schema"
+    )
     note: str  # the fixed sentence saying so
     session_threshold_s: float
     tz: str  # what the active days were counted in
@@ -227,6 +249,9 @@ class CohortOutliers(BaseModel):
     """What `heartline cohort outliers --json` prints. An outlier is unusual compared with this
     cohort and says nothing about why."""
 
+    schema_: Literal["heartline.cohort-outliers/1"] = Field(
+        default="heartline.cohort-outliers/1", alias="schema"
+    )
     note: str  # the fixed sentence saying so
     limit: float  # the robust z beyond which a subject is an outlier
     min_subjects: int  # fewer subjects with a value than this say nothing about usual
@@ -256,6 +281,9 @@ class CohortFlags(BaseModel):
     """What `heartline cohort flags --json` prints. A flag is evidence for a reviewer with an
     innocent explanation beside it, never a verdict; no column combines two flags."""
 
+    schema_: Literal["heartline.cohort-flags/1"] = Field(
+        default="heartline.cohort-flags/1", alias="schema"
+    )
     note: str  # the fixed sentence saying so
     sort: str | None
     flags: list[CohortFlagInfo]  # every flag asked for, those with no evidence anywhere too
@@ -288,6 +316,7 @@ class Run(BaseModel):
 
 
 class Runs(BaseModel):
+    schema_: Literal["heartline.runs/1"] = Field(default="heartline.runs/1", alias="schema")
     runs: list[Run]
 
 
@@ -340,4 +369,7 @@ class RunValidation(BaseModel):
 class RunsValidation(BaseModel):
     """What `heartline runs validate --json` prints, run by run."""
 
+    schema_: Literal["heartline.runs-validation/1"] = Field(
+        default="heartline.runs-validation/1", alias="schema"
+    )
     runs: list[RunValidation]

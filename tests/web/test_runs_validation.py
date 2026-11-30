@@ -244,7 +244,7 @@ class TestOneMappingForTheCommandAndTheApi:
         )
         assert printed.exit_code == 0, printed.output
         served = get(client, observed="obs", predicted="pred", **query)
-        assert served.json() == {"runs": json.loads(printed.output)}
+        assert served.json() == json.loads(printed.output)
 
 
 class TestTheZone:
@@ -263,7 +263,10 @@ class TestWhatIsEmptyOrOpen:
             put(con, "obs", [row("09:00:30", "/a.py")])
             put(con, "pred", [row("09:00:30", "/a.py")])
         with TestClient(create_app(path)) as client:
-            assert get(client, **BOTH).json() == {"runs": []}
+            assert get(client, **BOTH).json() == {
+                "schema": "heartline.runs-validation/1",
+                "runs": [],
+            }
 
     def test_the_last_run_with_no_end_owns_the_time_with_no_end(self, tmp_path):
         # `window_end` is infinite here, which JSON cannot hold: it has to come out as null.

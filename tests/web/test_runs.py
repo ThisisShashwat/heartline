@@ -109,7 +109,7 @@ class TestParameters:
         assert runs[0]["observed"]["credited_s"] == {"hackatime": 60.0}
 
     def test_no_runs_saved_is_an_empty_list(self, empty_client):
-        assert get(empty_client).json() == {"runs": []}
+        assert get(empty_client).json() == {"schema": "heartline.runs/1", "runs": []}
 
     def test_the_last_run_with_no_end_owns_the_time_with_no_end(self, tmp_path):
         # `window_end` is infinite here, which JSON cannot hold: it has to come out as null.

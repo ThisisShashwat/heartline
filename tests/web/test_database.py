@@ -19,6 +19,7 @@ MIXED = (1700000000.5, 1700000140.5)
 class TestHealth:
     def test_the_versions(self, client):
         assert client.get("/api/health").json() == {
+            "schema": "heartline.api.health/1",
             "status": "ok",
             "heartline_version": __version__,
             "duckdb_version": duckdb.__version__,
@@ -44,6 +45,7 @@ class TestSummary:
     def test_one_subject(self, client):
         summary = client.get("/api/summary", params={"subject": "demo"}).json()
         assert summary == {
+            "schema": "heartline.api.summary/1",
             "subject": "demo",
             "heartbeats": 11,
             "first": DEMO[0],

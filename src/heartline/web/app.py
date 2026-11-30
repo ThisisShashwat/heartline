@@ -64,9 +64,27 @@ def create_app(db: Path, frontend: Path = BUNDLED) -> FastAPI:
         cohort.router,
     ):
         app.include_router(router)
+    app.openapi = _schema_not_required(app.openapi)
     if has_frontend(frontend):
         serve_frontend(app, frontend)
     return app
+
+
+def _schema_not_required(openapi):
+    """`app.openapi` with the `schema` key of every answer left out of `required`. Each answer names
+    itself (`heartline.<name>/<major>`, docs/schemas.md), but a consumer that builds one, as a test
+    of the dashboard does, should not have to, and a key added later is optional by the rule."""
+
+    def document() -> dict:
+        found = openapi()
+        for model in found.get("components", {}).get("schemas", {}).values():
+            if "schema" in model.get("required", []):
+                model["required"].remove("schema")
+            # a default would make the generated TypeScript type require it again
+            model.get("properties", {}).get("schema", {}).pop("default", None)
+        return found
+
+    return document
 
 
 def _operation_id(route: APIRoute) -> str:
