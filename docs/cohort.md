@@ -162,7 +162,7 @@ $ heartline cohort table
 └──────────────┴────────────────┴────────────┴─────────────┴──────────┴─────────────┴────────────┴──────────┘
 active days: days with a heartbeat. hackatime s, wakatime s and wakapi s: what the engine credits
 for all of the subject's heartbeats, the gaps between sessions included.
-118 columns in all: --json or --out FILE has them.
+120 columns in all: --json or --out FILE has them.
 ```
 
 ### `cohort outliers`
@@ -204,7 +204,7 @@ two flags. `--limit N` shows the first N subjects that have evidence.
 
 ```text
 $ heartline cohort flags
-3 subjects, 13 flags checked, in order of subject
+3 subjects, 14 flags checked, in order of subject
 Flags are evidence for a human reviewer, not verdicts.
 ┌──────────────┬────────────┬──────────────────────┬──────────┬──────────┬────────────┐
 │ subject      │ label      │ flag                 │ evidence │ sessions │ credited s │

@@ -151,7 +151,7 @@ src/heartline/
   features/          {assemble, export, labels, registry, scores, split, subject_labels}  groups/
   features/groups/   {entity, prompt, source, timeofday, timing}
   flags/             {evaluate, registry, report, thresholds}  rules/
-  flags/rules/       {activity, clock, coverage, timing}
+  flags/rules/       {activity, clock, coverage, source, timing}
   privacy/           {export, fields, pseudonymize, salt, scan, sessions, tables, useragent}
   detect/            {checks, dataset, evaluate, models, split}
                      the detector baseline (T084, T085, T086: `evaluate` scores held-out folds with the pure Python model and reports the metrics, a reliability table, coefficients and permutation importance; T087: `checks` asks six questions of every evaluation, a group on both sides of a fold and an identity column as a feature stop it): a labelled table of sessions from a Parquet export or a database, folds that never put a group on both sides, and the two models fitted with scikit-learn and written down as JSON. It needs the optional extra `detect` and `import heartline.detect` says how to install it; only the command layer imports it
