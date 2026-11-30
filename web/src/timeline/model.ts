@@ -67,17 +67,22 @@ export interface Gap {
   seconds: number;
 }
 
-/** The gaps between consecutive heartbeats that are longer than `timeoutS`, in time order. This is
- * the one test the three engines share: a gap longer than the timeout is where an engine credits
- * less than the whole of it (Hackatime the timeout, WakaTime and Wakapi nothing). A gap of exactly
- * the timeout is not listed, which is right for Hackatime and WakaTime's assumed boundary and not
- * for Wakapi, whose boundary is strict. `beats` must be in time order, as the API sends them. */
-export function longGaps(beats: readonly Beat[], timeoutS: number): Gap[] {
+/** The gaps between consecutive heartbeats that are longer than `timeoutS` and at most `withinS`,
+ * in time order. A gap longer than the timeout is the one test the three engines share: it is where
+ * an engine credits less than the whole of it (Hackatime the timeout, WakaTime and Wakapi nothing).
+ * `withinS` is the session threshold: a longer gap ends a session, so it lies between two sessions
+ * and is not a gap inside one (T050c: on a subject of weeks every night is such a gap, and drawing
+ * them made the lane a wall of orange). A gap of exactly the timeout is not listed, which is right
+ * for Hackatime and WakaTime's assumed boundary and not for Wakapi, whose boundary is strict; one of
+ * exactly `withinS` is listed, since a session holds it. `beats` must be in time order, as the API
+ * sends them. */
+export function longGaps(beats: readonly Beat[], timeoutS: number, withinS = Number.POSITIVE_INFINITY): Gap[] {
   const gaps: Gap[] = [];
   let previous: Beat | undefined;
   for (const beat of beats) {
-    if (previous !== undefined && beat.time - previous.time > timeoutS) {
-      gaps.push({ from: previous.time, to: beat.time, seconds: beat.time - previous.time });
+    if (previous !== undefined) {
+      const seconds = beat.time - previous.time;
+      if (seconds > timeoutS && seconds <= withinS) gaps.push({ from: previous.time, to: beat.time, seconds });
     }
     previous = beat;
   }
@@ -144,7 +149,7 @@ export function viewSummary(view: View, gaps: readonly Gap[], engine: string): s
   const plural = (n: number, noun: string) => `${formatCount(n)} ${noun}${n === 1 ? "" : "s"}`;
   return (
     `${plural(view.points.length, "heartbeat")} in view, each drawn. ` +
-    `${plural(gaps.length, "gap")} longer than ${engine}'s timeout.`
+    `${plural(gaps.length, "gap")} inside a session longer than ${engine}'s timeout.`
   );
 }
 
@@ -180,7 +185,7 @@ export function legendItems(view: View, engine: EngineUsed, thresholdS: number):
     { mark: "beat", text: "Heartbeat" },
     {
       mark: "gap",
-      text: `Gap longer than ${engine.name}'s timeout of ${formatDuration(engine.timeout_s)}`,
+      text: `Gap inside a session, longer than ${engine.name}'s timeout of ${formatDuration(engine.timeout_s)}`,
     },
   ];
 }

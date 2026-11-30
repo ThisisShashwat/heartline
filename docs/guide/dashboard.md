@@ -26,8 +26,9 @@ says so and serves the API alone.
   engine credits next to its trust label ([What the engines credit](durations.md)), one column for each
   calendar day, and the split of the credit by project, language, category, editor or operating system.
   Days are read in your browser's time zone.
-- **The timeline**, under the days. Sessions are bands, heartbeats are ticks and **gaps longer than the
-  engine's timeout** are orange blocks. Drag or use the wheel to zoom; a window with too many heartbeats
+- **The timeline**, under the days. Sessions are bands, heartbeats are ticks and **gaps inside a
+  session that are longer than the engine's timeout** are orange blocks (a pause between two sessions is
+  the end of one, so it is not drawn). Drag or use the wheel to zoom; a window with too many heartbeats
   to draw one by one comes back as a strip that is darker where there are more. Everything on the chart
   is also in a table under it.
 - **A session's detail.** Click a session band, or press **Details** on its row in the table. You get

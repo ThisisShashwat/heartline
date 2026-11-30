@@ -175,6 +175,34 @@ describe("longGaps", () => {
   it("lists a gap between two equal times as no gap", () => {
     expect(longGaps([{ time: 5 }, { time: 5 }], 0)).toEqual([]);
   });
+
+  it("leaves out a gap longer than the session threshold, which lies between two sessions", () => {
+    // The gaps are 100, 120, 121, 0.5 and 658.5 s. At a threshold of 600 s the last ends a session.
+    expect(longGaps(beats, 120, 600)).toEqual([{ from: 220, to: 341, seconds: 121 }]);
+    expect(longGaps(beats, 120, 658)).toEqual([{ from: 220, to: 341, seconds: 121 }]);
+  });
+
+  it("keeps a gap of exactly the threshold, since a session holds it", () => {
+    expect(longGaps(beats, 120, 658.5).map((g) => g.seconds)).toEqual([121, 658.5]);
+  });
+
+  it("draws nothing when the timeout is the threshold, as WakaTime's is", () => {
+    expect(longGaps(beats, 600, 600)).toEqual([]);
+  });
+
+  it("is the old rule when no threshold is given", () => {
+    expect(longGaps(beats, 120).length).toBe(2);
+    expect(longGaps(beats, 120, Number.POSITIVE_INFINITY)).toEqual(longGaps(beats, 120));
+  });
+
+  it("does not draw the nights of a month: a month of days is no wall of gaps", () => {
+    // Thirty days, each with a heartbeat at 00:00 and one an hour later: 30 gaps of an hour and 29
+    // nights of 23 hours. All 59 are longer than 120 s and none is within a 15 minute session.
+    const days = Array.from({ length: 30 }, (_, d) => [0, 3600].map((t) => ({ time: d * 86_400 + t })));
+    const month = days.flat();
+    expect(longGaps(month, 120)).toHaveLength(59);
+    expect(longGaps(month, 120, 900)).toEqual([]);
+  });
 });
 
 describe("buckets", () => {
@@ -251,12 +279,12 @@ describe("viewSummary", () => {
 
   it("counts the points and the gaps and uses the singular", () => {
     const view = { kind: "points" as const, points: [point(0), point(500), point(501)] };
-    const gaps = longGaps(view.points, 120);
+    const gaps = longGaps(view.points, 120, 900);
     expect(viewSummary(view, gaps, "hackatime")).toBe(
-      "3 heartbeats in view, each drawn. 1 gap longer than hackatime's timeout.",
+      "3 heartbeats in view, each drawn. 1 gap inside a session longer than hackatime's timeout.",
     );
     expect(viewSummary({ kind: "points", points: [point(0)] }, [], "wakatime")).toBe(
-      "1 heartbeat in view, each drawn. 0 gaps longer than wakatime's timeout.",
+      "1 heartbeat in view, each drawn. 0 gaps inside a session longer than wakatime's timeout.",
     );
   });
 });
@@ -313,7 +341,7 @@ describe("legendItems", () => {
     expect(legendItems({ kind: "points", points: [] }, hackatime, 900)).toEqual([
       { mark: "session", text: "Session: heartbeats with no gap over 15m 00s" },
       { mark: "beat", text: "Heartbeat" },
-      { mark: "gap", text: "Gap longer than hackatime's timeout of 2m 00s" },
+      { mark: "gap", text: "Gap inside a session, longer than hackatime's timeout of 2m 00s" },
     ]);
   });
 

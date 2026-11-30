@@ -185,9 +185,11 @@ describe("the first window", () => {
       "/api/sessions?subject=demo",
     ]);
     expect(sessionRects(box)).toBe(2);
-    expect(gapRects(box)).toBe(2);
+    // The gaps are 60, 440, 60 and 1,040 s. The last is over the 900 s session threshold, so it
+    // lies between the two sessions and is not drawn (T050c); the 440 s one is inside a session.
+    expect(gapRects(box)).toBe(1);
     expect(
-      screen.getByText("5 heartbeats in view, each drawn. 2 gaps longer than hackatime's timeout."),
+      screen.getByText("5 heartbeats in view, each drawn. 1 gap inside a session longer than hackatime's timeout."),
     ).toBeTruthy();
     expect(box.getAttribute("aria-label")).toContain("5 heartbeats in view");
   });
@@ -197,7 +199,7 @@ describe("the first window", () => {
     await chartBox();
     expect(screen.getByText("Session: heartbeats with no gap over 15m 00s")).toBeTruthy();
     expect(screen.getByText("Heartbeat")).toBeTruthy();
-    expect(screen.getByText("Gap longer than hackatime's timeout of 2m 00s")).toBeTruthy();
+    expect(screen.getByText("Gap inside a session, longer than hackatime's timeout of 2m 00s")).toBeTruthy();
   });
 });
 
@@ -206,15 +208,20 @@ describe("the engine toggle", () => {
     const { api, heartbeats } = server();
     render(<Harness api={api} />);
     const box = await chartBox();
-    expect(gapRects(box)).toBe(2);
+    expect(gapRects(box)).toBe(1);
 
+    // WakaTime's timeout is the session threshold, so no gap is longer than it and inside a session.
     fireEvent.click(screen.getByRole("radio", { name: "wakatime" }));
     expect(
-      await screen.findByText("5 heartbeats in view, each drawn. 1 gap longer than wakatime's timeout."),
+      await screen.findByText("5 heartbeats in view, each drawn. 0 gaps inside a session longer than wakatime's timeout."),
     ).toBeTruthy();
-    expect(gapRects(box)).toBe(1);
-    expect(screen.getByText("Gap longer than wakatime's timeout of 15m 00s")).toBeTruthy();
+    expect(gapRects(box)).toBe(0);
+    expect(screen.getByText("Gap inside a session, longer than wakatime's timeout of 15m 00s")).toBeTruthy();
     expect(heartbeats()).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole("radio", { name: "hackatime" }));
+    expect(await screen.findByText(/^5 heartbeats in view, each drawn. 1 gap inside/)).toBeTruthy();
+    expect(gapRects(box)).toBe(1);
   });
 
   it("offers each engine the sessions answer has and shows the one chosen", async () => {
@@ -237,7 +244,7 @@ describe("zooming", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
     expect(
-      await screen.findByText("2 heartbeats in view, each drawn. 0 gaps longer than hackatime's timeout."),
+      await screen.findByText("2 heartbeats in view, each drawn. 0 gaps inside a session longer than hackatime's timeout."),
     ).toBeTruthy();
     const asked = heartbeats().at(-1)?.searchParams;
     expect(Number(asked?.get("since"))).toBeCloseTo(NINE + 385, 6);
@@ -318,7 +325,7 @@ describe("zooming", () => {
     fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
     await waitFor(() => expect(heartbeats()).toHaveLength(2));
     expect(container.querySelector(".chart-box.refreshing")).not.toBeNull();
-    expect(gapRects(box)).toBe(2);
+    expect(gapRects(box)).toBe(1);
     expect(screen.getByText(/^Loading… 5 heartbeats in view/)).toBeTruthy();
 
     release();
@@ -349,7 +356,7 @@ describe("zooming", () => {
     const box = await chartBox();
     fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
     expect(await screen.findByRole("alert")).toHaveProperty("textContent", "the window is wrong");
-    expect(gapRects(box)).toBe(2);
+    expect(gapRects(box)).toBe(1);
     expect(screen.getByText(/^5 heartbeats in view/)).toBeTruthy();
   });
 });

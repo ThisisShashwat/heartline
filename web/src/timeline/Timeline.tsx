@@ -98,7 +98,7 @@ function Body({ api, subject, span, sessions, tz, engine, onEngine, settleMs = 2
   const data = useMemo<ChartData | null>(() => {
     if (beats.data === null || used === null) return null;
     const view = viewOf(beats.data);
-    const gaps = view.kind === "points" ? longGaps(view.points, used.timeout_s) : [];
+    const gaps = view.kind === "points" ? longGaps(view.points, used.timeout_s, sessions.threshold_s) : [];
     return {
       span,
       view,
