@@ -36,7 +36,7 @@ function server({ runs = [R1], gates = {}, fail = false }: Options = {}) {
   const requests: URL[] = [];
   const api = fakeApi(async (url) => {
     requests.push(url);
-    if (url.pathname === "/api/subjects") return json(SUBJECTS);
+    if (url.pathname === "/api/subjects") return json({ subjects: SUBJECTS });
     await gates[url.searchParams.get("predicted") ?? ""];
     if (fail) return json({ detail: "no heartbeats for subject 'nobody'" }, 400);
     return json({ runs });
@@ -114,7 +114,7 @@ describe("a chosen pair of subjects", () => {
     const slow = { ...R1, run_id: "slow-run" };
     // The held request answers with `slow-run`; the later one is the default answer.
     const gated = fakeApi(async (url) => {
-      if (url.pathname === "/api/subjects") return json(SUBJECTS);
+      if (url.pathname === "/api/subjects") return json({ subjects: SUBJECTS });
       if (url.searchParams.get("predicted") === "pred") {
         await held;
         return json({ runs: [slow] });

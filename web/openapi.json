@@ -36,11 +36,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/Subject"
-                  },
-                  "type": "array",
-                  "title": "Response Subjects"
+                  "$ref": "#/components/schemas/Subjects"
                 }
               }
             }
@@ -3277,6 +3273,27 @@
           "flags"
         ],
         "title": "SubjectFlags"
+      },
+      "Subjects": {
+        "properties": {
+          "schema": {
+            "type": "string",
+            "const": "heartline.api.subjects/1",
+            "title": "Schema"
+          },
+          "subjects": {
+            "items": {
+              "$ref": "#/components/schemas/Subject"
+            },
+            "type": "array",
+            "title": "Subjects"
+          }
+        },
+        "type": "object",
+        "required": [
+          "subjects"
+        ],
+        "title": "Subjects"
       },
       "Summary": {
         "properties": {

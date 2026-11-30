@@ -52,7 +52,7 @@ function server({ gates = {}, subjects = SUBJECTS, summaryStatus = 200 }: Option
     const params = url.searchParams;
     requests.push({ path: url.pathname, params: Object.fromEntries(params), all: params });
     const subject = params.get("subject") ?? "";
-    if (url.pathname === "/api/subjects") return json(subjects);
+    if (url.pathname === "/api/subjects") return json({ subjects });
     if (url.pathname === "/api/summary") {
       await gates[`summary ${subject}`];
       if (summaryStatus !== 200) {

@@ -35,10 +35,10 @@ describe("describeFailure", () => {
 
 describe("unwrap", () => {
   it("returns the data of an answer", async () => {
-    const api = fakeApi(() => json([{ subject: "demo", heartbeats: 11, first: 1, last: 2 }]));
-    expect(await unwrap(api.GET("/api/subjects"))).toEqual([
-      { subject: "demo", heartbeats: 11, first: 1, last: 2 },
-    ]);
+    const api = fakeApi(() => json({ subjects: [{ subject: "demo", heartbeats: 11, first: 1, last: 2 }] }));
+    expect(await unwrap(api.GET("/api/subjects"))).toEqual({
+      subjects: [{ subject: "demo", heartbeats: 11, first: 1, last: 2 }],
+    });
   });
 
   it("throws the API's reason for a refusal", async () => {

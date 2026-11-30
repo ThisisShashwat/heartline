@@ -24,12 +24,7 @@ DOCS = ROOT / "docs"
 EXAMPLES = DOCS / "examples"
 runner = CliRunner(env={"COLUMNS": "200"})
 
-EXEMPT_ROUTES = {
-    "GET /api/subjects": (
-        "a top-level list that the dashboard reads as a list; wrapping it in an object that "
-        "names its schema changes the client too (backlog T090a)"
-    ),
-}
+EXEMPT_ROUTES: dict[str, str] = {}
 
 
 def routes() -> set[str]:

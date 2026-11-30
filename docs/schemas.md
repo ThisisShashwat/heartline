@@ -17,6 +17,7 @@ A source is a command (`durations compare` is `heartline durations compare --jso
 | `heartline.api.health/1` | `Health` | `GET /api/health` |
 | `heartline.api.heartbeats/1` | `HeartbeatWindow` | `GET /api/heartbeats` |
 | `heartline.api.sessions/1` | `Sessions` | `GET /api/sessions` |
+| `heartline.api.subjects/1` | `Subjects` | `GET /api/subjects` |
 | `heartline.api.summary/1` | `Summary` | `GET /api/summary` |
 | `heartline.breakdown/1` | `Breakdown` | `breakdown` |
 | `heartline.cohort-flags/1` | `CohortFlags` | `cohort flags`, `GET /api/cohort/flags` |
@@ -47,8 +48,8 @@ A table is held to the registry (`src/heartline/schemas/registry.py`) by a test.
 
 Three things about the shapes:
 
-- **A list is an object.** A top-level JSON list cannot carry a key, so `import` puts its files under `files`, `inspect head` and `inspect rejects` their rows under `rows`, and `runs` and `runs validate` their runs under `runs`.
-- **`GET /api/subjects` has no schema yet.** It answers a bare list that the dashboard reads as a list; wrapping it is a change to the front end (backlog T090a), and the walk test names it as the one route with a reason.
+- **A list is an object.** A top-level JSON list cannot carry a key, so `import` puts its files under `files`, `inspect head` and `inspect rejects` their rows under `rows`, `runs` and `runs validate` their runs under `runs`, and `GET /api/subjects` its subjects under `subjects`.
+- **Every API route has a schema.** The walk test has no exemption left (T090a wrapped the last bare list).
 - **In the API's OpenAPI document `schema` is optional.** Each answer has it, but a consumer that builds an answer, as the dashboard's tests do, should not have to; the JSON Schema files require it, because a document always has it.
 
 ## What may change without a new version

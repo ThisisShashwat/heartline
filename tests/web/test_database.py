@@ -32,13 +32,19 @@ class TestHealth:
 
 class TestSubjects:
     def test_each_subject_with_its_count_and_time_range_in_name_order(self, client):
-        assert client.get("/api/subjects").json() == [
-            {"subject": "demo", "heartbeats": 11, "first": DEMO[0], "last": DEMO[1]},
-            {"subject": "mixed", "heartbeats": 5, "first": MIXED[0], "last": MIXED[1]},
-        ]
+        assert client.get("/api/subjects").json() == {
+            "schema": "heartline.api.subjects/1",
+            "subjects": [
+                {"subject": "demo", "heartbeats": 11, "first": DEMO[0], "last": DEMO[1]},
+                {"subject": "mixed", "heartbeats": 5, "first": MIXED[0], "last": MIXED[1]},
+            ],
+        }
 
     def test_none_in_an_empty_database(self, empty_client):
-        assert empty_client.get("/api/subjects").json() == []
+        assert empty_client.get("/api/subjects").json() == {
+            "schema": "heartline.api.subjects/1",
+            "subjects": [],
+        }
 
 
 class TestSummary:

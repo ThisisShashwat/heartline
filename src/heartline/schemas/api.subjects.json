@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Subject": {
+      "properties": {
+        "subject": {
+          "title": "Subject",
+          "type": "string"
+        },
+        "heartbeats": {
+          "title": "Heartbeats",
+          "type": "integer"
+        },
+        "first": {
+          "title": "First",
+          "type": "number"
+        },
+        "last": {
+          "title": "Last",
+          "type": "number"
+        }
+      },
+      "required": [
+        "subject",
+        "heartbeats",
+        "first",
+        "last"
+      ],
+      "title": "Subject",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "schema": {
+      "const": "heartline.api.subjects/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "subjects": {
+      "items": {
+        "$ref": "#/$defs/Subject"
+      },
+      "title": "Subjects",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "subjects"
+  ],
+  "title": "heartline.api.subjects/1",
+  "type": "object"
+}

@@ -17,7 +17,7 @@ export interface RunsProps {
 /** The saved runs, each with what Hackatime recorded in its window against what the transcripts
  * predict, and whether the `ai_session` key attributes the window's heartbeats to it. */
 export function Runs({ api, tz }: RunsProps) {
-  const subjects = useLoad(() => unwrap(api.GET("/api/subjects")), [api]);
+  const subjects = useLoad(async () => (await unwrap(api.GET("/api/subjects"))).subjects, [api]);
   const [observed, setObserved] = useState("");
   const [predicted, setPredicted] = useState("");
   const [tolerance, setTolerance] = useState<number>(DEFAULT_TOLERANCE);

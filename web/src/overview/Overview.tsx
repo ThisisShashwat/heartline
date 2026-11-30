@@ -33,7 +33,7 @@ interface OverviewProps {
 
 /** The first page: pick a subject, see what each engine credits it, per day and per project. */
 export function Overview({ api, tz, sections, requested }: OverviewProps) {
-  const subjects = useLoad(() => unwrap(api.GET("/api/subjects")), [api]);
+  const subjects = useLoad(async () => (await unwrap(api.GET("/api/subjects"))).subjects, [api]);
   const [chosen, setChosen] = useState<string | null>(requested?.subject ?? null);
   useEffect(() => {
     if (requested) setChosen(requested.subject);

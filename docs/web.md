@@ -20,7 +20,7 @@ Times are epoch seconds, as a float, as in the `--json` output of the commands. 
 | endpoint | answer |
 |---|---|
 | `GET /api/health` | `status` (`ok`), `heartline_version`, `duckdb_version` and the database's `schema_version` |
-| `GET /api/subjects` | every subject that has heartbeats, in name order: `subject`, `heartbeats`, `first`, `last` |
+| `GET /api/subjects` | every subject that has heartbeats, in name order, as `subjects`: `subject`, `heartbeats`, `first`, `last` |
 | `GET /api/summary?subject=NAME` | what `heartline inspect stats` shows for that subject, or for every subject when `subject` is left out, and how many imports it has and how many rows they rejected. An unknown subject is a 404 whose `detail` names it |
 | `GET /api/heartbeats` | one subject's heartbeats in a window: every one as `points`, or past `limit` as at most `limit` time `buckets` (below) |
 | `GET /api/sessions` | what `heartline sessions` shows: each session's span, heartbeats, the credit of the gaps inside it under each engine and that over its wall time, write ratio, project and language mix, and per engine the credit inside and between sessions |
@@ -64,14 +64,17 @@ A dashboard cannot draw a million points, so `/api/heartbeats` thins a big windo
 
 ```text
 GET /api/subjects
-[
-  {
-    "subject": "demo",
-    "heartbeats": 11,
-    "first": 1699952400.0,
-    "last": 1699966050.0
-  }
-]
+{
+  "schema": "heartline.api.subjects/1",
+  "subjects": [
+    {
+      "subject": "demo",
+      "heartbeats": 11,
+      "first": 1699952400.0,
+      "last": 1699966050.0
+    }
+  ]
+}
 ```
 
 ```text

@@ -70,7 +70,7 @@ def test_each_operation_is_named_by_its_function(client):
 
 def test_the_schema_has_a_model_for_each_answer(client):
     models = client.get("/openapi.json").json()["components"]["schemas"]
-    assert {"Health", "Subject", "Summary", "Count"} <= set(models)
+    assert {"Health", "Subject", "Subjects", "Summary", "Count"} <= set(models)
 
 
 def test_requests_from_several_threads_each_get_their_own_cursor(client):

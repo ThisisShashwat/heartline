@@ -891,6 +891,16 @@ export interface components {
                 [key: string]: components["schemas"]["FlagCount"];
             };
         };
+        /** Subjects */
+        Subjects: {
+            /**
+             * Schema
+             * @constant
+             */
+            schema?: "heartline.api.subjects/1";
+            /** Subjects */
+            subjects: components["schemas"]["Subject"][];
+        };
         /** Summary */
         Summary: {
             /**
@@ -983,7 +993,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Subject"][];
+                    "application/json": components["schemas"]["Subjects"];
                 };
             };
         };

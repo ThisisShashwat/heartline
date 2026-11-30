@@ -22,6 +22,13 @@ class Subject(BaseModel):
     last: float
 
 
+class Subjects(BaseModel):
+    schema_: Literal["heartline.api.subjects/1"] = Field(
+        default="heartline.api.subjects/1", alias="schema"
+    )
+    subjects: list[Subject]  # in name order
+
+
 class Count(BaseModel):
     value: str | None  # None is the heartbeats that have no value
     heartbeats: int

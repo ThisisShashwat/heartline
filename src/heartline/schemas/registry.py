@@ -72,6 +72,7 @@ ENTRIES = (
     _entry("scores", "heartline.features.scores:ScoreReport", "detect score"),
     _entry("model", "heartline.scoring.model:Model", "file"),
     _entry("api.health", f"{WEB}:Health", "GET /api/health"),
+    _entry("api.subjects", f"{WEB}:Subjects", "GET /api/subjects"),
     _entry("api.summary", f"{WEB}:Summary", "GET /api/summary"),
     _entry("api.heartbeats", f"{WEB}:HeartbeatWindow", "GET /api/heartbeats"),
     _entry("api.sessions", f"{WEB}:Sessions", "GET /api/sessions"),

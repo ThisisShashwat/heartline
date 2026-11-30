@@ -6,7 +6,7 @@ from heartline import __version__
 from heartline.store import queries
 from heartline.store.info import database_info
 from heartline.web.deps import Cursor
-from heartline.web.models import Count, Health, Subject, Summary
+from heartline.web.models import Count, Health, Subject, Subjects, Summary
 
 router = APIRouter(prefix="/api")
 
@@ -24,12 +24,14 @@ def health(cur: Cursor) -> Health:
 
 
 @router.get("/subjects")
-def subjects(cur: Cursor) -> list[Subject]:
+def subjects(cur: Cursor) -> Subjects:
     """Every subject that has heartbeats, with its count and time range, in name order."""
-    return [
-        Subject(subject=row.subject, heartbeats=row.rows, first=row.first, last=row.last)
-        for row in queries.subject_rows(cur)
-    ]
+    return Subjects(
+        subjects=[
+            Subject(subject=row.subject, heartbeats=row.rows, first=row.first, last=row.last)
+            for row in queries.subject_rows(cur)
+        ]
+    )
 
 
 @router.get("/summary")
