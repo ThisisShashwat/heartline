@@ -1,7 +1,7 @@
 -- Insert the staged rows that the subject does not have yet (architecture.md section 3, rule 5).
--- {columns} is the Heartbeat column list and {key_parts} the dedupe key fields as text. Both are
--- filled in by store/insert.py. A key that appears twice in the batch keeps its first row (lowest
--- seq). Rows go in ordered by (time, seq) so each batch is sorted by time on disk.
+-- {columns} is the Heartbeat column list and {row_key} the SQL of the dedupe key (`row_key_sql`).
+-- Both are filled in by store/insert.py. A key that appears twice in the batch keeps its first row
+-- (lowest seq). Rows go in ordered by (time, seq) so each batch is sorted by time on disk.
 -- A row's `source_row_id` is part of its key when the source gives one, as a last part, and
 -- adds nothing when it does not (so the key of a row with no id is the one it always had): an
 -- export cuts `time` to whole seconds, so two server rows a second apart in time and equal in every
@@ -12,10 +12,7 @@
 -- groups of the stored side that lie outside it (zone maps).
 INSERT INTO heartbeats (seq, subject, import_id, dedupe_key, {columns})
 WITH keyed AS (
-    SELECT *, dedupe_key(list_concat(
-        [CAST($subject AS VARCHAR), {key_parts}],
-        CASE WHEN source_row_id IS NULL THEN CAST([] AS VARCHAR[]) ELSE [source_row_id] END
-    )) AS row_key
+    SELECT *, {row_key} AS row_key
     FROM batch_stage
 ),
 first_seen AS (

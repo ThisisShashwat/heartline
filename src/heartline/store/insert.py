@@ -104,9 +104,19 @@ def _structure(con: duckdb.DuckDBPyConnection) -> str:
 
 def _insert_sql() -> str:
     template = files("heartline.store").joinpath("sql/insert_new.sql").read_text(encoding="utf-8")
-    return template.format(
-        columns=", ".join(MODEL_COLUMNS),
-        key_parts=", ".join(_key_part(column) for column in KEY_COLUMNS),
+    return template.format(columns=", ".join(MODEL_COLUMNS), row_key=row_key_sql("$subject"))
+
+
+def row_key_sql(subject: str) -> str:
+    """The SQL of a row's dedupe key, for a row of the subject that the SQL text `subject` gives.
+
+    It reads the row's columns by name, so it goes in a SELECT over rows that have them. The one
+    place that says what the key is: the importer's insert and `subject_copy` both build it here.
+    """
+    parts = ", ".join(_key_part(column) for column in KEY_COLUMNS)
+    return (
+        f"dedupe_key(list_concat([CAST({subject} AS VARCHAR), {parts}], "
+        "CASE WHEN source_row_id IS NULL THEN CAST([] AS VARCHAR[]) ELSE [source_row_id] END))"
     )
 
 
