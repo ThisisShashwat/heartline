@@ -52,3 +52,6 @@ site/
 # Worker temp files (scripts/agent.sh points TMP/TEMP here so nothing lands on C:)
 .tmp/
 .coverage.*
+
+# The part of the old .tmp/ that could not move to E: (a duplicate; see the worklog, 2026-11-30)
+.tmp-leftover/
