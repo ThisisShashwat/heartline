@@ -74,22 +74,24 @@ this reader does not).
   boolean where a number belongs. The reason lists every bad field.
 
 **Quirks.**
-- The export carries whole seconds (Ruby's `iso8601` has no fraction by default), where the API
-  listing and wakatime-cli carry fractions. The same heartbeat therefore gets a different dedupe key
-  through each format, which is why `heartline import` refuses an overlapping import from a
+- The export carries whole seconds (Ruby's `iso8601` has no fraction by default; seen in a real
+  export), where the API listing and wakatime-cli carry fractions. The same heartbeat therefore gets
+  a different dedupe key through each format, which is why `heartline import` refuses an overlapping import from a
   different format without `--allow-overlap` (architecture.md section 3, rule 6).
 - Hackatime's own import (`HeartbeatImportService`) forces `source_type = wakapi_import` on every row
   it reads, so rows that were imported into Hackatime show `wakapi_import` in `origin` when exported.
 - A zip made by macOS Finder carries `__MACOSX/._export.json` beside the real file. It is ignored.
 
-**Unverified.** All of this section comes from reading `app/jobs/heartbeat_export_job.rb` at Hackatime
-commit `64955ee0` (2026-11-17), none of it from a real export:
-- that `time` has no fractional part, and which UTC offset the server writes (the job formats
-  `Time.at(...)` in the server's local zone, so `+00:00`, `Z` or another offset);
-- the value types in `export_info`, and that `HEARTBEAT_EXPORT_FIELDS` is still the same 27 names;
-- the macOS-zip handling (it is a known Finder behaviour, not something seen in an export).
+**Seen in a real export (run 032).** One export of one account, N rows from 2024-05-23 to 2026-11-30, 87 MB as JSON in a zip with one member. Aggregates only; docs/export-check.md has the numbers and what they mean.
+- **It imports with zero rejects and no unknown key.** Every row has the same 30 keys: the 27 of `HEARTBEAT_EXPORT_FIELDS` and `time`, `created_at`, `updated_at`. `export_info` has `exported_at` (text, `...Z`), `date_range` (`start_date` and `end_date`, `YYYY-MM-DD`), `total_heartbeats` and `total_duration_seconds` (integers), and its `total_heartbeats` equals the rows read.
+- **`time` is whole seconds with the offset `+00:00`** (`2026-11-17T19:47:26+00:00`, all N rows; not `Z`, not another zone). `created_at` and `updated_at` are `...Z`. So the premise of the old "unverified" note holds: no row has a fraction. What it costs is in the next list.
+- **Two server rows of one second can be identical in every exported field but `id`.** 764 rows (0.70 percent), in 719 groups of 2 to 10 rows with consecutive ids, mostly timelapse and Claude Code heartbeats. They are two heartbeats on the server, whose `fields_hash` has the full time, and the first version of the dedupe key merged them. A row's `source_row_id` is now part of its key (decisions.md, architecture.md section 3 rule 5), and the import reads N and inserts N.
+- **`source_type`** is `direct_entry` (109,780 rows) and `test_entry` (10 rows, category `coding`, no user agent and no editor, 9 of them with no project); no `wakapi_import` in this account.
+- **JSON types.** `id` is an integer, `dependencies` a list on every row (empty or not), `is_write` a boolean or null (45 percent null), `line_additions` and `line_deletions` are null on every row (the server does not fill them), the other counts are integers or null, and text fields are strings or null (an empty string and a null both become NULL: `branch` is `""` on 7,324 rows and `project` on 88). `branch` and `machine` are null on the 38 percent of rows that have no project root.
+- **User agents.** 109,780 rows have one: `wakatime/vX.Y.Z (os-core-platform) go... <products>` with 4 to 12 tokens, and 41,991 are `wakatime/lapse ...` (Hack Club's timelapse tool: category `timelapsing`, type `timelapse`, editor `lapse`, operating system `lapse`; the category and the type are not in the wakatime-cli vocabulary of `model/vocab.py`, and are stored as they come).
+- **heartline's port of Hackatime's user agent parser** (`ingest/useragent.py`) gives the stored `operating_system` on every one of the 109,780 rows, and the stored `editor` and `ai_model` on all 34,569 rows created since 2026-08, including every Claude Code row. The 3.1 percent of rows where it disagrees (3,442 of the 75,211 rows created before August on `editor`, 2,945 on `ai_model`) were all created in June and July 2026, all `ai coding` rows of agents other than Claude Code (`gemini`, `gpt`, `Codex`, `opus` and `sonnet` in front of an editor), where the server stored the first product as the editor and no model: the server's parser was different then. That is an inference from the dates (the server's history is not vendored), not a reading. The import keeps the exported values.
 
-The first real export settles these (see Parked in the backlog).
+**Still unverified.** The macOS-zip handling (a known Finder behaviour, not seen in an export), `source_type = wakapi_import` (the account has no such row), and whether a later server adds a key.
 
 ## synthetic
 
