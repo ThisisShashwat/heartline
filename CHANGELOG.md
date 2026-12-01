@@ -51,6 +51,14 @@ real Hackatime export, which found and fixed four defects (see Import and Runs b
   the real units with models fitted on a synthetic cohort: one AUC row per model, and (T116) a table
   of the share of each kind of unit scored as autonomous. The model card has "What a score on real
   data means" and the runbook the same advice for a user's own table.
+- The report's flags in two groups (T117): "Signs that nobody was attending" (the `evidence` flags) and
+  "What produced these heartbeats" (the `context` flags). Every flag has a `unit` (a heartbeat, a
+  session, a Claude session or a day) and a `look_next` sentence that names a column or a view and
+  never says what to decide (`DECISION_WORDS`); both are optional keys of the flags JSON, the API and
+  the report model, so no schema changes its major version. The report prints them under each flag,
+  counts "Evidence: 3 sessions" in the unit, and its summary says when no flag has evidence and when
+  only the flags about the tool do. A redacted report of the synthetic autonomous profile, which fires
+  each flag of milestone 15, passes the leak scan.
 
 ### Report
 
