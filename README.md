@@ -11,7 +11,9 @@ calls Hackatime or WakaTime with anyone's API key. A flag is evidence with the i
 explanations beside it, never a verdict.
 
 Status: alpha, not released. Nothing has been published to PyPI. One real Hackatime export has
-been checked ([docs/export-check.md](docs/export-check.md)); the rest is synthetic.
+been checked ([docs/export-check.md](docs/export-check.md)); the rest is synthetic. Fourteen
+flags look for signs that nobody was attending, or say which tool sent the heartbeats; what they show
+and what they cannot is in [docs/phase3.md](docs/phase3.md) ("Phase 3 is done").
 
 ## See it first
 

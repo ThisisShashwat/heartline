@@ -66,6 +66,19 @@ real Hackatime export, which found and fixed four defects (see Import and Runs b
   the author's name, a home folder, the organisation, the run log's name, the scheduler or a real
   account's figures (`heartline.demo.markers`, docs/demo.md "The public build"). The dashboard's runs
   view no longer names the repository's run log. The Pages workflow builds the public copy.
+- The cohort page and the dashboard group flags like the report (T118). `heartline cohort flags`
+  prints each flag's `role` and gives the innocent explanations in the two groups, each flag with the
+  unit it counts in; the index of a folder of reports (`report --all`) groups its flags the same way;
+  the dashboard's session detail and its cohort view show the two groups, each with its sentence, and
+  each flag's unit and what to look at next (the titles are `web/src/flagGroups.ts`, held to the
+  report's by a test). `role`, `unit` and `look_next` are optional keys of `heartline.cohort-flags/1`
+  too, so no schema changes its major version. A table sorted by one named column is sorted as before.
+- The demo shows the new evidence (T119): on the synthetic `autonomous` subjects `sparse_prompts`,
+  `unbroken_agent_session`, `round_the_clock_days`, `agent_tool_only` and `ai_coding_only_time` have
+  evidence, and on no `human`, `prompted` or invented-prediction subject; `continuous_coverage` stays
+  quiet on all of them at 24 hours (`tests/demo/test_flags.py`). The sample report shows both groups.
+- The dashboard's daily bars are one stop of the keyboard (T093a): the arrows, Home and End move
+  between days (a roving tabindex) and one Tab leaves the chart, where it used to take about thirty.
 
 ### Report
 

@@ -64,6 +64,8 @@ Four tests hold this (`tests/test_schema_files.py`):
 3. **The release's frozen copy (T094).** `scripts/dump_schemas.py tests/schema_baseline` at a release copies the files into a folder that the same break test is run against, which unlike the last commit's file does not move with each commit, so a break made in two small steps is still one. The test is skipped, and says why, until a release has been frozen (docs/releasing.md "Publishing").
 4. A name whose major is above 1 must appear, as `heartline.<name>/<major>`, in decisions.md and in the CHANGELOG.
 
+**Phase 3 used this rule three times, and no major moved.** A flag's `role` (`evidence` or `context`, T108), its `unit` (a heartbeat, a session, a Claude session or a day) and its `look_next` (one sentence on where to look next, T117) are optional keys with a default (`evidence`, `heartbeat` and the empty string) of a flag in `heartline.flags/1`, `heartline.report/1` and, since T118, `heartline.cohort-flags/1` (and so of `GET /api/flags`, `GET /api/cohort/flags` and the report's JSON). A consumer written before them reads the same answer; one that reads them can tell a sign of unattended work from the tool that sent the rows. The report's test and the cohort-flags test build an answer without the keys and check that it still validates.
+
 To bump a major, change the `major` of the entry in the registry, the `schema` literal of its model (a test holds it to the registry's string), regenerate the files, and write the line in decisions.md and the CHANGELOG saying what changed and why.
 
 ## Examples

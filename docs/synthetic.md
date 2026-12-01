@@ -41,7 +41,7 @@ One person at an editor. **Every number below was invented to look like a person
 - The editor plugin sends a heartbeat when the person changes file (6 percent of the things they do), saves (4 percent), or when 120 s have passed since the last one. That is how WakaTime-style plugins are documented to throttle. It puts a large share of the gaps just above Hackatime's 120 s cap, which is the point of having a human profile to compare with: over 60 days 38 to 39 percent of the gaps inside a block were 120 s or less and 35 to 37 percent were between 120 and 145 s (seeds 3, 11 and 40).
 - Three projects of twelve files each (`synthetic-api` and `synthetic-tools` in Python, `synthetic-web` in TypeScript; ten source files, a Markdown file and a JSON file in each). A save changes a file's length by a few lines. A heartbeat is "debugging" 8 percent of the time and "coding" otherwise, and has no AI field.
 
-On seed 3 over 60 days: about 7,000 heartbeats, 17 percent of them writes, a quarter on another file than the heartbeat before, 95 to 97 percent between 08:00 and 18:00 UTC, and none of the ten flags of docs/flags.md firing on a 14 day run of seed 0. Those are what the tests check within wide margins (a person's days are random, so a test pins a range, not a number).
+On seed 3 over 60 days: about 7,000 heartbeats, 17 percent of them writes, a quarter on another file than the heartbeat before, 95 to 97 percent between 08:00 and 18:00 UTC, and none of the fourteen flags of docs/flags.md firing on a 14 day run of seed 0 (checked again in run 041). Those are what the tests check within wide margins (a person's days are random, so a test pins a range, not a number).
 
 ## The `autonomous` profile
 

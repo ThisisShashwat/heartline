@@ -36,6 +36,7 @@ from heartline.store.imports import create_import
 from heartline.store.insert import insert_batch
 from heartline.store.migrate import migrate
 from heartline.web.app import create_app
+from heartline.web.models import CohortFlags
 from heartline.web.routes import cohort as cohort_routes
 
 SUBJECTS = {
@@ -366,6 +367,14 @@ class TestFlags:
         assert [(f["role"], f["unit"], f["look_next"]) for f in answer["flags"]] == [
             (f.role, f.unit, f.look_next) for f in all_flags()
         ]
+
+    def test_an_answer_from_before_the_three_keys_still_validates(self, served_flags):
+        """They are optional keys, so `heartline.cohort-flags/1` keeps its major version."""
+        answer = get(served_flags, self.path).json()
+        for flag in answer["flags"]:
+            del flag["role"], flag["unit"], flag["look_next"]
+        old = CohortFlags.model_validate(answer)
+        assert {(f.role, f.unit, f.look_next) for f in old.flags} == {("evidence", "heartbeat", "")}
 
     def test_a_subject_has_a_count_for_each_flag_asked_for(self, served_flags):
         answer = get(served_flags, self.path, flag=["late_arrival", "future_time"]).json()
