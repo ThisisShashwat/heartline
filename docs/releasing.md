@@ -2,36 +2,46 @@
 
 How a version of heartline is released, and what is still undecided. **No agent publishes anything**:
 no upload to a package index, no pushed tag, no GitHub release. "Release-ready" means the local
-checklist below passes. Tagging and uploading are the author's decision, and so are the steps in the
-next section, which no check can do for them.
+checklist below passes. Tagging and uploading are the author's decision, and so is the license, which
+no check can do for them.
 
-## Blocking steps only the author can take
+## The one blocking step: the license
 
-Each of these has to be settled before the first release. None is done, and a worker must not pick an
-answer.
+The code work of 1.0.0 is done and the checklist below passes. One thing no check can do for the
+maintainer is left, and a worker must not pick an answer for it:
 
-1. **The license.** The package has none: no `LICENSE` file, no `license` entry in `pyproject.toml`, no
-   license classifier. Choosing one is the author's decision (it has been an open question since the
-   first run). Once chosen: add the `LICENSE` file, add `license = "<SPDX identifier>"` and
-   `license-files = ["LICENSE"]` to `[project]` in `pyproject.toml`, and run
-   `uv run pytest tests/test_packaging.py`, which fails until the metadata, the file and the wheel
-   agree.
-2. **Where the repository lives.** The repository has no remote, so the package has no project URLs and
-   the CI workflow has never run. Once it has an address: add `[project.urls]` (source, issues,
-   documentation, changelog), push, and **read the first run of every CI job** (nine: `lint`, `frontend`, `test`, `wheel`, `oracle`, and since phase 2 `detect`, `schemas`, `accessibility` and `demo`; `.github/workflows/ci.yml`
-   was only parsed and checked against GitHub's workflow schema, never executed; its action versions came
-   from search results and should be checked against the actions' release pages). The `oracle` job also
-   needs to pass once on `postgres:17`: it has only run on PostgreSQL 16.2, locally.
-3. **The README's links.** A package index shows the README without the repository around it, so its
-   relative links (`docs/guide/index.md`, ...) are dead there. Make them absolute once the address is
-   known (`tests/test_packaging.py` checks only that the README is the long description).
-4. **The name.** Nobody has checked that `heartline` is free on PyPI, or that it should be the name.
-5. **Whether to release before real data.** Every fixture is synthetic. One real Hackatime export (one
-   account) has been checked, aggregates only, and no WakaTime dump, API listing or other account has;
-   `docs/architecture.md` section 11 lists what each would settle. The flags' default thresholds are
-   judgement, and the classifier is trained on invented data ([model-card.md](model-card.md)). Say so in the release notes, or wait.
-6. **Which documentation pages go on a public site**, if the demo is published: see "The demo site"
-   below. The internal logs name the author's machine.
+**The license.** The package has none: no `LICENSE` file, no `license` entry in `pyproject.toml`, no
+license classifier. Until one is chosen the code is public but nobody is granted the right to use it, so
+**do not publish before choosing**. Once chosen: add the `LICENSE` file, add
+`license = "<SPDX identifier>"` and `license-files = ["LICENSE"]` to `[project]` in `pyproject.toml`, and
+run `uv run pytest tests/test_packaging.py`, which fails until the metadata, the file and the wheel
+agree. Then name it in the README's Status paragraph and in `CHANGELOG.md`.
+
+## Decided, and what follows the first push
+
+These do not block the tag, but each is the maintainer's once the repository has an address.
+
+- **Which documentation goes on the public site: settled.** The demo site is built with `--public`: the
+  user guide and the reference pages, the build fails if a file holds a personal or internal marker, and
+  `.github/workflows/pages.yml` deploys that copy (see "The demo site" below). Read the built `docs/`
+  once before the first publish.
+- **Whether to release before real data: settled.** The release notes in `CHANGELOG.md` say that every
+  fixture is synthetic, that one real export (aggregates only) has been checked, that the flags'
+  thresholds are judgement and that the classifier is an experimental baseline.
+- **Where the repository lives.** The README, the demo's pages and the Pages URL use
+  `https://github.com/thisisshashwat/heartline` and `https://thisisshashwat.github.io/heartline/` as
+  placeholders: change them if the address differs (`grep -rn thisisshashwat .`). The repository has no
+  remote yet, so the package has no project URLs and the CI workflow has never run. Once it has an
+  address: add `[project.urls]` (source, issues, documentation, changelog), push, and **read the first
+  run of every CI job** (nine: `lint`, `frontend`, `test`, `wheel`, `oracle`, and since phase 2 `detect`,
+  `schemas`, `accessibility` and `demo`; `.github/workflows/ci.yml` was only parsed and checked against
+  GitHub's workflow schema, never executed; its action versions came from search results and should be
+  checked against the actions' release pages). The `oracle` job also needs to pass once on
+  `postgres:17`: it has only run on PostgreSQL 16.2, locally.
+- **The README's links.** A package index shows the README without the repository around it, so its
+  relative links (`docs/guide/index.md`, the screenshots) are dead there. Make them absolute once the
+  address is known (`tests/test_packaging.py` checks only that the README is the long description).
+- **The name.** Nobody has checked that `heartline` is free on PyPI, or that it should be the name.
 
 ## The local checklist
 
@@ -51,7 +61,7 @@ npm --prefix web run build         # the dashboard, into the package (needed bef
 uv run sphinx-build -W --keep-going -b html docs site   # the documentation site; fails on any warning
 uv build                           # the sdist and the wheel, into dist/
 uv run --with twine twine check dist/*   # the metadata and the README render on a package index
-uv run --isolated --no-project --with dist/heartline-0.1.0-py3-none-any.whl heartline --version
+uv run --isolated --no-project --with dist/heartline-1.0.0-py3-none-any.whl heartline --version
 ```
 
 - The release command is the whole Python suite with the `ci` Hypothesis profile (200 examples a
@@ -68,7 +78,7 @@ uv run --isolated --no-project --with dist/heartline-0.1.0-py3-none-any.whl hear
   scripts/oracle_local.py` (13 tests, about 10 seconds; PostgreSQL 16.2). To run it against your own
   server: `uv sync --group oracle`, then `HEARTLINE_PG_DSN=postgresql://... uv run pytest tests/oracle
   -v`, on a database you can create a temporary table in.
-- The wheel's file name carries the version: `0.1.0` above is the one in `pyproject.toml`.
+- The wheel's file name carries the version: `1.0.0` above is the one in `pyproject.toml`.
 
 ### The commands
 
@@ -146,7 +156,7 @@ The guide's `bash` blocks cannot run in a test, and `tests/test_guide.py` lists 
 Before a release, run by hand what the list says is run by hand:
 
 - `npm --prefix web ci` and `npm --prefix web run build` (the checklist above does both).
-- `uv tool install dist/heartline-0.1.0-py3-none-any.whl`, then `heartline --version`. It writes to your
+- `uv tool install dist/heartline-1.0.0-py3-none-any.whl`, then `heartline --version`. It writes to your
   user tool directory, so no agent ran it; the isolated run above installs the same wheel into a throwaway
   environment.
 - A walk through the README's commands in a fresh clone: `uv sync`, then each `uv run heartline ...`
@@ -184,6 +194,13 @@ A static site over synthetic data: the dashboard, a sample report and the docume
   full build is never published**. The marker search finds a name or a figure and not a sentence that gives
   something away without one, so **read the built `docs/` once before the first publish**.
 
+- **The README's screenshots** are small PNGs in `docs/screenshots/`, written from a built demo:
+  `node web/e2e/readme-shots.mjs build/demo docs/screenshots` (it needs the Chromium of
+  `npm --prefix web run e2e:install`). Run it again after the dashboard's or the report's look changes.
+- **The tour of the demo** is a Playwright spec (`web/e2e/tour.static.spec.ts`) that opens the home page, the
+  sample report and five documentation pages in both colour schemes at 1,280 and 390 px, with axe and a
+  check for sideways scroll; `docs/demo.md` "Testing the site" has the rest.
+
 ## Publishing
 
 All of this is the author's. It is written down so that nobody has to guess, and no agent has run any
@@ -196,8 +213,8 @@ of it.
    copies the schema files into a folder the tests compare with from then on: a key lost or retyped since
    the release, without a new major version in its schema string, fails `tests/test_schema_files.py`. It is
    stronger than the check against the last commit, which moves with every commit (docs/schemas.md). Commit
-   the folder with the release; the next release replaces it.
-3. Run the local checklist on the commit, commit, and tag it: `git tag -a v0.1.0 -m "heartline 0.1.0"`.
+   the folder with the release; the next release replaces it. (1.0.0's is committed.)
+3. Run the local checklist on the commit, commit, and tag it: `git tag -a v1.0.0 -m "heartline 1.0.0"`.
 4. Upload to the test index first and install from there into a new environment:
    `uv publish --publish-url https://test.pypi.org/legacy/` (`--dry-run` shows what it would send).
 5. Push the commit and the tag, publish to PyPI with `uv publish`, and create the GitHub release from the

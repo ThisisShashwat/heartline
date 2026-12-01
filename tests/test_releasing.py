@@ -108,18 +108,24 @@ class TestTheDecisionsItLeavesOpen:
             "Where the repository lives.",
             "The README's links.",
             "The name.",
-            "Whether to release before real data.",
+            "Whether to release before real data: settled.",
+            "Which documentation goes on the public site: settled.",
         ],
     )
-    def test_each_blocking_step_is_listed(self, phrase):
+    def test_each_decision_is_listed(self, phrase):
         assert f"**{phrase}**" in RELEASING
+
+    def test_the_license_is_the_one_blocking_step(self):
+        assert "## The one blocking step: the license" in RELEASING
+        assert "**do not publish before choosing**" in RELEASING
+        assert RELEASING.count("blocking step") == 1
 
     def test_no_agent_publishes(self):
         assert "No agent publishes anything" in RELEASING
 
     def test_the_license_is_not_chosen_in_pyproject(self):
         # Choosing one is the author's decision: this fails when they do, and then they delete this
-        # test with the first blocking step of docs/releasing.md (test_packaging.py keeps the rest).
+        # test with the blocking step of docs/releasing.md (test_packaging.py keeps the rest).
         assert "license" not in PYPROJECT["project"]
 
 

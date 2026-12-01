@@ -11,7 +11,8 @@ This page says how it is made. Build it with `uv run heartline demo build` and o
 
 ```text
 build/demo/
-  index.html          the home page: the banner, and a link to each of the three below
+  index.html          the home page: the banner, what heartline is, a two-minute tour that links each
+                      of the three below (and five pages of the guide), and a quickstart
   report.html         the sample report (relative link back to index.html)
   dashboard/          index.html, one script in assets/, and demo-data.js, the snapshot
   docs/               the Sphinx site of docs/ (the documentation, strictly built)
@@ -148,16 +149,27 @@ and every view of every subject has its requests.
 
 ## Testing the site
 
-`tests/demo/test_site.py` has fast checks (what the build refuses, the home page's three links) and
+`tests/demo/test_site.py` has fast checks (what the build refuses, the home page's links) and
 `slow` ones that build the whole site into a temporary folder (`uv run pytest tests/demo/test_site.py
 -m slow -n0`, about five minutes; the release checklist runs them): every part is there, every link
 and script goes to a file of the folder, no page has a root-absolute link or a link to where it was
 built, and the dashboard is one classic script that loads the snapshot first.
 
-The browser tests (`web/e2e/demo.spec.ts`, `site.spec.ts` and `a11y.static.spec.ts`, the Playwright
-project `static`) open the built folder from `file://` with **no server behind it**. The last is the
-accessibility pass over the demo's dashboard (axe in both themes, the keyboard, the names; docs/web.md
-"Accessibility"). The others: the home page and its three links, the
+**Every link resolves, and the build checks it.** `heartline.demo.links` reads every HTML page of the
+folder and holds each `href` and `src` to three rules: it names a file of the folder (a folder means its
+`index.html`), a `#fragment` names an element of that page, and nothing a page fetches (a script, a
+stylesheet, an image) comes from outside; only an `<a>` may point to another site. `heartline demo
+build` runs it last, in both builds, and fails naming the first broken links.
+`tests/demo/test_links.py` holds the rules on small folders and `test_site.py` runs them over the whole
+public build.
+
+The browser tests (`web/e2e/demo.spec.ts`, `site.spec.ts`, `a11y.static.spec.ts` and
+`tour.static.spec.ts`, the Playwright project `static`) open the built folder from `file://` with
+**no server behind it**. `a11y.static.spec.ts` is the accessibility pass over the demo's dashboard (axe
+in both themes, widths of 1,280 and 390 px, the keyboard, the names; docs/web.md "Accessibility") and
+`tour.static.spec.ts` holds the other pages to the same axe rules and to "no sideways scroll": the home
+page, the sample report and five pages of the documentation, in both themes at both widths. The others:
+the home page and its links, the
 documentation's home page and another page, the sample report's headline and its link back, and each
 view of the dashboard (overview, runs, cohort) with data and the banner. Each test records every
 request the page makes and fails when one is not to a file, and fails on any script error or
