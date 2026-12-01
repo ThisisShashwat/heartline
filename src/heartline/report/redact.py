@@ -69,7 +69,7 @@ FIXED = {
     "Breakdown": ("engine", "fidelity", "by", "attribution", "attributions", "rule"),
     "EngineSessions": ("engine", "fidelity"),
     "EngineGaps": ("engine", "fidelity"),
-    "FlagResult": ("id", "role", "description", "caveat"),
+    "FlagResult": ("id", "role", "unit", "description", "caveat", "look_next"),
     "Flags": ("scope", "note"),
 }
 

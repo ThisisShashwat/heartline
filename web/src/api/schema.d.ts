@@ -505,10 +505,21 @@ export interface components {
              * @enum {string}
              */
             role: "evidence" | "context";
+            /**
+             * Unit
+             * @default heartbeat
+             * @enum {string}
+             */
+            unit: "heartbeat" | "session" | "Claude session" | "day";
             /** Description */
             description: string;
             /** Caveat */
             caveat: string;
+            /**
+             * Look Next
+             * @default
+             */
+            look_next: string;
             /** Settings */
             settings: {
                 [key: string]: number;

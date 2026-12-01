@@ -53,6 +53,12 @@ UNBROKEN_AGENT_SESSION = Flag(
     WHERE end_time - start_time >= {{min_hours}} * 3600.0 AND editor_share <= {{max_editor_share}}
     """,
     sessions=True,
+    unit="session",
+    look_next=(
+        "Open the session and look at its `editor` and `category`, at where its gaps fall and at "
+        "the percent of its heartbeats that an editor filled in: a build or a recording looks "
+        "the same."
+    ),
 )
 
 ROUND_THE_CLOCK_DAYS = Flag(
@@ -90,6 +96,11 @@ ROUND_THE_CLOCK_DAYS = Flag(
     WHERE hours >= {{min_hours}}
     """,
     local_time=True,
+    unit="day",
+    look_next=(
+        "Open the day and look at the hours it covers in `--tz` and at the `editor` that sent its "
+        "heartbeats: an all-nighter or a recording looks the same."
+    ),
 )
 
 FLAGS = [UNBROKEN_AGENT_SESSION, ROUND_THE_CLOCK_DAYS]

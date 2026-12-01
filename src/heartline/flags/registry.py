@@ -41,9 +41,20 @@ VERDICT_WORDS = (
     "proof",
 )
 
+# Words that tell a reviewer what to decide about the money or the person. `look_next` says where to
+# look, and what to do about it is not the flag's to say.
+DECISION_WORDS = re.compile(
+    r"\b(pay|paid|reward|refuse|reject|approve|deny|decline|ban|banned|withhold|penali[sz]e)\b",
+    re.IGNORECASE,
+)
+
 NAME = re.compile(r"[a-z][a-z0-9_]*")
 
 ROLES = ("evidence", "context")
+
+# What one piece of evidence is about, which is what a reviewer opens: a heartbeat, a session at the
+# threshold, a Claude session (the heartbeats that share an `ai_session`) or a local day.
+UNITS = ("heartbeat", "session", "Claude session", "day")
 
 
 @dataclass(frozen=True)
@@ -79,6 +90,12 @@ class Flag:
     # `evidence`: a sign that nobody was attending. `context`: what produced the rows, which a
     # person prompting the same tool shows too, so it is never a sign of anything alone.
     role: str = "evidence"
+    # what one piece of evidence is about (`UNITS`); `heartbeat` unless a session, a day or a
+    # Claude session is the evidence
+    unit: str = "heartbeat"
+    # one sentence that names a column or a view (the session, the Claude session, the day) to
+    # open next; empty for a flag that has not said, which every registered flag does
+    look_next: str = ""
 
     def __post_init__(self):
         if not NAME.fullmatch(self.id):
@@ -87,18 +104,38 @@ class Flag:
             raise ValueError(
                 f"flag {self.id}: the role is one of {', '.join(ROLES)}: {self.role!r}"
             )
+        if self.unit not in UNITS:
+            raise ValueError(
+                f"flag {self.id}: the unit is one of {', '.join(UNITS)}: {self.unit!r}"
+            )
         for field, sentence in (("description", self.description), ("caveat", self.caveat)):
             if "\n" in sentence or not sentence.endswith("."):
                 raise ValueError(f"flag {self.id}: the {field} is one sentence ending in '.'")
             judging = [word for word in VERDICT_WORDS if word in sentence.lower()]
             if judging:
                 raise ValueError(f"flag {self.id}: the {field} judges ({', '.join(judging)})")
+        if self.look_next:
+            self._check_look_next()
         check_unique([param.name for param in self.params])
         used = {name for _, name, _, _ in Formatter().parse(self.sql) if name}
         wanted = {"rows", *(param.name for param in self.params)}
         if used != wanted:
             raise ValueError(
                 f"flag {self.id}: the SQL uses {sorted(used)} but the flag has {sorted(wanted)}"
+            )
+
+    def _check_look_next(self) -> None:
+        """Raises ValueError unless `look_next` is one sentence that judges nothing and tells
+        nobody to pay, refuse or decide."""
+        sentence = self.look_next
+        if "\n" in sentence or not sentence.endswith("."):
+            raise ValueError(f"flag {self.id}: the look_next is one sentence ending in '.'")
+        judging = [word for word in VERDICT_WORDS if word in sentence.lower()]
+        if judging:
+            raise ValueError(f"flag {self.id}: the look_next judges ({', '.join(judging)})")
+        if DECISION_WORDS.search(sentence):
+            raise ValueError(
+                f"flag {self.id}: the look_next says what to decide, not where to look"
             )
 
     def settings(self, overrides: Mapping[str, float] | None = None) -> dict[str, float]:

@@ -168,8 +168,11 @@ class FlagResult(BaseModel):
     id: str
     # `evidence` is a sign that nobody was attending, `context` what produced the rows (T108)
     role: Literal["evidence", "context"] = "evidence"
+    # what one piece of evidence is about: a heartbeat, a session, a Claude session or a day (T117)
+    unit: Literal["heartbeat", "session", "Claude session", "day"] = "heartbeat"
     description: str  # what the evidence rows show
     caveat: str  # what else could explain them
+    look_next: str = ""  # where to look next: a column or a view, never what to decide
     settings: dict[str, float]  # every parameter with the value that was used
     evidence_count: int  # all the evidence, whatever the limit
     evidence: list[FlagEvidence]  # the first ones in time order

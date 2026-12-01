@@ -43,8 +43,10 @@ def _result_dict(result: FlagResult) -> dict:
     return {
         "id": result.flag.id,
         "role": result.flag.role,
+        "unit": result.flag.unit,
         "description": result.flag.description,
         "caveat": result.flag.caveat,
+        "look_next": result.flag.look_next,
         "settings": result.settings,
         "evidence_count": result.count,
         "evidence": [_evidence_dict(row) for row in result.evidence],

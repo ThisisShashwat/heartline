@@ -486,12 +486,28 @@
           "title": "Role",
           "type": "string"
         },
+        "unit": {
+          "default": "heartbeat",
+          "enum": [
+            "heartbeat",
+            "session",
+            "Claude session",
+            "day"
+          ],
+          "title": "Unit",
+          "type": "string"
+        },
         "description": {
           "title": "Description",
           "type": "string"
         },
         "caveat": {
           "title": "Caveat",
+          "type": "string"
+        },
+        "look_next": {
+          "default": "",
+          "title": "Look Next",
           "type": "string"
         },
         "settings": {

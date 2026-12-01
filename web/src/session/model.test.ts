@@ -138,8 +138,10 @@ describe("flagSections", () => {
   const flag = (id: string, count: number, rows: number) => ({
     id,
     role: "evidence" as const,
+    unit: "session" as const,
     description: `${id} finds something`,
     caveat: `${id} could be innocent`,
+    look_next: `Open the session of ${id}.`,
     settings: {},
     evidence_count: count,
     evidence: Array.from({ length: rows }, (_, n) => ({

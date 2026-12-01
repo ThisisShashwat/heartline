@@ -38,6 +38,10 @@ FUTURE_TIME = Flag(
     FROM received
     WHERE time - received_at > {tolerance_s}
     """,
+    look_next=(
+        "Compare `time` with `created_at` on each listed heartbeat: an excess of whole hours "
+        "points to a zone, and any other excess to a clock."
+    ),
 )
 
 LATE_ARRIVAL = Flag(
@@ -62,6 +66,10 @@ LATE_ARRIVAL = Flag(
     FROM {rows}
     WHERE created_at - time > {min_lag_s}
     """,
+    look_next=(
+        "Look at `created_at` and `category` on the listed heartbeats, and at whether the late "
+        "ones sit on a few days or on every day."
+    ),
 )
 
 WHOLE_SECOND_TIMES = Flag(
@@ -102,6 +110,10 @@ WHOLE_SECOND_TIMES = Flag(
     WHERE s.total >= {min_rows} AND s.fractional_share >= {fraction_share}
       AND r.time = floor(r.time)
     """,
+    look_next=(
+        "Look at `source_format` and `user_agent` on the listed heartbeats: a client that rounds "
+        "its times sends whole seconds."
+    ),
 )
 
 FLAGS = [FUTURE_TIME, LATE_ARRIVAL, WHOLE_SECOND_TIMES]

@@ -52,6 +52,11 @@ METRONOMIC_CADENCE = Flag(
     WHERE gaps >= {min_gaps} AND mean_s > 0 AND sd_s / mean_s <= {max_cv}
     """,
     sessions=True,
+    unit="session",
+    look_next=(
+        "Open the session and look at the `editor` and `entity` of its heartbeats and at its "
+        "gaps: a plugin that throttles itself looks regular."
+    ),
 )
 
 GAPS_JUST_ABOVE_CAP = Flag(
@@ -104,6 +109,11 @@ GAPS_JUST_ABOVE_CAP = Flag(
     WHERE near >= {min_count} AND near / gaps >= {min_share}
     """,
     sessions=True,
+    unit="session",
+    look_next=(
+        "Open the session and look at its gaps and at the `editor` that sent them: a sender that "
+        "waits a fixed interval makes gaps of one length."
+    ),
 )
 
 CONTINUOUS_COVERAGE = Flag(
@@ -135,6 +145,11 @@ CONTINUOUS_COVERAGE = Flag(
     WHERE end_time - start_time >= {min_hours} * 3600.0
     """,
     sessions=True,
+    unit="session",
+    look_next=(
+        "Open the session and look at its longest gap, its `editor` and its `category`: a build "
+        "or an editor left open covers the clock too."
+    ),
 )
 
 FLAGS = [METRONOMIC_CADENCE, GAPS_JUST_ABOVE_CAP, CONTINUOUS_COVERAGE]

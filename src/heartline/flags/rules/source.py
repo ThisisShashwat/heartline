@@ -53,6 +53,11 @@ AGENT_TOOL_ONLY = Flag(
     """,
     sessions=True,
     role="context",
+    unit="session",
+    look_next=(
+        "Open the session and look at `created_at` and `editor` on its heartbeats: they say which "
+        "tool sent the rows, and a person prompting the same tool by hand shows the same."
+    ),
 )
 
 FLAGS = [AGENT_TOOL_ONLY]

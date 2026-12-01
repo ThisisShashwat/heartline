@@ -47,6 +47,11 @@ PROMPTS_WITHOUT_EDITS = Flag(
     WHERE prompts >= {min_prompts} AND edits = 0
     """,
     sessions=True,
+    unit="session",
+    look_next=(
+        "Open the session and look at `ai_prompt_length` and `ai_line_changes` on its heartbeats, "
+        "and at whether its source records line changes at all."
+    ),
 )
 
 WRITE_RATIO_EXTREME = Flag(
@@ -92,6 +97,11 @@ WRITE_RATIO_EXTREME = Flag(
       AND (writes / saying <= {low_share} OR writes / saying >= {high_share})
     """,
     sessions=True,
+    unit="session",
+    look_next=(
+        "Open the session and look at `is_write` and `entity` on its heartbeats: a session that "
+        "only reads, or only saves, has an extreme ratio."
+    ),
 )
 
 SINGLE_ENTITY_LOOP = Flag(
@@ -141,6 +151,11 @@ SINGLE_ENTITY_LOOP = Flag(
     WHERE t.total >= {min_heartbeats} AND t.n / t.total >= {min_share}
     """,
     sessions=True,
+    unit="session",
+    look_next=(
+        "Open the session and look at the `entity` it names and at `is_write` on its heartbeats: "
+        "one file for a long stretch does the same."
+    ),
 )
 
 AI_CODING_ONLY_TIME = Flag(
@@ -190,6 +205,11 @@ AI_CODING_ONLY_TIME = Flag(
     """,
     sessions=True,
     role="context",
+    unit="session",
+    look_next=(
+        "Open the session and look at the `editor` and the `ai_session` of its heartbeats, and at "
+        "its prompts for each credited hour."
+    ),
 )
 
 SPARSE_PROMPTS = Flag(
@@ -246,6 +266,12 @@ SPARSE_PROMPTS = Flag(
     WHERE prompts >= 1 AND credited >= {min_credited_s}
       AND prompts / (credited / 3600.0) <= {max_per_hour}
     """,
+    unit="Claude session",
+    look_next=(
+        "Open the Claude session (the heartbeats that share an `ai_session`) and look at when its "
+        "prompts came against its credited minutes: one large task given at the start looks the "
+        "same."
+    ),
 )
 
 FLAGS = [

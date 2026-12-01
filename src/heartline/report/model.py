@@ -265,8 +265,11 @@ class Evidence(Model):
 class FlagResult(Model):
     id: str
     role: Literal["evidence", "context"] = "evidence"  # context: what produced the rows (T108)
+    # what one piece of evidence is about: a heartbeat, a session, a Claude session or a day (T117)
+    unit: Literal["heartbeat", "session", "Claude session", "day"] = "heartbeat"
     description: str
     caveat: str  # the innocent explanations, always beside the flag
+    look_next: str = ""  # where to look next, a column or a view; empty when the flag says none
     settings: dict[str, float]  # every parameter with the value that was used
     evidence_count: int  # all the evidence, whatever the limit
     evidence: list[Evidence]  # the first ones in time order, at most the report's limit

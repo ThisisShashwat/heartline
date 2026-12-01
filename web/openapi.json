@@ -2081,6 +2081,17 @@
             "title": "Role",
             "default": "evidence"
           },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "heartbeat",
+              "session",
+              "Claude session",
+              "day"
+            ],
+            "title": "Unit",
+            "default": "heartbeat"
+          },
           "description": {
             "type": "string",
             "title": "Description"
@@ -2088,6 +2099,11 @@
           "caveat": {
             "type": "string",
             "title": "Caveat"
+          },
+          "look_next": {
+            "type": "string",
+            "title": "Look Next",
+            "default": ""
           },
           "settings": {
             "additionalProperties": {

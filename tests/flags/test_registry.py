@@ -87,6 +87,49 @@ def test_a_description_is_one_sentence():
             flag(caveat=bad)
 
 
+def test_every_registered_flag_says_its_unit_and_where_to_look_next():
+    flags = all_flags()
+    assert [f.id for f in flags if not f.look_next] == []
+    for f in flags:
+        # a heartbeat is the evidence unless the flag is about sessions or days, and a Claude
+        # session is the one unit that is neither (the heartbeats that share an `ai_session`)
+        if f.local_time:
+            assert f.unit == "day", f.id
+        elif f.sessions:
+            assert f.unit == "session", f.id
+        else:
+            assert f.unit in {"heartbeat", "Claude session"}, f.id
+        # it names a column or a setting in code font, or the view of its unit
+        assert "`" in f.look_next or f.unit.lower() in f.look_next.lower(), f.id
+
+
+def test_only_sparse_prompts_looks_at_a_claude_session():
+    assert [f.id for f in all_flags() if f.unit == "Claude session"] == ["sparse_prompts"]
+
+
+def test_a_look_next_that_judges_or_says_what_to_decide_is_refused():
+    for word in ("misreporting", "Gaming", "FAKE", "proves"):
+        with pytest.raises(ValueError, match="look_next judges"):
+            flag(look_next=f"Look at the session: it is {word}.")
+    for decision in ("Pay for it.", "Refuse the hours.", "Reject the session.", "Do not approve."):
+        with pytest.raises(ValueError, match="what to decide"):
+            flag(look_next=f"Open the session. {decision}")
+    for bad in ("No full stop", "Two lines.\nOf text."):
+        with pytest.raises(ValueError, match="one sentence"):
+            flag(look_next=bad)
+
+
+def test_a_look_next_may_use_the_words_a_decision_word_is_inside_of():
+    flag(look_next="Open the session and look at the display of its payload.")
+
+
+def test_a_unit_is_one_of_the_four():
+    with pytest.raises(ValueError, match="the unit is one of heartbeat, session, Claude session"):
+        flag(unit="week")
+    for unit in ("heartbeat", "session", "Claude session", "day"):
+        assert flag(unit=unit).unit == unit
+
+
 def test_the_sql_uses_the_rows_and_every_parameter_and_nothing_else():
     limit = Param("limit_s", 1.0, "A number of seconds.")
     with pytest.raises(ValueError, match=r"uses .* but the flag has"):
