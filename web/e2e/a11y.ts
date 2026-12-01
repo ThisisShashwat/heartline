@@ -23,9 +23,13 @@ export interface Origin {
 }
 
 /** What axe finds on the page as it stands, one line a rule: how bad, what, how many places, the
- * first one. An empty list is a pass. */
-export async function axeViolations(page: Page): Promise<string[]> {
+ * first one. An empty list is a pass. `preload: false` is for a page whose stylesheets are files
+ * (the documentation): axe reads them with a request, which `file://` refuses and Chromium logs as
+ * a console error; the rules that read colours use the computed style, not those files. */
+export async function axeViolations(page: Page, preload = true): Promise<string[]> {
+  // `options` replaces every option set before it (the tags), so it goes first.
   const result = await new AxeBuilder({ page })
+    .options({ preload })
     .withTags(WCAG)
     .disableRules(Object.keys(EXCEPTIONS))
     .analyze();

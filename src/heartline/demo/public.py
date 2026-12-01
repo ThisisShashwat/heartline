@@ -73,7 +73,7 @@ CONF = '''"""The Sphinx configuration of the public demo's documentation (demo b
 
 project = "heartline"
 release = "{version}"
-extensions = ["myst_parser"]
+extensions = ["myst_parser", "heartline.demo.sphinx_a11y"]
 source_suffix = {{".md": "markdown"}}
 root_doc = "index"
 myst_heading_anchors = 4

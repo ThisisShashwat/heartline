@@ -15,7 +15,8 @@ project = "heartline"
 author = "heartline contributors"
 release = __version__
 
-extensions = ["myst_parser"]
+# heartline.demo.sphinx_a11y gives the table of contents' captions the heading level axe asks for.
+extensions = ["myst_parser", "heartline.demo.sphinx_a11y"]
 source_suffix = {".md": "markdown"}
 root_doc = "index"
 
