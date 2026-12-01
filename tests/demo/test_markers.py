@@ -144,11 +144,11 @@ def test_internal_paths_are_one_path_one_folder_or_one_glob_a_line(tmp_path):
         ("scripts/real_rates.py", True),
         ("scripts/real_rates.pyc", False),
         ("scripts/clock_probe.py", False),
-        ("runs/a/b.json", True),
+        ("logs/a/b.json", True),
     ],
 )
 def test_a_path_is_listed_by_its_name_its_folder_or_its_glob(path, listed):
-    patterns = ["CLAUDE.md", "tasks/", "scripts/real_*.py", "runs/"]
+    patterns = ["CLAUDE.md", "tasks/", "scripts/real_*.py", "logs/"]
     assert is_internal(path, patterns) is listed
 
 

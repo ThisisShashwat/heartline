@@ -14,6 +14,8 @@ from urllib.parse import unquote, urlsplit
 
 import pytest
 
+from demo.internal import internal_pages
+
 ROOT = Path(__file__).parents[1]
 DOCS = ROOT / "docs"
 
@@ -93,7 +95,10 @@ def linked_from(page: Path) -> set[str]:
 def test_every_page_is_in_the_index_of_the_docs_folder():
     # index.md is the site's home and changelog.md includes the root CHANGELOG.md: neither is a
     # page to read in order. The guide's pages are listed by the guide's own index.
+    # The pages `internal-paths.txt` lists are the working notes, kept out of a public copy and out
+    # of this index (docs/internal.md is their table of contents, for the full build).
     pages = {p.name for p in pages_of(DOCS)} - {"README.md", "index.md", "changelog.md"}
+    pages -= {Path(page).name for page in internal_pages()}
     assert sorted(pages - linked_from(DOCS / "README.md")) == []
 
 

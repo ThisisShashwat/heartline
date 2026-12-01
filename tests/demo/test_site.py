@@ -13,8 +13,9 @@ from urllib.parse import unquote, urlsplit
 import pytest
 from typer.testing import CliRunner
 
-from demo.user_list import BINARY, NAMED
+from demo.internal import internal_stems
 from heartline.cli import app
+from heartline.demo.markers import MARKERS, scan_folder
 from heartline.demo.site import (
     MARKER,
     PUBLIC_MARK,
@@ -223,26 +224,17 @@ def test_the_public_build_has_every_part_and_the_public_pages_alone(public_site)
     }
     assert "guide/install.html" in built
     assert "model-card.html" in built
-    assert not {"worklog.html", "backlog.html", "decisions.html", "scheduling.html"} & built
+    assert not {f"{stem}.html" for stem in internal_stems()} & built
     home = (public_site / "index.html").read_text(encoding="utf-8")
     assert "the user guide and the reference" in home
 
 
 @pytest.mark.slow
-def test_no_file_of_the_public_build_holds_a_marker_the_user_named(public_site):
+@pytest.mark.skipif(not MARKERS, reason="a public copy has no internal-markers.toml")
+def test_no_file_of_the_public_build_holds_a_marker(public_site):
     """Every file of the whole folder: the documentation, the sample report, the dashboard's script
-    and its snapshot. The patterns are the user's list written out in `user_list`, not the
-    build's."""
-    found = []
-    for path in sorted(public_site.rglob("*")):
-        if path.is_file() and path.suffix.lower() not in BINARY:
-            text = path.read_bytes().decode("utf-8", errors="replace")
-            found += [
-                (path.relative_to(public_site).as_posix(), pattern)
-                for pattern in NAMED
-                if re.search(pattern, text, re.IGNORECASE)
-            ]
-    assert found == []
+    and its snapshot, which is the scan the build itself runs, run again."""
+    assert scan_folder(public_site) == []
 
 
 @pytest.mark.slow

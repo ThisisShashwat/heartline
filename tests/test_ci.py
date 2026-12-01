@@ -51,9 +51,16 @@ def test_it_follows_the_github_workflow_schema():
 
 def test_the_jobs_are_the_ones_the_backlog_asks_for(workflow):
     assert set(workflow["jobs"]) == {
-        *("lint", "frontend", "test", "wheel", "oracle"),
+        *("lint", "text-scan", "frontend", "test", "wheel", "oracle"),
         *("detect", "schemas", "accessibility", "demo"),
     }
+
+
+def test_the_text_scan_job_runs_the_tests_of_the_whole_tree_scan(workflow):
+    (command,) = [c for c in commands(workflow, "text-scan") if "pytest" in c]
+    targets = pytest_targets(command)
+    assert "tests/demo/test_tree_markers.py" in targets
+    assert all((ROOT / target).is_file() for target in targets)
 
 
 def test_the_tests_run_on_linux_macos_and_windows(workflow):

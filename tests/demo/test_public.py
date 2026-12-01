@@ -1,9 +1,10 @@
 """The documentation of the public demo (T118a): which pages, what is cut, what links where, and a
 real build whose output is searched for the markers.
 
-The searches here do not use `markers.MARKERS`: they spell the user's list out again
-(`user_list.NAMED`), so a marker taken out of the list cannot hide a leak from the test that is
-meant to catch it.
+The pages that are left out are the ones `internal-paths.txt` lists, and the searches use the list
+of `internal-markers.toml` (tests/demo/test_markers.py holds that list to its examples). A copy
+without those two files has nothing to leave out and nothing to search for, and the tests that need
+them skip.
 """
 
 import re
@@ -12,9 +13,10 @@ from pathlib import Path
 
 import pytest
 
-from demo.user_list import BINARY, NAMED
+from demo.internal import internal_pages, internal_stems
+from demo.user_list import BINARY
 from heartline import __version__
-from heartline.demo.markers import MARKERS
+from heartline.demo.markers import MARKERS, internal_patterns, is_internal, scan_folder
 from heartline.demo.public import (
     END,
     PAGES,
@@ -28,22 +30,12 @@ from heartline.demo.public import (
 )
 
 DOCS = Path(__file__).parents[2] / "docs"
-INTERNAL_PAGES = [
-    "worklog.md",
-    "backlog.md",
-    "decisions.md",
-    "scheduling.md",
-    "architecture.md",
-    "phase2.md",
-    "phase3.md",
-    "export-check.md",
-    "signals.md",
-    "transcript-check.md",
-    "hackatime-tracking.md",
-    "releasing.md",
-    "README.md",
-    "reviewing.md",
-]
+# Pages that are not internal but are not the guide or the reference either: the public site is only
+# those two, however public the page is.
+NOT_PUBLIC_SITE = ["architecture.md", "releasing.md", "README.md", "reviewing.md"]
+needs_lists = pytest.mark.skipif(
+    not (MARKERS and internal_patterns()), reason="a public copy has no internal-paths.txt"
+)
 WANTED = [
     *["guide/index", "guide/install", "guide/import", "guide/durations", "guide/sessions"],
     *["guide/flags", "guide/privacy", "guide/report", "guide/dashboard", "guide/cohort"],
@@ -72,7 +64,13 @@ def test_the_pages_are_the_guide_and_the_four_references_the_user_named():
 
 def test_every_page_exists_and_none_is_one_of_the_internal_ones():
     assert all((DOCS / page).is_file() for page in PAGES)
-    assert not set(PAGES) & set(INTERNAL_PAGES)
+    assert not set(PAGES) & {*internal_pages(), *NOT_PUBLIC_SITE}
+
+
+@needs_lists
+def test_none_of_the_pages_is_one_internal_paths_lists():
+    patterns = internal_patterns()
+    assert [page for page in PAGES if is_internal(f"docs/{page}", patterns)] == []
 
 
 # --- what is cut ---------------------------------------------------------------------------------
@@ -184,13 +182,16 @@ def test_every_relative_link_left_in_a_written_page_goes_to_a_written_page(tmp_p
                 assert target in PAGES, (page, link)
 
 
-def test_no_fence_and_no_internal_page_name_is_left_in_a_written_page(tmp_path):
+def test_no_fence_and_no_link_to_an_internal_page_is_left_in_a_written_page(tmp_path):
     write_sources(DOCS, tmp_path)
+    patterns = internal_patterns()
     for page in PAGES:
         text = (tmp_path / page).read_text(encoding="utf-8")
         assert START not in text, page
         assert END not in text, page
-        assert not re.findall(r"\]\([^)]*(worklog|backlog|decisions|scheduling)[^)]*\)", text)
+        for link in re.findall(r"\]\(([^)\s]+)\)", text):
+            target = target_of(link, page)
+            assert not (target and is_internal(f"docs/{target}", patterns)), (page, link)
 
 
 # --- a real build, searched ----------------------------------------------------------------------
@@ -203,16 +204,9 @@ def test_the_public_documentation_builds_with_no_warning_and_only_its_pages(site
     assert built - pages <= {"index.html", "genindex.html", "search.html", "404.html"}
 
 
-def test_the_built_site_holds_no_marker_the_user_named(site):
-    found = []
-    for path in files(site):
-        text = path.read_bytes().decode("utf-8", errors="replace")
-        found += [
-            (path.relative_to(site).as_posix(), pattern)
-            for pattern in NAMED
-            if re.search(pattern, text, re.IGNORECASE)
-        ]
-    assert found == []
+@needs_lists
+def test_the_built_site_holds_no_marker(site):
+    assert scan_folder(site) == []
 
 
 def test_the_scan_the_build_runs_finds_nothing_in_the_built_site(site):
@@ -230,24 +224,26 @@ def test_the_sidebar_and_the_home_page_link_only_to_pages_that_were_built(site):
             r'<a class="reference internal" href="([^"#]+)', page.read_text("utf-8")
         ):
             assert (page.parent / href).resolve().is_file(), (page.name, href)
-    for name in ("worklog", "backlog", "decisions", "scheduling", "signals"):
-        assert name not in index
+    for name in internal_stems():
+        assert f"{name}.html" not in index
 
 
+@needs_lists
 def test_a_marker_put_into_a_built_file_stops_the_check_and_names_the_file(site, tmp_path):
     copy = tmp_path / "docs"
     shutil.copytree(site, copy)
     page = copy / "guide" / "install.html"
-    page.write_text(page.read_text(encoding="utf-8") + "<p>me</p>", encoding="utf-8")
-    with pytest.raises(
-        ValueError, match=r"guide/install.html: the author's account name"
-    ) as caught:
+    text = MARKERS[0].examples[0]
+    page.write_text(page.read_text(encoding="utf-8") + f"<p>{text}</p>", encoding="utf-8")
+    with pytest.raises(ValueError, match=re.escape(f"guide/install.html: {MARKERS[0].name}")) as e:
         check_markers(copy)
-    assert "me" not in str(caught.value).replace("author's account name", "")
+    assert text not in str(e.value)
 
 
+@pytest.mark.skipif(not MARKERS, reason="a public copy has no internal-markers.toml")
 @pytest.mark.parametrize("m", MARKERS, ids=lambda m: m.name)
 def test_a_page_that_holds_any_marker_fails_the_check(m, tmp_path):
-    (tmp_path / "p.html").write_text(f"<p>{m.example}</p>", encoding="utf-8")
+    for n, example in enumerate(m.examples):
+        (tmp_path / f"p{n}.html").write_text(f"<p>{example}</p>", encoding="utf-8")
     with pytest.raises(ValueError, match=re.escape(m.name)):
         check_markers(tmp_path)
