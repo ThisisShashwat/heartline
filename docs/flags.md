@@ -8,10 +8,11 @@ Every flag therefore carries two sentences: what its evidence shows, and what el
 
 ## What a flag is
 
-`flags/registry.py` defines it as `Flag(id, description, caveat, params, sql)`:
+`flags/registry.py` defines it as `Flag(id, description, caveat, params, sql)` and a few keyword fields (`sessions`, `local_time`, `role`, `unit`, `look_next`):
 
 - `id`: lower case letters, digits and `_`.
 - `description` and `caveat`: one sentence each.
+- `unit` and `look_next`: what one piece of evidence is about and where to look next (below, "Where a flag's evidence points, and what to look at next").
 - `params`: numbers the flag compares with, each with a default, a range and a sentence saying what it means and why the default. A value outside the range, or for a parameter the flag does not have, is an error.
 - `role`: `evidence` or `context` (below, "Source flags and the role of a flag").
 - `sql`: a template. `{rows}` is the input and `{name}` the value of the parameter `name`. The query returns the evidence, one row each: `seq`, `start_time`, `end_time`, `value` (the number that put the row over the line) and `detail` (what was seen, with the figures in it). A heartbeat is evidence with `start_time` equal to `end_time`.
@@ -42,6 +43,33 @@ The table is the registry's own text, and a test fails when the two differ.
 | `round_the_clock_days` | Local days on which heartbeats that no editor filled in fall in at least the given number of the 24 clock hours, with the hours and the heartbeats. | An all-nighter, a travel day across zones and a recording left running look the same, and a day on which an editor's heartbeats fill the other hours is not counted by this flag. | `min_hours` = 22: The fewest clock hours with a heartbeat that count: a person who sleeps 3 hours covers at most 21. |
 | `agent_tool_only` | Sessions in which every heartbeat that has a created_at was stored at least the given time after its own time and none carries a field that an editor fills in, with the shortest lag and the heartbeats. | Every session of a person who prompts Claude Code by hand looks the same, and so does a recording or an import, so this says which tool sent the rows and nothing about whether anyone was attending. | `min_lag_s` = 60: The shortest lag that counts, the minute that wakatime-cli's AI sync waits between two syncs of a session, which an editor's heartbeat does not wait.<br>`min_heartbeats` = 30: The fewest heartbeats a session needs, so that a short run is not a pattern. |
 <!-- flags:end -->
+
+## Where a flag's evidence points, and what to look at next
+
+Every flag says what one piece of its evidence is about (`unit`: a heartbeat, a session at the threshold, a Claude session, which is the heartbeats that share an `ai_session`, or a local day), and one sentence about where to look next (`look_next`). The sentence names a column or a view and **never says what to decide**: `flags/registry.py` refuses one that uses a word that judges (`VERDICT_WORDS`) or one that tells a reviewer to pay, refuse, reject, approve, deny or ban (`DECISION_WORDS`). The reviewer's report prints both with the flag, in the group its `role` puts it in (below); `heartline flags --json`, the API and the report carry them as `unit` and `look_next`, optional keys with a default (the `heartbeat` unit and an empty sentence), so `heartline.flags/1` and `heartline.report/1` keep their major versions. The table is the registry's own text, and a test fails when the two differ.
+
+<!-- look:start -->
+| flag | role | unit | what to look at next |
+|---|---|---|---|
+| `future_time` | evidence | heartbeat | Compare `time` with `created_at` on each listed heartbeat: an excess of whole hours points to a zone, and any other excess to a clock. |
+| `late_arrival` | evidence | heartbeat | Look at `created_at` and `category` on the listed heartbeats, and at whether the late ones sit on a few days or on every day. |
+| `whole_second_times` | evidence | heartbeat | Look at `source_format` and `user_agent` on the listed heartbeats: a client that rounds its times sends whole seconds. |
+| `metronomic_cadence` | evidence | session | Open the session and look at the `editor` and `entity` of its heartbeats and at its gaps: a plugin that throttles itself looks regular. |
+| `gaps_just_above_cap` | evidence | session | Open the session and look at its gaps and at the `editor` that sent them: a sender that waits a fixed interval makes gaps of one length. |
+| `continuous_coverage` | evidence | session | Open the session and look at its longest gap, its `editor` and its `category`: a build or an editor left open covers the clock too. |
+| `prompts_without_edits` | evidence | session | Open the session and look at `ai_prompt_length` and `ai_line_changes` on its heartbeats, and at whether its source records line changes at all. |
+| `write_ratio_extreme` | evidence | session | Open the session and look at `is_write` and `entity` on its heartbeats: a session that only reads, or only saves, has an extreme ratio. |
+| `single_entity_loop` | evidence | session | Open the session and look at the `entity` it names and at `is_write` on its heartbeats: one file for a long stretch does the same. |
+| `ai_coding_only_time` | context | session | Open the session and look at the `editor` and the `ai_session` of its heartbeats, and at its prompts for each credited hour. |
+| `sparse_prompts` | evidence | Claude session | Open the Claude session (the heartbeats that share an `ai_session`) and look at when its prompts came against its credited minutes: one large task given at the start looks the same. |
+| `unbroken_agent_session` | evidence | session | Open the session and look at its `editor` and `category`, at where its gaps fall and at the percent of its heartbeats that an editor filled in: a build or a recording looks the same. |
+| `round_the_clock_days` | evidence | day | Open the day and look at the hours it covers in `--tz` and at the `editor` that sent its heartbeats: an all-nighter or a recording looks the same. |
+| `agent_tool_only` | context | session | Open the session and look at `created_at` and `editor` on its heartbeats: they say which tool sent the rows, and a person prompting the same tool by hand shows the same. |
+<!-- look:end -->
+
+### In the report
+
+The reviewer's report ([guide/report.md](guide/report.md)) splits the flags by role under the heading Flags. **Signs that nobody was attending** are the `evidence` flags: patterns that work with no one at the keyboard can leave in heartbeats, each with its innocent explanations beside it. **What produced these heartbeats** are the `context` flags (`ai_coding_only_time` and `agent_tool_only`): which tool sent the rows, which a person using the same tool shows too, so none of them is a sign of anything alone. Under each flag the report prints what its rows show, the innocent explanations, what to look at next, the settings it ran with and the evidence counted in its unit ("Evidence: 3 sessions"), then the rows. The summary at the top says when no flag has evidence ("shows nothing either way"), when no sign has evidence and only the flags about the tool do (and that a person using the same tool shows the same), and otherwise how many of each group do, never a verdict.
 
 ### Clock flags (`flags/rules/clock.py`)
 
@@ -78,7 +106,7 @@ These hold the tool constant by the data's own fields: they count only what no e
 
 ### Source flags and the role of a flag (`flags/rules/source.py`)
 
-`Flag.role` is `evidence` (the default: a sign that nobody was attending) or `context` (what produced the rows). It is in `--json` and the API as `role` (an optional key, so `heartline.flags/1` keeps its version) and in the report model; the report and the cohort page print context flags apart from evidence in milestone 18. **The context flags are `agent_tool_only` and `ai_coding_only_time`**: each says which tool sent the rows, and a person who prompts the same tool by hand looks the same.
+`Flag.role` is `evidence` (the default: a sign that nobody was attending) or `context` (what produced the rows). It is in `--json` and the API as `role` (an optional key, so `heartline.flags/1` keeps its version) and in the report model; the report prints context flags apart from evidence (T117, above), and the cohort page and the dashboard do in T118. **The context flags are `agent_tool_only` and `ai_coding_only_time`**: each says which tool sent the rows, and a person who prompts the same tool by hand looks the same.
 
 - **`agent_tool_only`** (T108) sets `Flag.sessions`: a session of at least `min_heartbeats` (30) heartbeats in which every heartbeat that has a `created_at` was stored at least `min_lag_s` (60 s) after its own time and none carries a `lineno`, a `cursorpos` or a `human_line_changes`. 60 s is the plugin's sync gate ([claude-parser-rules.md](claude-parser-rules.md) section 2); an editor's heartbeat does not wait for it. A source with no `created_at` is never evidence. **Expect it on about half of the ordinary Claude Code sessions of 30 heartbeats or more**: in the author's real export 63 of the other 122 look the same, and so do 54 timelapse sessions ([signals.md](signals.md) "Arrival and editor fields"), which is why it is context and the caveat starts with the person who prompts by hand. The two facts it joins (the lag and the empty editor fields) are two measures of one thing, "an agent plugin and no editor", and are a single flag so that they do not read as two pieces of evidence.
 

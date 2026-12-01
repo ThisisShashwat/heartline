@@ -17,16 +17,30 @@ def registry_table() -> str:
     return "\n".join(rows)
 
 
-def doc_table() -> str:
+def looking_table() -> str:
+    """The second table: each flag's role, the unit its evidence is in and where to look next."""
+    rows = ["| flag | role | unit | what to look at next |", "|---|---|---|---|"]
+    for flag in all_flags():
+        rows.append(f"| `{flag.id}` | {flag.role} | {flag.unit} | {flag.look_next} |")
+    return "\n".join(rows)
+
+
+def doc_table(start: str = START, end: str = END) -> str:
     text = DOC.read_text(encoding="utf-8").replace("\r\n", "\n")
-    assert text.count(START) == 1, "the table start marker is missing"
-    assert text.count(END) == 1, "the table end marker is missing"
-    return text.split(START)[1].split(END)[0].strip()
+    assert text.count(start) == 1, f"the marker {start} is missing"
+    assert text.count(end) == 1, f"the marker {end} is missing"
+    return text.split(start)[1].split(end)[0].strip()
 
 
 def test_the_table_in_the_doc_is_the_registry_table():
     assert doc_table() == registry_table(), (
         "docs/flags.md is out of date: regenerate its table from the registry"
+    )
+
+
+def test_the_table_of_roles_units_and_where_to_look_is_the_registry_table():
+    assert doc_table("<!-- look:start -->", "<!-- look:end -->") == looking_table(), (
+        "docs/flags.md is out of date: regenerate its second table from the registry"
     )
 
 
