@@ -9,6 +9,7 @@ after, h4 1,360 s and h5 1,420 s, so there are three pieces of evidence and no o
 tolerance of 2,000 s flags none. With a window from T0 + 1,400 only h4 and h5 are looked at.
 """
 
+import re
 from contextlib import closing
 
 import pytest
@@ -18,13 +19,19 @@ from factories import heartbeat
 from heartline.cli import app
 from heartline.durations.base import EngineParams
 from heartline.flags.registry import NOT_A_VERDICT
+from heartline.flags.rules import all_flags, get_flag
 from heartline.report.build import build_report
-from heartline.report.model import as_dict
+from heartline.report.html import render_html
+from heartline.report.markdown import render_markdown
+from heartline.report.model import Report, as_dict
+from heartline.report.prose import CONTEXT_GROUP, EVIDENCE_GROUP
 from heartline.store.connect import connect
 from heartline.store.imports import create_import
 from heartline.store.insert import insert_batch
 from heartline.store.migrate import migrate
 from jsondoc import unwrap
+from report.building import report_of
+from report.htmltree import parse
 
 T0 = 1_700_000_000.0
 runner = CliRunner(env={"COLUMNS": "200"})
@@ -84,6 +91,97 @@ def test_every_flag_has_its_innocent_explanations_beside_it(db):
     part = flags_of(db)
     assert all(flag["caveat"] and flag["description"] for flag in part["flags"])
     assert part["note"] == NOT_A_VERDICT
+
+
+def test_each_flag_carries_its_unit_and_where_to_look_next_from_the_registry(db):
+    registered = {flag.id: flag for flag in all_flags()}
+    for flag in flags_of(db)["flags"]:
+        assert (flag["unit"], flag["look_next"]) == (
+            registered[flag["id"]].unit,
+            registered[flag["id"]].look_next,
+        )
+
+
+def under_the_flags(markdown):
+    """The group headings of the Flags section and, under each, the flag headings."""
+    found, group, inside = {}, None, False
+    for line in markdown.splitlines():
+        if line.startswith("## "):
+            inside = line == "## Flags"
+        elif inside and line.startswith("### "):
+            group = found.setdefault(line[4:], [])
+        elif inside and line.startswith("#### "):
+            group.append(line[5:])
+    return found
+
+
+def test_the_markdown_groups_the_flags_by_role_signs_first(db):
+    text = render_markdown(report_of(db))
+    roles = {
+        role: [f.id for f in all_flags() if f.role == role] for role in ("evidence", "context")
+    }
+    assert list(under_the_flags(text).items()) == [
+        (EVIDENCE_GROUP, roles["evidence"]),
+        (CONTEXT_GROUP, roles["context"]),
+    ]
+    assert EVIDENCE_GROUP == "Signs that nobody was attending"
+    assert CONTEXT_GROUP == "What produced these heartbeats"
+
+
+def flag_section(markdown, flag_id):
+    """The text of one flag's part of the Markdown, up to the next heading."""
+    after = markdown.split(f"#### {flag_id}\n", 1)[1]
+    return re.split(r"^#{2,4} ", after, flags=re.MULTILINE)[0]
+
+
+def test_a_flag_shows_what_it_found_the_innocent_case_where_to_look_and_the_rows(db):
+    text = flag_section(render_markdown(report_of(db)), "future_time").replace("\\", "")
+    future = get_flag("future_time")
+    assert future.description in text
+    assert f"Innocent explanations: {future.caveat}" in text
+    assert "What to look at next: Compare time with created_at on each listed heartbeat" in text
+    assert "Settings: `tolerance_s` = 300. Evidence: 3 heartbeats." in text
+    assert text.count("time is 1300.0 s after created_at") == 1
+
+
+def test_evidence_is_counted_in_the_unit_of_its_flag(db):
+    text = render_markdown(report_of(db))
+    assert "`min_hours` = 24. Evidence: 0 sessions." in flag_section(text, "continuous_coverage")
+    assert "Evidence: 0 Claude sessions." in flag_section(text, "sparse_prompts")
+    assert "Evidence: 0 days." in flag_section(text, "round_the_clock_days")
+
+
+def test_a_report_written_before_the_two_keys_still_reads_and_says_none_was_given(db):
+    """`unit` and `look_next` are optional keys, so `heartline.report/1` keeps its version."""
+    data = as_dict(report_of(db))
+    for flag in data["flags"]["flags"]:
+        del flag["unit"], flag["look_next"]
+    old = Report.model_validate(data)
+    assert {flag.unit for flag in old.flags.flags} == {"heartbeat"}
+    assert "What to look at next: not given." in render_markdown(old)
+    assert "What to look at next: not given." in render_html(old)
+
+
+def test_the_page_has_the_same_two_groups_each_holding_its_flags(db):
+    root = parse(render_html(report_of(db)))
+    groups = [n for n in root.walk() if "group" in (n.attrs.get("class") or "").split()]
+    titles = [g.find("strong")[0].text() for g in groups]
+    assert titles == [EVIDENCE_GROUP, CONTEXT_GROUP]
+    for group, role in zip(groups, ("evidence", "context"), strict=True):
+        inside = [n.text() for n in group.find("strong")[1:]]
+        assert inside == [f.id for f in all_flags() if f.role == role]
+
+
+def test_a_look_next_with_markup_in_it_is_text_in_both_renderings(db):
+    report = report_of(db)
+    first, *rest = report.flags.flags
+    hostile = first.model_copy(update={"look_next": "Open `a|b` <script>alert(1)</script> `x"})
+    flags = report.flags.model_copy(update={"flags": [hostile, *rest]})
+    report = report.model_copy(update={"flags": flags})
+    assert "<script>" not in render_markdown(report)
+    assert "<script>" not in render_html(report)
+    assert "Open a\\|b \\<script\\>alert(1)\\</script\\> x" in render_markdown(report)
+    assert "Open a|b &lt;script&gt;alert(1)&lt;/script&gt; x" in render_html(report)
 
 
 def test_the_part_equals_the_flags_command(db):

@@ -58,7 +58,9 @@ def _section(section: Section) -> str:
     return "\n\n".join([f"## {section.title}", *map(_block, section.blocks)])
 
 
-def _block(block: Block) -> str:
+def _block(block: Block, depth: int = 3) -> str:
+    """`depth` is the number of `#` of a `Sub` here: a group of flags holds the flags, one level
+    below it."""
     match block:
         case Paragraph(runs):
             return _runs(runs)
@@ -67,7 +69,9 @@ def _block(block: Block) -> str:
         case Table(_, header, rows):
             return _table(header, rows)
         case Sub(title, blocks):
-            return "\n\n".join([f"### {title}", *map(_block, blocks)])
+            return "\n\n".join(
+                [f"{'#' * depth} {title}", *(_block(inner, depth + 1) for inner in blocks)]
+            )
 
 
 def _banner(banner: Banner) -> str:

@@ -121,11 +121,13 @@ def _block(block: Block, ids) -> str:
             return _table(block)
         case Sub(title, blocks):
             label = f"sub-{next(ids)}"
+            # a group of flags holds other subs, and a page may break inside it
+            grouped = any(isinstance(b, Sub) for b in blocks)
             return el(
                 "div",
                 el("p", el("strong", esc(title)), class_="sub-title", id=label),
                 *(_block(b, ids) for b in blocks),
-                class_="sub",
+                class_="sub group" if grouped else "sub",
                 role="group",
                 aria_labelledby=label,
             )

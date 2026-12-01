@@ -89,6 +89,19 @@ def test_the_headline_does_not_grow_with_the_data(report):
     assert max(map(words, openers)) <= 50
 
 
+def flag_claim(report):
+    """The part of the flags' sentence that gives the count, worked out here from the flags."""
+    flags = report.flags.flags
+    signs = [f for f in flags if f.role == "evidence"]
+    with_evidence = [f for f in flags if f.evidence_count]
+    if not with_evidence:
+        return "No flag has evidence"
+    if not any(f.role == "evidence" for f in with_evidence):
+        return "No flag for signs that nobody was attending has evidence"
+    found = sum(1 for f in signs if f.evidence_count)
+    return f"{found} of {len(signs)} flags for signs that nobody was attending have evidence"
+
+
 def test_the_headline_numbers_are_in_the_summary(report):
     _, (summary,), _ = parts(render_markdown(report))
     credits = [f"{e.engine} {duration(e.total.credited_s)}" for e in report.hours.engines]
@@ -98,7 +111,7 @@ def test_the_headline_numbers_are_in_the_summary(report):
         f"Days of 15 minutes or more: {report.days.active_days} of {len(report.days.days)}",
         f"streak {report.days.streak}",
         count(report.sessions.count, "session"),
-        f"of {len(report.flags.flags)} flags have evidence",
+        flag_claim(report),
     ]
     assert [piece for piece in expected if piece not in summary] == []
 

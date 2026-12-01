@@ -23,9 +23,28 @@ from heartline.report.document import (
     Table,
 )
 from heartline.report.format import count, day_of, duration, edge, moment, share
-from heartline.report.model import Breakdown, Comparison, Report
+from heartline.report.model import Breakdown, Comparison, FlagResult, Report
 
 SUMMARY_WORDS = 120
+# The flags in two groups, by `FlagResult.role`: what each group is, said once before its flags.
+# `evidence` flags are patterns that unattended work can leave, `context` flags say which tool sent
+# the heartbeats, which a person using the same tool shows too (docs/flags.md).
+EVIDENCE_GROUP = "Signs that nobody was attending"
+CONTEXT_GROUP = "What produced these heartbeats"
+GROUPS = (
+    (
+        "evidence",
+        EVIDENCE_GROUP,
+        "Patterns that work with no one at the keyboard can leave in heartbeats. Each has its "
+        "innocent explanations beside it, and none shows by itself that nobody was there.",
+    ),
+    (
+        "context",
+        CONTEXT_GROUP,
+        "Which tool sent the heartbeats. A person using the same tool shows the same, so none of "
+        "these is a sign of anything alone.",
+    ),
+)
 DAYS_SHOWN = 31  # the most recent days of the days table
 ROWS_SHOWN = 15  # the first rows of a breakdown table
 STREAK_MINUTES = 15
@@ -90,7 +109,6 @@ def summary(report: Report) -> Runs:
     first, last = report.window.first, report.window.last
     tz = report.window.tz
     span = "no heartbeats" if first is None else f"{day_of(first, tz)} to {day_of(last, tz)}"
-    flagged = [flag for flag in report.flags.flags if flag.evidence_count]
     sentences = " ".join(
         [
             f"{report.source.rows:,} heartbeats, {span} ({tz}).",
@@ -98,13 +116,37 @@ def summary(report: Report) -> Runs:
             f"Days of {STREAK_MINUTES} minutes or more: {report.days.active_days} of "
             f"{len(report.days.days)}, streak {report.days.streak}.",
             f"{count(report.sessions.count, 'session')}.",
-            f"{len(flagged)} of {len(report.flags.flags)} flags have evidence, which is not a "
-            "verdict.",
+            flag_sentence(report),
         ]
     )
     if not report.projects.unmatched:
         return (sentences,)
     return (sentences, " No heartbeat has ", *_join(map(Data, report.projects.unmatched)), ".")
+
+
+def flag_sentence(report: Report) -> str:
+    """What the flags came to, in the summary: which group has evidence, never a verdict. It says
+    so when no sign that nobody was attending has evidence, and when only the flags about which tool
+    sent the heartbeats do."""
+    signs, context = (_with_evidence(report, role) for role in ("evidence", "context"))
+    if not signs[0] and not context[0]:
+        return "No flag has evidence, which shows nothing either way."
+    produced = f"{context[0]} of {context[1]} flags for what produced the heartbeats"
+    if not signs[0]:
+        return (
+            f"No flag for signs that nobody was attending has evidence; {produced} do, which a "
+            "person using the same tool shows too."
+        )
+    return (
+        f"{signs[0]} of {signs[1]} flags for signs that nobody was attending have evidence, "
+        f"which is not a verdict, and {produced} do."
+    )
+
+
+def _with_evidence(report: Report, role: str) -> tuple[int, int]:
+    """How many flags of `role` have evidence, and how many there are."""
+    flags = [flag for flag in report.flags.flags if flag.role == role]
+    return sum(1 for flag in flags if flag.evidence_count), len(flags)
 
 
 def _source(report: Report) -> Section:
@@ -335,27 +377,40 @@ def gap_bins(report: Report) -> Table:
 
 def _flags(report: Report) -> Section:
     f = report.flags
-    with_evidence = sum(1 for x in f.flags if x.evidence_count)
     intro = (
-        f"{f.note} {with_evidence} of {len(f.flags)} flags have evidence; sessions are split at "
-        f"{f.session_threshold_s:g} s.",
+        f"{f.note} Sessions are split at {f.session_threshold_s:g} s. The flags come in two "
+        "groups: signs that nobody was attending first, then what produced the heartbeats.",
     )
     blocks: list[Block] = [Paragraph(intro)]
-    for flag in f.flags:
-        evidence = f". Evidence: {flag.evidence_count:,}."
-        inner: list[Block] = [
-            Paragraph((Data(flag.description),)),
-            Paragraph(("Innocent explanations: ", Data(flag.caveat))),
-            Paragraph(("Settings: ", *_settings(flag.settings), evidence)),
-        ]
-        if flag.evidence:
-            rows = tuple(
-                (_time(e.start_time, report), f"{e.value:,.1f}", e.detail) for e in flag.evidence
-            )
-            caption = f"Evidence for {flag.id}"
-            inner.append(Table(caption, ("start", "value", "detail"), rows))
-        blocks.append(Sub(flag.id, tuple(inner)))
+    for role, title, what in GROUPS:
+        group = [flag for flag in f.flags if flag.role == role]
+        if group:
+            with_evidence = sum(1 for flag in group if flag.evidence_count)
+            said = Paragraph((f"{what} {with_evidence} of {len(group)} flags here have evidence.",))
+            blocks.append(Sub(title, (said, *(_flag(flag, report) for flag in group))))
     return Section("flags", "Flags", tuple(blocks))
+
+
+def _flag(flag: FlagResult, report: Report) -> Sub:
+    """One flag: what its rows show, the innocent explanations, where to look next, the settings
+    it ran with and the evidence counted in its unit, then the rows."""
+    evidence = f". Evidence: {count(flag.evidence_count, flag.unit)}."
+    inner: list[Block] = [
+        Paragraph((Data(flag.description),)),
+        Paragraph(("Innocent explanations: ", Data(flag.caveat))),
+    ]
+    # the registry writes a column between backticks for the docs; the report shows it as text like
+    # the description, so that the page's tags never depend on what the sentence holds. A flag from
+    # a report that predates the sentence has none, and the paragraph says so.
+    look = flag.look_next.replace("`", "")
+    inner.append(Paragraph(("What to look at next: ", Data(look) if look else "not given.")))
+    inner.append(Paragraph(("Settings: ", *_settings(flag.settings), evidence)))
+    if flag.evidence:
+        rows = tuple(
+            (_time(e.start_time, report), f"{e.value:,.1f}", e.detail) for e in flag.evidence
+        )
+        inner.append(Table(f"Evidence for {flag.id}", ("start", "value", "detail"), rows))
+    return Sub(flag.id, tuple(inner))
 
 
 def _rhythm(report: Report) -> Section:

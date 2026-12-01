@@ -39,6 +39,7 @@ color:var(--page)}
 .summary{font-size:1.1rem}
 nav ul{list-style:none;display:flex;flex-wrap:wrap;gap:.25rem 1rem;padding:0;margin:1rem 0}
 .sub{margin:1.5rem 0 0}
+.group>.sub-title{font-size:1.1rem}
 .sub-title{margin:0 0 .25rem}
 .scroll{overflow-x:auto;max-width:100%;margin:.5rem 0 1rem}
 table{border-collapse:collapse;font-size:.9rem;font-variant-numeric:tabular-nums}
@@ -68,6 +69,7 @@ padding:0 .25em;border-radius:3px}
 body{font-size:11pt}
 h2{break-after:avoid}
 table,figure,.sub{break-inside:avoid}
+.group{break-inside:auto}
 .scroll{overflow:visible}
 }
 @media print,(forced-colors:active){

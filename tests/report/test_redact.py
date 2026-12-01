@@ -16,13 +16,16 @@ The subject is `alice-smith`, whose work is a project called `secret-thing` in
 The dataset and its credits, worked out by hand, are in `named.py`.
 """
 
+import re
 from contextlib import closing
 from datetime import date, timedelta
 
 import duckdb
 import pytest
+from typer.testing import CliRunner
 
 from factories import heartbeat
+from heartline.cli import app
 from heartline.durations.base import EngineParams
 from heartline.ingest.runner import import_file
 from heartline.privacy.export import WEEK_S, Redaction, export_heartbeats
@@ -245,6 +248,47 @@ def test_a_name_that_is_a_word_of_the_reports_own_sentences_is_no_reason_to_refu
         out = redacted_report(db, None, Redaction(SALT), EngineParams())
     assert out.scan.hits == ()
     assert any("heartbeats" in text for _, _, text in redact.strings(out.report))
+
+
+NEW_FLAGS = {"sparse_prompts", "unbroken_agent_session", "round_the_clock_days", "agent_tool_only"}
+
+
+@pytest.fixture(scope="module")
+def autonomous(tmp_path_factory):
+    """Three days of the synthetic `autonomous` profile (seed 1) as subject `bot`: each flag of
+    milestone 15 has evidence in it (the test below says so, and the demo's data is the same
+    profile)."""
+    made = tmp_path_factory.mktemp("autonomous") / "bot.json"
+    args = ["synth", "--out", str(made), "--profile", "autonomous", "--days", "3", "--seed", "1"]
+    assert CliRunner().invoke(app, args).exit_code == 0
+    with closing(duckdb.connect()) as connection:
+        migrate(connection)
+        import_file(connection, made, "bot")
+        yield connection
+
+
+def fired(report):
+    return {flag.id for flag in report.flags.flags if flag.evidence_count}
+
+
+def test_the_redacted_report_of_a_subject_that_fires_each_new_flag_passes_the_scan(autonomous):
+    assert fired(build_report(autonomous, None, EngineParams())) >= NEW_FLAGS
+    done = redacted_report(autonomous, None, Redaction(SALT), EngineParams())
+    assert fired(done.report) >= NEW_FLAGS
+    assert done.scan.hits == ()
+    assert done.report.subject.startswith("subject-")
+
+
+def test_every_word_of_a_fired_flags_detail_is_one_of_the_reports_own_words(autonomous):
+    """T072a: a stored name that is a word of a flag's detail stops the redacted report unless the
+    word is also in the fixed texts, which the scan does not look for. So a detail may use only
+    words the flags' own descriptions, caveats and where-to-look sentences already use."""
+    report = build_report(autonomous, None, EngineParams())
+    own = redact.prose_words(report)
+    for flag in report.flags.flags:
+        for evidence in flag.evidence:
+            words = {w for w in re.findall(r"[a-z]+", evidence.detail.lower()) if len(w) >= 4}
+            assert words <= own, (flag.id, sorted(words - own))
 
 
 def test_the_strings_the_scan_sees_are_those_of_the_data_by_field(raw):

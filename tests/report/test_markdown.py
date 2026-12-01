@@ -145,13 +145,48 @@ def test_the_summary_is_short_for_every_example_file_of_the_repository(tmp_path)
             assert render_markdown(report).count("\n## ") == len(HEADINGS), example.name
 
 
-def test_the_summary_says_what_the_engines_credit_and_how_many_flags_have_evidence(day):
+def with_evidence(report, *ids):
+    """`report` with one piece of evidence counted for each flag in `ids`."""
+    flags = [
+        f.model_copy(update={"evidence_count": 1}) if f.id in ids else f for f in report.flags.flags
+    ]
+    return report.model_copy(update={"flags": report.flags.model_copy(update={"flags": flags})})
+
+
+def test_the_summary_says_what_the_engines_credit_and_that_no_flag_has_evidence(day):
     assert summary(report_of(day)) == (
         "11 heartbeats, 2023-11-14 to 2023-11-14 (UTC). "
         "The engines credit hackatime 12m 30s, wakatime 27m 30s, wakapi 7m 30s. "
         "Days of 15 minutes or more: 0 of 1, streak 0. 3 sessions. "
-        f"0 of {len(all_flags())} flags have evidence, which is not a verdict."
+        "No flag has evidence, which shows nothing either way."
     )
+
+
+def test_the_summary_says_when_only_the_flags_about_the_tool_have_evidence(day):
+    context = [f.id for f in all_flags() if f.role == "context"]
+    said = summary(with_evidence(report_of(day), context[0]))
+    assert said.endswith(
+        "3 sessions. No flag for signs that nobody was attending has evidence; "
+        f"1 of {len(context)} flags for what produced the heartbeats do, which a person using "
+        "the same tool shows too."
+    )
+
+
+def test_the_summary_counts_each_group_when_a_sign_has_evidence(day):
+    signs = [f.id for f in all_flags() if f.role == "evidence"]
+    context = [f.id for f in all_flags() if f.role == "context"]
+    said = summary(with_evidence(report_of(day), signs[0], signs[1], context[0]))
+    assert said.endswith(
+        f"3 sessions. 2 of {len(signs)} flags for signs that nobody was attending have evidence, "
+        f"which is not a verdict, and 1 of {len(context)} flags for what produced the "
+        "heartbeats do."
+    )
+
+
+def test_a_summary_with_every_flag_firing_is_still_within_the_limit(day):
+    report = report_of(day)
+    everything = with_evidence(report, *(f.id for f in all_flags()))
+    assert len(summary(everything).split()) <= SUMMARY_WORDS
 
 
 def test_names_that_markdown_would_read_as_markup_stay_names(hostile):

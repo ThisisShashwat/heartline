@@ -33,13 +33,16 @@ Everything you need for a first impression is above the first heading:
 
 > **Generated data.** Nothing in this report is a person's time.
 
-1,883 heartbeats, 2024-01-01 to 2024-01-12 (UTC). The engines credit hackatime 50h 06m 37s, wakatime 62h 06m 15s, wakapi 59h 29m 24s. Days of 15 minutes or more: 10 of 10, streak 6. 31 sessions. 0 of 14 flags have evidence, which is not a verdict.
+1,883 heartbeats, 2024-01-01 to 2024-01-12 (UTC). The engines credit hackatime 50h 06m 37s, wakatime 62h 06m 15s, wakapi 59h 29m 24s. Days of 15 minutes or more: 10 of 10, streak 6. 31 sessions. No flag has evidence, which shows nothing either way.
 ```
 
 The notice says what kind of report this is (raw, redacted, or about generated data), and the summary is
 at most 120 words: how many heartbeats over which days, what each engine credits, how many days reached
-15 minutes and the streak, how many sessions, and how many flags have evidence. Each section below then
-opens with one plain sentence that says what it shows, so you can stop after the sentences.
+15 minutes and the streak, how many sessions, and which flags have evidence. The last sentence says so when
+no flag has evidence, when only the flags about the tool that sent the heartbeats do (a person using the
+same tool shows the same), and otherwise how many flags of each of the two groups do, never a verdict. Each
+section below then opens with one plain sentence that says what it shows, so you can stop after the
+sentences.
 
 ## What each part says
 
@@ -52,7 +55,7 @@ opens with one plain sentence that says what it shows, so you can stop after the
 | Projects | Where did the time go, by project, language and category? |
 | Sessions | Was it a few long sittings or many short ones? |
 | Gaps | How long were the pauses, and what does each engine do with the long ones? |
-| Flags | Is there anything a reviewer might want to look at, and what else would explain it? |
+| Flags | Is there anything a reviewer might want to look at, what else would explain it, and where would I look next? The flags come in two groups: signs that nobody was attending, and what produced these heartbeats (which tool sent them). |
 | Rhythm | At which hours of the day did the time fall? |
 | What this report cannot tell you | What must I keep in mind while reading all of this? |
 

@@ -18,7 +18,7 @@ HOSTILE = [
 ]
 NAMES = st.one_of(st.sampled_from(HOSTILE), st.text(max_size=40))
 TEXT_KEYS = {"subject", "value", "reason", "project_before", "project_after", "detail"}
-TEXT_KEYS |= {"explanation", "description", "caveat"}
+TEXT_KEYS |= {"explanation", "description", "caveat", "look_next"}
 LIST_KEYS = {"synthetic_notes", "named", "unmatched"}
 
 

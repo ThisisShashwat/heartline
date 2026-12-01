@@ -212,10 +212,38 @@ def test_the_index_has_its_style_runs_no_script_for_a_name_that_is_one_and_fits_
         assert run["scrollWidth"] <= run["innerWidth"], (run["scheme"], run["width"])
 
 
-def test_no_page_breaks_a_wcag_2_2_rule_in_either_colour_scheme(synthetic_day, hostile, index):
-    """axe-core over the report of a day, the report whose names are payloads and the index, with
-    every figure's data open (T093). Level A and AA of WCAG 2.2, no exceptions."""
-    for name, seen in {"day": synthetic_day, "hostile": hostile, "index": index}.items():
+@pytest.fixture(scope="module")
+def unattended(node, tmp_path_factory):
+    """The report of three days of the synthetic autonomous profile: both groups of flags have
+    evidence in it, as tables, which the report of a quiet day does not have (T117)."""
+    folder = tmp_path_factory.mktemp("browser-unattended")
+    made, db = folder / "bot.json", folder / "bot.duckdb"
+    args = ["synth", "--out", str(made), "--profile", "autonomous", "--days", "3", "--seed", "1"]
+    assert CliRunner().invoke(app, args).exit_code == 0
+    args = ["import", str(made), "--subject", "bot", "--db", str(db)]
+    assert CliRunner().invoke(app, args).exit_code == 0
+    page = folder / "bot.html"
+    page.write_text(render_html(report_of(db)), encoding="utf-8", newline="\n")
+    return seen_in_browser(node, page)
+
+
+def test_a_report_with_evidence_in_both_groups_fits_a_phone_and_runs_nothing(unattended):
+    for run in unattended["runs"]:
+        assert run["background"] == PAGE[run["scheme"]]
+        assert run["pwned"] is None
+        assert run["errors"] == []
+        assert run["csp"] == []
+        assert run["scrollWidth"] <= run["innerWidth"], (run["scheme"], run["width"])
+
+
+def test_no_page_breaks_a_wcag_2_2_rule_in_either_colour_scheme(
+    synthetic_day, hostile, index, unattended
+):
+    """axe-core over the report of a day, the report whose names are payloads, the index and the
+    report with evidence in both groups of flags, with every figure's data open (T093). Level A
+    and AA of WCAG 2.2, no exceptions."""
+    pages = {"day": synthetic_day, "hostile": hostile, "index": index, "unattended": unattended}
+    for name, seen in pages.items():
         assert [a["scheme"] for a in seen["axe"]] == ["light", "dark"], name
         for found in seen["axe"]:
             assert found["violations"] == [], (name, found["scheme"])
