@@ -108,7 +108,9 @@ which is what makes it safe to send. "Pseudonymised" still means that the hours 
 can identify a person to someone who knows their habits: [privacy.md](../privacy.md) has the details,
 including the one case where the check refuses a report that holds no name.
 
+<!-- internal:start -->
 For what to do the first time you hold a real export, see [reviewing.md](../reviewing.md).
+<!-- internal:end -->
 
 To write the report of every subject in a database, with an index to start from, see
 [many subjects at once](cohort.md). Next: [the dashboard and the API](dashboard.md).

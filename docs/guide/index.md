@@ -32,8 +32,8 @@ get the whole thing as JSON.
 
 Every command in this guide is run by a test against generated data, and where a page shows output,
 the test checks that it is what the command prints. The one exception is the pages' `bash` blocks
-(building, installing and fetching a listing with `curl`), which are run by hand: [releasing.md](../releasing.md)
-says which and when.
+(building, installing and fetching a listing with `curl`), which are run by hand<!-- internal:start -->: [releasing.md](../releasing.md)
+says which and when<!-- internal:end -->.
 
 ## The pages
 
@@ -48,6 +48,9 @@ says which and when.
 9. [The dashboard and the API](dashboard.md): `heartline serve`.
 10. [Many subjects at once](cohort.md): one row for each subject, who stands out, and a folder of reports with an index to start from.
 
+<!-- internal:start -->
 If you review hours, or hold a real export for the first time, [reviewing.md](../reviewing.md) is the
-page for you. Beyond the guide, [the command reference](../cli.md) says how the options behave, and
-[the documentation index](../README.md) lists everything, including how heartline is built and why.
+page for you.
+<!-- internal:end -->
+Beyond the guide, [the command reference](../cli.md) says how the options behave<!-- internal:start -->, and
+[the documentation index](../README.md) lists everything, including how heartline is built and why<!-- internal:end -->.

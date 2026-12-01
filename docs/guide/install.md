@@ -1,8 +1,8 @@
 # Install
 
 heartline needs Python 3.12 or newer and [uv](https://docs.astral.sh/uv/). It is **not on PyPI yet**:
-the release checklist ([releasing.md](../releasing.md)) still has a step only the author can take, so
-for now you install it from a checkout of the repository.
+a step of its release that only its author can take is still open, so for now you install it from a
+checkout of the repository.<!-- internal:start --> The checklist is [releasing.md](../releasing.md).<!-- internal:end -->
 
 ## From a checkout
 
