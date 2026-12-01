@@ -1,12 +1,10 @@
 [project]
 name = "heartline"
 version = "0.1.0"
-description = "Forensics toolkit for WakaTime-compatible heartbeat data: reproduce the duration rules, rebuild sessions, raise explainable flags."
+description = "Open-source toolkit for understanding and auditing WakaTime-compatible coding time: reproduce how each server credits time, rebuild sessions, explain gaps, compare people or projects, and see how much of it an AI coding agent drove."
 readme = "README.md"
-authors = [
-    { name = "The author", email = "129974594+ThisisShashwat@users.noreply.github.com" }
-]
-keywords = ["wakatime", "hackatime", "wakapi", "heartbeats", "time-tracking", "forensics", "duckdb"]
+authors = [{ name = "heartline contributors" }]
+keywords = ["wakatime", "hackatime", "wakapi", "heartbeats", "time-tracking", "auditing", "ai-agents", "duckdb"]
 # No license entry and no License classifier: the license is the author's open decision
 # (docs/releasing.md, a blocking step). tests/test_packaging.py keeps the metadata and the
 # LICENSE file in step once one is chosen.
@@ -225,7 +223,7 @@ core = "sysmon"
 branch = false
 
 [tool.coverage.report]
-# Measured on 2026-11-18 (run 018): 99.33 percent of 5,334 statements, with the browser tests,
+# Measured on 2026-11-18: 99.33 percent of 5,334 statements, with the browser tests,
 # the Postgres tests and two platform tests skipped. The gate sits a little under that so a drop
 # fails it and a few lines that only one operating system runs do not. docs/releasing.md.
 fail_under = 98

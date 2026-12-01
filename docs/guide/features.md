@@ -1,6 +1,6 @@
-# Features for a detector
+# Features for a classifier
 
-If you are building a model that tells human-driven AI time from autonomous AI time, you want one row
+If you are building a classifier for agent-driven sessions, you want one row
 of numbers per session. heartline computes 33 of them in SQL (the timing of the gaps, the prompts and
 tokens of AI heartbeats, how often the entity changes, the time of day) and writes them to Parquet.
 [features.md](../features.md) lists every feature with its exact definition and what to be careful of.
@@ -42,8 +42,8 @@ duckdb.sql("""
 ## Labels
 
 A model needs labels. A **run** is a stretch of time a known process was working, and
-`runs.jsonl` in this repository is the log of such runs. `heartline runs load runs.jsonl`
-saves them in the database, and `heartline features export labelled.parquet --runs` then computes
+A `runs.jsonl` is the log of such runs: one start line and one end line each (`heartline runs --help`
+says what a line holds). `heartline runs load runs.jsonl` saves them in the database, and `heartline features export labelled.parquet --runs` then computes
 the features inside each run's window and adds `run_id`, `label` and `wakatime_cli` columns.
 `heartline.features.split.split_runs` then divides the runs into a train and a test set by run, stratified
 by label, so no run has sessions on both sides ([features.md](../features.md) has the rules and the

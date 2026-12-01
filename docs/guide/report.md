@@ -8,7 +8,7 @@ produce the same pattern. It writes two files with the same content, a Markdown 
 browser or on paper. On paper, and where a browser forces its own colours, the time an engine loses is
 drawn as an outline beside the solid credited time, so the two bars still differ in grey.
 
-It is evidence for a person to read. It never says that anyone gamed, and its last section lists what
+It is evidence for a person to read. It never accuses anyone of anything, and its last section lists what
 it cannot tell you.
 
 ## Make one

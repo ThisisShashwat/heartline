@@ -1,9 +1,11 @@
 # heartline
 
-A forensics toolkit for WakaTime-compatible heartbeat data: Hackatime, WakaTime, Wakapi and
-wakatime-cli. It reproduces each server's duration rules, rebuilds sessions, raises flags that come
-with their innocent explanations, extracts per-session features for a model, and redacts data before
-it is shared. It works on exports and local files and never calls a server with anyone's API key.
+An open-source toolkit for understanding and auditing WakaTime-compatible coding time (Hackatime,
+WakaTime, Wakapi): reproduce how each server credits time, rebuild sessions, explain gaps, compare
+people or projects, and see how much of the time was driven by an AI coding agent. It raises flags
+that come with their innocent explanations, extracts per-session features for a classifier, and
+redacts data before it is shared. It works on exports and local files and never calls a server with
+anyone's API key.
 
 This is the home page of the documentation site. **New here? Start with the
 [user guide](guide/index.md).** The [documentation index](README.md) lists every page in reading order,
@@ -57,9 +59,7 @@ demo
 
 project
 architecture
-decisions
 claude-parser-rules
-hackatime-tracking
 ```
 
 ```{toctree}
@@ -69,12 +69,4 @@ hackatime-tracking
 README
 releasing
 changelog
-phase2
-phase3
-transcript-check
-export-check
-signals
-backlog
-worklog
-scheduling
 ```

@@ -52,7 +52,7 @@ class Check(BaseModel):
 
 
 def group_overlap(plan: Sequence[Fold], groups: dict[str, Group]) -> Check:
-    """Every group is in exactly one test set and never in its own fold's evaluation set. Raises
+    """Every group is in exactly one test fold and never in its own fold's training folds. Raises
     `LeakageError` naming the groups otherwise."""
     for number, fold in enumerate(plan, start=1):
         shared = sorted(set(fold.train) & set(fold.test))
@@ -73,7 +73,7 @@ def group_overlap(plan: Sequence[Fold], groups: dict[str, Group]) -> Check:
     return Check(
         name="group_overlap",
         status="pass",
-        detail=f"{len(groups)} groups, each in one test set and never in its own evaluation set",
+        detail=f"{len(groups)} groups, each in one test fold and never in its own training folds",
         numbers={"groups": len(groups), "folds": len(plan)},
     )
 

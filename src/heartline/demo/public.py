@@ -1,12 +1,11 @@
-"""The documentation of the public demo (backlog T118a): the user guide and the reference pages,
-and nothing else.
+"""The documentation of the public demo (T118a): the user guide and the reference pages, and
+nothing else.
 
-`docs/` is the whole working record of the project: its worklog, its scheduling notes, the real
-export and the real transcripts, the decisions and the backlog. Those are not for a public site, so
-the public site is built from a list of pages (`PAGES`) copied into a folder of their own, with a
-home page and a sidebar that name only those pages. A link in one of them to a page that is not
-there becomes its text, and a stretch the author fenced as internal is cut out (`strip_internal`).
-The built site is then scanned for the markers of `markers.py`, which is the check that none of this
+`docs/` is the whole working record of the project, notes included. Those are not for a public
+site, so the public site is built from a list of pages (`PAGES`) copied into a folder of their own,
+with a home page and a sidebar that name only those pages. A link in one of them to a page that is
+not there becomes its text, and a stretch fenced as internal is cut out (`strip_internal`). The
+built site is then scanned for the markers of `markers.py`, which is the check that none of this
 missed anything.
 """
 
@@ -45,10 +44,12 @@ ENTRY = re.compile(r"\s*(?:[-*]|\d+\.) \[[^\]]+\]\(([^)\s]+)\)")  # a list entry
 
 INDEX = """# heartline
 
-A forensics toolkit for WakaTime-compatible heartbeat data: Hackatime, WakaTime, Wakapi and
-wakatime-cli. It reproduces each server's duration rules, rebuilds sessions, raises flags that come
-with their innocent explanations, extracts per-session features for a model, and redacts data before
-it is shared. It works on exports and local files and never calls a server with anyone's API key.
+An open-source toolkit for understanding and auditing WakaTime-compatible coding time (Hackatime,
+WakaTime, Wakapi): reproduce how each server credits time, rebuild sessions, explain gaps, compare
+people or projects, and see how much of the time was driven by an AI coding agent. It raises flags
+that come with their innocent explanations, extracts per-session features for a classifier, and
+redacts data before it is shared. It works on exports and local files and never calls a server with
+anyone's API key.
 
 This is the documentation of the demo. **New here? Start with the [user guide](guide/index.md).**
 Everything the demo shows is generated data.

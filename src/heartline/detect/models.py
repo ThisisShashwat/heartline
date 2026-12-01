@@ -30,18 +30,18 @@ LEAF_GROUPS = 5  # a leaf holds at least this many groups' worth of sessions
 SOLVER_ITERATIONS = 1000
 
 _SETUP = (
-    "a worker's own setup fixes it: the model, the plugin and the prompt decide what is reported"
+    "an agent's own setup fixes it: the model, the plugin and the prompt decide what is reported"
 )
 _TOOL = (
     "added in phase 3 and left out by T115: it says which tool sent the rows, and a person "
     "prompting the same tool looks the same; a model fitted on invented data that reads it scores "
-    "the real account's ordinary Claude Code work as more autonomous and tells the agent fleet from it "
-    "less well (docs/signals.md), so the `source_features` check reports what it would add"
+    "ordinary Claude Code work as more agent-driven and tells agent-driven sessions from it less "
+    "well, so the `source_features` check reports what it would add"
 )
 _LAUNCH = (
-    "added in phase 3 and left out by T115: per session at 900 s it counts the workers an "
-    "scheduler relaunched in a row, which is how this agent fleet launches them, and the autonomous "
-    "side of the labelled data is this agent fleet, so a model that read it would learn the agent fleet"
+    "added in phase 3 and left out by T115: per session at 900 s it counts the runs a launcher "
+    "started in a row, which says how the runs were launched and not what the session did, so a "
+    "model that read it would learn the launcher"
 )
 _RATE = (
     "added in phase 3 and read from T115: how often someone prompts is behaviour and not setup; "

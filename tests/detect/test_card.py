@@ -52,7 +52,7 @@ def test_the_card_gives_the_scores_on_real_data_and_says_what_they_are_not():
     for claim in (
         "not a false positive rate",
         "unlabelled",
-        "one account and one agent fleet",
+        "one account and one launcher",
         "is invented",
         "identify the tool",
         "not calibrated",

@@ -1,8 +1,8 @@
 """The `prompted` profile: a person working with an AI agent, one prompt at a time.
 
 **This is synthetic.** It was invented to look like someone prompting Claude Code through a working
-day and measured from nobody (a person prompting "like a human" is what the other side of this
-dataset holds; this is not one). What it assumes:
+day and measured from nobody (a real person prompting an agent is what a labelled set would hold
+on this side; this is not one). What it assumes:
 
 - The person keeps the hours of the `human` profile: the same days, and a morning, an afternoon and
   now and then an evening block, in UTC. A block is one Claude session.

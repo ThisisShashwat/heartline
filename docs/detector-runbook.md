@@ -6,7 +6,7 @@ For the day there is real data with real labels. Until then the baseline has onl
 
 A session needs a label that the person did not control and that says how the time was spent, not how the machine was set up:
 
-- **`autonomous`**: time from a worker that ran by itself. The repository's own runs are this side (`runs.jsonl` is the ground truth, one start line and one end line per run).
+- **`autonomous`**: time from an agent that ran by itself. A `runs.jsonl` is the ground truth when you keep one (one start line and one end line per run).
 - **`human-prompted`** (any name, as long as it is not `autonomous`): time from a person using an AI the way people do, collected by a setup that differs from the autonomous one in the behaviour and in nothing else (the same editor plugin, the same machine kind, the same project kinds). If the two sides differ in the plugin, the model learns the plugin.
 - **`human`**: time without an AI, from a source that did not choose the label by looking at the time.
 
@@ -66,14 +66,14 @@ The label belongs to the group, never to a session picked afterwards: a run or a
 
 ## What a score on real data means
 
-A score from the baseline, or from a model fitted on a table you made, is a probability that a session looks like the sessions labelled `autonomous` to a model that only knows those sessions. The [model card](model-card.md) has the numbers of the one real account the baseline was scored on (T116) and what they cannot show. Before quoting a share of sessions "scored as autonomous", write down:
+A score from the baseline, or from a model fitted on a table you made, is a probability that a session looks like the sessions labelled `autonomous` to a model that only knows those sessions. The [model card](model-card.md) says what a score on real sessions can and cannot show. Before quoting a share of sessions "scored as autonomous", write down:
 
 - **Who labelled the rest.** A share of unlabelled sessions is an upper bound on false alarms only if all of them are honest; a share of sessions somebody labelled human is a false positive rate, of those people.
-- **How many groups and how many accounts.** One account and one agent fleet is an anecdote about that agent fleet, whatever the share.
+- **How many groups and how many accounts.** One account and one launcher is an anecdote about that launcher, whatever the share.
 - **Which tool sent the rows.** If the two labels differ by tool, a model that reads how the rows arrived and whether an editor spoke (`--features all`) will separate them and has learned the tool. The *source features* check says how much it adds; the default set leaves them out.
 - **That the level is not calibrated.** Balanced class weights and the proportion of each label in the table move it. Read the distribution of the scores, not one cut.
 
-`scripts/real_separation.py --cohort` shows the shape of this on a real account (units scored by models fitted on a cohort the account was never part of: a table of AUCs and a table of shares and percentiles).
+Report the scores of real sessions as a distribution (the share at 0.5 or more and at 0.9 or more, and the 10th, 50th and 90th percentile for each kind of session), beside the AUC of each feature, and say which model scored them.
 
 ## What to write down for every surprise
 

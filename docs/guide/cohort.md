@@ -1,7 +1,7 @@
 # Many subjects at once
 
-Everything so far looked at one person's heartbeats. When you hold a program's worth of people, or the
-profiles of a labelled sample, the questions change: which of them should I read first, and how do
+Everything so far looked at one person's heartbeats. When you hold many people's heartbeats at once (a team,
+a class, a set of projects), or a set of labelled profiles, the questions change: which of them should I read first, and how do
 they differ? Three commands answer from the same database, and a fourth writes a folder of reports you
 can read in a browser. None of them ranks anyone: a subject that stands out or has evidence of a flag
 is a place a reviewer may look, and nothing more.

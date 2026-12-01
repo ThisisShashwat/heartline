@@ -1,4 +1,4 @@
-"""`heartline detect`: the detector baseline (docs/model-card.md, backlog T088).
+"""`heartline detect`: the agent-session classifier baseline (docs/model-card.md, T088).
 
 `evaluate` scores a model on groups it was not fitted on and prints the checks beside the numbers,
 `fit` writes a model as a JSON file, `score` gives every session of a subject the probability a
@@ -73,9 +73,9 @@ OverwriteOption = Annotated[
 ]
 
 app = make_app(
-    help="The detector baseline: evaluate it on groups it has not seen, fit it, score a subject "
-    "with a model file, or read a model file in words. It is trained on invented data: a "
-    "placeholder.",
+    help="Agent-session analytics, an experimental classifier for agent-driven sessions: "
+    "evaluate it on groups it has not seen, fit it, score a subject with a model file, or read a "
+    "model file in words. It is trained on invented data: a placeholder.",
     no_args_is_help=True,
 )
 

@@ -1,6 +1,6 @@
 # Features
 
-heartline turns a subject's heartbeats into one row of numbers per session, for a model that tells human-driven AI time from autonomous AI time. This page lists every feature, what it means exactly and what to be careful of. The features are computed in SQL over the sessions of [sessions.md](sessions.md), credited by the engines of [durations.md](durations.md), and the table is registered in `heartline.features.groups`.
+heartline turns a subject's heartbeats into one row of numbers per session, for a classifier of agent-driven sessions (an experimental one, [model-card.md](model-card.md)). This page lists every feature, what it means exactly and what to be careful of. The features are computed in SQL over the sessions of [sessions.md](sessions.md), credited by the engines of [durations.md](durations.md), and the table is registered in `heartline.features.groups`.
 
 ```bash
 heartline privacy init                                    # once: the salt that keys the pseudonyms
@@ -35,7 +35,7 @@ Each feature is `(name, version, type, definition, SQL)`. The definition below i
 | `gap_cv` | timing | DOUBLE | 1 | The sample standard deviation of the session's gaps over their mean, NULL for fewer than two gaps or when every gap is 0. |
 | `capped_gap_fraction` | timing | DOUBLE | 1 | The share of the session's gaps that are at least the Hackatime cap of 120 seconds, NULL for a session of one heartbeat. |
 | `rate_per_min` | timing | DOUBLE | 1 | The gaps per minute of wall time, so one heartbeat every 10 seconds is 6, NULL for a session that is one instant. |
-| `prompt_count` | prompt | BIGINT | 1 | The number of heartbeats in the session that carry a prompt (a prompt length above 0, a prompt folded into a neighbour counting once), where `prompt_count == 1` is fixed by construction for a agent run launched with one prompt and so separates such runs from prompted ones without saying anything about behaviour. |
+| `prompt_count` | prompt | BIGINT | 1 | The number of heartbeats in the session that carry a prompt (a prompt length above 0, a prompt folded into a neighbour counting once), where `prompt_count == 1` is fixed by construction for an agent run launched with one prompt and so separates such runs from prompted ones without saying anything about behaviour. |
 | `prompt_length_mean` | prompt | DOUBLE | 1 | The mean prompt length in characters over the session's prompt heartbeats, NULL when it has none. |
 | `prompt_length_max` | prompt | BIGINT | 1 | The longest prompt length in characters among the session's prompt heartbeats, NULL when it has none. |
 | `first_prompt_offset_s` | prompt | DOUBLE | 1 | The seconds from the session's first heartbeat to its first prompt heartbeat, NULL when it has none. |
@@ -72,7 +72,7 @@ Each feature is `(name, version, type, definition, SQL)`. The definition below i
 - **A prompt** is a heartbeat whose `ai_prompt_length` is above 0, whatever its type. In a Claude session most prompts are `file` heartbeats, because the relabel puts them on the last file entity and folds neighbours together ([claude-parser-rules.md](claude-parser-rules.md) section 11).
 - **A sum of nothing is 0** (line changes, tokens), and **a ratio of nothing is NULL**. A human editor session and an AI session that reported 0 look the same in a sum; `prompt_count` and the NULLs of the prompt features tell them apart.
 - **Not summed**: the cached input token count. Hackatime's schema has no column for it, so in observed data it would always be empty.
-- **Entity features**: a switch needs both entities known and never crosses a session. `revisit_rate` is over switches, not over heartbeats. The extension is Go's `filepath.Ext` of a `file` entity, in lower case. [decisions.md](decisions.md) has the reasons and the alternatives.
+- **Entity features**: a switch needs both entities known and never crosses a session. `revisit_rate` is over switches, not over heartbeats. The extension is Go's `filepath.Ext` of a `file` entity, in lower case. The reasons are in the definitions above.
 - **`active_hours_fraction`** replaces the "active-span fraction" the plan named and never defined: the share of the 24 clock hours with a heartbeat, which is not a rescaled `wall_s`.
 
 ## The columns that are not features
@@ -120,7 +120,7 @@ The two kinds of label are not mixed in one table: a session table from `feature
 
 ## Which features a model reads
 
-The detector baseline (`heartline.detect`, backlog T084 to T089) reads **every feature but the ones below**, which the default set leaves out because a session's value says how the run was set up or where the person lives and not how the work went. `--features all` puts them back and an ablation drops any one more by name. The table is the constant `heartline.detect.models.EXCLUDED` and a test fails when the two differ.
+The classifier baseline (`heartline.detect`, T084 to T089) reads **every feature but the ones below**, which the default set leaves out because a session's value says how the run was set up or where the person lives and not how the work went. `--features all` puts them back and an ablation drops any one more by name. The table is the constant `heartline.detect.models.EXCLUDED` and a test fails when the two differ.
 
 <!-- excluded:start -->
 | feature | why it is left out |
@@ -131,16 +131,16 @@ The detector baseline (`heartline.detect`, backlog T084 to T089) reads **every f
 | `active_hours_fraction` | time of day is a proxy for where a person lives, and a detector that keys on night hours flags students in other time zones |
 | `prompt_count` | a worker launched with one prompt has a count of 1 by construction |
 | `first_prompt_offset_s` | a worker launched with one prompt has its prompt in the first heartbeat |
-| `ai_line_changes_sum` | a worker's own setup fixes it: the model, the plugin and the prompt decide what is reported, and so the lines the AI changed |
-| `human_line_changes_sum` | a worker's own setup fixes it: the model, the plugin and the prompt decide what is reported, and so the lines a human changed |
-| `ai_input_tokens_sum` | a worker's own setup fixes it: the model, the plugin and the prompt decide what is reported, and so the input tokens |
-| `ai_output_tokens_sum` | a worker's own setup fixes it: the model, the plugin and the prompt decide what is reported, and so the output tokens |
-| `lag_min_s` | added in phase 3 and left out by T115: it says which tool sent the rows, and a person prompting the same tool looks the same; a model fitted on invented data that reads it scores the real account's ordinary Claude Code work as more autonomous and tells the agent fleet from it less well (docs/signals.md), so the `source_features` check reports what it would add |
-| `lag_median_s` | added in phase 3 and left out by T115: it says which tool sent the rows, and a person prompting the same tool looks the same; a model fitted on invented data that reads it scores the real account's ordinary Claude Code work as more autonomous and tells the agent fleet from it less well (docs/signals.md), so the `source_features` check reports what it would add |
-| `live_heartbeat_share` | added in phase 3 and left out by T115: it says which tool sent the rows, and a person prompting the same tool looks the same; a model fitted on invented data that reads it scores the real account's ordinary Claude Code work as more autonomous and tells the agent fleet from it less well (docs/signals.md), so the `source_features` check reports what it would add |
-| `live_prompt_share` | added in phase 3 and left out by T115: it says which tool sent the rows, and a person prompting the same tool looks the same; a model fitted on invented data that reads it scores the real account's ordinary Claude Code work as more autonomous and tells the agent fleet from it less well (docs/signals.md), so the `source_features` check reports what it would add |
-| `editor_field_share` | added in phase 3 and left out by T115: it says which tool sent the rows, and a person prompting the same tool looks the same; a model fitted on invented data that reads it scores the real account's ordinary Claude Code work as more autonomous and tells the agent fleet from it less well (docs/signals.md), so the `source_features` check reports what it would add |
-| `agent_sessions` | added in phase 3 and left out by T115: per session at 900 s it counts the workers an scheduler relaunched in a row, which is how this agent fleet launches them, and the autonomous side of the labelled data is this agent fleet, so a model that read it would learn the agent fleet |
+| `ai_line_changes_sum` | an agent's own setup fixes it: the model, the plugin and the prompt decide what is reported, and so the lines the AI changed |
+| `human_line_changes_sum` | an agent's own setup fixes it: the model, the plugin and the prompt decide what is reported, and so the lines a human changed |
+| `ai_input_tokens_sum` | an agent's own setup fixes it: the model, the plugin and the prompt decide what is reported, and so the input tokens |
+| `ai_output_tokens_sum` | an agent's own setup fixes it: the model, the plugin and the prompt decide what is reported, and so the output tokens |
+| `lag_min_s` | added in phase 3 and left out by T115: it says which tool sent the rows, and a person prompting the same tool looks the same; a model fitted on invented data that reads it scores ordinary Claude Code work as more agent-driven and tells agent-driven sessions from it less well, so the `source_features` check reports what it would add |
+| `lag_median_s` | added in phase 3 and left out by T115: it says which tool sent the rows, and a person prompting the same tool looks the same; a model fitted on invented data that reads it scores ordinary Claude Code work as more agent-driven and tells agent-driven sessions from it less well, so the `source_features` check reports what it would add |
+| `live_heartbeat_share` | added in phase 3 and left out by T115: it says which tool sent the rows, and a person prompting the same tool looks the same; a model fitted on invented data that reads it scores ordinary Claude Code work as more agent-driven and tells agent-driven sessions from it less well, so the `source_features` check reports what it would add |
+| `live_prompt_share` | added in phase 3 and left out by T115: it says which tool sent the rows, and a person prompting the same tool looks the same; a model fitted on invented data that reads it scores ordinary Claude Code work as more agent-driven and tells agent-driven sessions from it less well, so the `source_features` check reports what it would add |
+| `editor_field_share` | added in phase 3 and left out by T115: it says which tool sent the rows, and a person prompting the same tool looks the same; a model fitted on invented data that reads it scores ordinary Claude Code work as more agent-driven and tells agent-driven sessions from it less well, so the `source_features` check reports what it would add |
+| `agent_sessions` | added in phase 3 and left out by T115: per session at 900 s it counts the runs a launcher started in a row, which says how the runs were launched and not what the session did, so a model that read it would learn the launcher |
 <!-- excluded:end -->
 
 Phase 3 added eight features (five source features and three about prompts per Claude session) and T115 decided each: it is in the table above, with the reason it is left out, or in this one, with the reason it is read, and never in both. The default set reads these two of them:
@@ -157,4 +157,4 @@ A model is a JSON file read without scikit-learn, and a missing feature is never
 ## What is not verified
 
 - Every definition is checked on sessions worked out by hand, not on real data. A real Hackatime export of a run window would show whether the prompt features see what the transcripts say they should (backlog T034b).
-- The 900 s session threshold is a decision, not a measurement ([decisions.md](decisions.md)).
+- The 900 s session threshold is a decision, not a measurement ([sessions.md](sessions.md)).

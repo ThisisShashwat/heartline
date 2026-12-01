@@ -1,7 +1,7 @@
 # The cohort table
 
-When you hold many subjects (the people in a program, or the profiles of a labelled sample), a
-reviewer asks which of them to look at first and a model builder asks how they differ. The cohort
+When you hold many subjects (the people of a team or a class, or a set of labelled profiles), a
+reader asks which of them to look at first and a model builder asks how they differ. The cohort
 table answers with **one row per subject**: how much of it there is, what each engine credits for
 it, how its sessions look (the median and the 90th percentile of every feature) and where each flag
 found evidence. It is the per-subject builders side by side and nothing else: every value equals
@@ -347,8 +347,8 @@ them, 20 subjects of 500,000 took 47 and 115 s.
   session. A session counts once however many pieces of evidence it has.
 - **The seconds a flag's sessions cover are Hackatime's**, the credit inside those sessions
   (`sessions.metrics.session_credit`, the same number `heartline sessions` shows). Hackatime is the
-  engine whose hours are paid in the program heartline was built for; the other two engines'
-  totals are in their own columns.
+  engine of the server heartline reads most often; the other two engines' totals are in their
+  own columns.
 - **`--limit` counts subjects and `--out` belongs to `table`.** The listing of `table` and `flags`
   can be cut to the first N subjects (the ones with evidence, for `flags`), and says how many are
   left; `--json` and `--out` always hold all of them. Only the table has a file writer, so

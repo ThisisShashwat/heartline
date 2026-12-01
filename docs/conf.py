@@ -12,7 +12,7 @@ page and holds the table of contents; `README.md` is the same list in reading or
 from heartline import __version__
 
 project = "heartline"
-author = "The author"
+author = "heartline contributors"
 release = __version__
 
 extensions = ["myst_parser"]

@@ -1,4 +1,4 @@
-"""Grouped folds (T084): a group is on one side of every fold, every evaluation set has every label,
+"""Grouped folds (T084): a group is on one side of every fold, every training fold has every label,
 and the same groups give the same folds whatever order they come in.
 
 The golden is worked out by hand, label by label, largest group first, each to the fold with the

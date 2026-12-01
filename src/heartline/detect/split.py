@@ -8,7 +8,7 @@ The folds are stratified by label and deterministic. A label's groups are dealt 
 each to the fold that holds the fewest groups of that label so far, then the fewest sessions, then
 the lowest number, with a hash of the seed and the group's name breaking ties between groups of one
 size. So the same groups, sizes and seed give the same folds whatever order they come in, and every
-label has groups in at least two folds: every evaluation set has every label.
+label has groups in at least two folds: every training fold has every label.
 """
 
 import hashlib

@@ -1,19 +1,23 @@
 # heartline
 
-Forensics toolkit for WakaTime-compatible heartbeat data (Hackatime, WakaTime, Wakapi, wakatime-cli).
+An open-source toolkit for understanding and auditing WakaTime-compatible coding time (Hackatime,
+WakaTime, Wakapi): reproduce how each server credits time, rebuild sessions, explain gaps, compare
+people or projects, and see how much of the time was driven by an AI coding agent.
 
-It imports exports, reproduces the duration rules of Hackatime, WakaTime and Wakapi (each labelled
-with how sure we are of it), reconstructs sessions, raises explainable flags and extracts
-per-session features. It writes a reviewer's report (one HTML file, no script, with a redacted
-mode that can be sent), compares many subjects side by side, and has a baseline detector that
-is trained on invented data and is a placeholder. It works on files you already have: it never
-calls Hackatime or WakaTime with anyone's API key. A flag is evidence with the innocent
+It imports exports and wakatime-cli queues, reproduces the duration rules of Hackatime, WakaTime and
+Wakapi (each labelled with how sure we are of it), reconstructs sessions, raises explainable flags
+and extracts per-session features. It writes a report (one HTML file, no script, with a redacted
+mode that can be shared), compares many subjects side by side, and has an experimental classifier
+for agent-driven sessions that is trained on synthetic data. It works on files you already have: it
+never calls Hackatime or WakaTime with anyone's API key. A flag is a pattern with innocent
 explanations beside it, never a verdict.
 
-Status: alpha, not released. Nothing has been published to PyPI. One real Hackatime export has
-been checked ([docs/export-check.md](docs/export-check.md)); the rest is synthetic. Fourteen
-flags look for signs that nobody was attending, or say which tool sent the heartbeats; what they show
-and what they cannot is in [docs/phase3.md](docs/phase3.md) ("Phase 3 is done").
+Status: alpha, not released. Nothing has been published to PyPI. The test data is synthetic. Fourteen
+flags point at patterns in the heartbeats (sessions that never pause, heartbeats only an agent's tools
+send, round-the-clock days) and say which tool sent them; what they show and what they cannot is in
+[docs/flags.md](docs/flags.md).
+
+heartline was built with Claude Code; the commits carry its `Co-Authored-By` trailer.
 
 ## See it first
 
@@ -34,7 +38,7 @@ uv run heartline flags --db demo.duckdb
 ```
 
 `synth` writes a file that says it is synthetic, and `import` stores it as such. Real exports are
-imported the same way and must never be committed. The dashboard needs a build first:
+imported the same way and should not be committed anywhere. The dashboard needs a build first:
 
 ```bash
 npm --prefix web ci

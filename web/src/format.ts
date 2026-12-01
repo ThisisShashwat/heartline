@@ -16,7 +16,7 @@ export function formatDuration(seconds: number): string {
   return `${s}s`;
 }
 
-/** Seconds as hours with two decimals, the unit hours are paid in. */
+/** Seconds as hours with two decimals, the unit coding time is reported in. */
 export function formatHours(seconds: number): string {
   return `${(seconds / 3600).toFixed(2)} h`;
 }

@@ -1,5 +1,5 @@
-"""The detector baseline: a labelled table of sessions, grouped folds, models, an evaluation
-(backlog T084 to T089, docs/model-card.md).
+"""The agent-session classifier baseline: a labelled table of sessions, grouped folds, models, an
+evaluation (T084 to T089, docs/model-card.md). An experimental classifier trained on synthetic data.
 
 It needs scikit-learn, which is the optional extra `detect`: `pip install 'heartline[detect]'`, or
 `uv sync --extra detect`. The rest of heartline does not, so it is imported only by the command

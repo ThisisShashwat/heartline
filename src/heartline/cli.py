@@ -89,7 +89,10 @@ def main(
         bool, typer.Option("--json", help="Print JSON, for every command that can.")
     ] = False,
 ) -> None:
-    """Forensics toolkit for WakaTime-compatible heartbeat data.
+    """Understand and audit WakaTime-compatible coding time (Hackatime, WakaTime, Wakapi).
+
+    Reproduce how each server credits time, rebuild sessions, explain gaps, compare people or
+    projects, and see how much of the time was driven by an AI coding agent.
 
     The four options before the command name are defaults for every command that has the same
     option, and the option after the command name wins over them. A command that has no use for
