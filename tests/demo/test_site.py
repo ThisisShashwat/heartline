@@ -15,6 +15,7 @@ from typer.testing import CliRunner
 
 from demo.internal import internal_stems
 from heartline.cli import app
+from heartline.demo.links import broken_links
 from heartline.demo.markers import MARKERS, scan_folder
 from heartline.demo.site import (
     MARKER,
@@ -82,13 +83,27 @@ def test_a_relative_folder_is_built_into_where_it_says_and_not_beside_the_front_
     monkeypatch.setattr(site, "write_snapshot", lambda db, target: given.update(snapshot=target))
     monkeypatch.setattr(site, "write_sample", lambda db, out: given.update(sample=out))
     monkeypatch.setattr(site, "build_docs", lambda target, cache: given.update(docs=target))
+    monkeypatch.setattr(site, "check_links", lambda out: given.update(links=out))
     home = build_site(Path("build") / "demo")
     folder = (tmp_path / "build" / "demo").resolve()
     assert home == folder / "index.html"
     assert given["dashboard"] == given["snapshot"] == folder / "dashboard"
     assert given["sample"] == folder
+    assert given["links"] == folder
     assert all(Path(path).is_absolute() for path in given.values())
     assert (folder / MARKER).is_file()
+
+
+def test_a_build_whose_home_page_links_to_nothing_fails_and_says_which_link(tmp_path, monkeypatch):
+    """With the parts replaced by nothing, the home page's links lead nowhere."""
+    from heartline.demo import site
+
+    monkeypatch.setattr(site, "build_database", lambda db, work: None)
+    for part in ("build_dashboard", "write_snapshot", "write_sample", "build_docs"):
+        monkeypatch.setattr(site, part, lambda *args: None)
+    with pytest.raises(ValueError, match="8 broken link") as raised:
+        build_site(tmp_path / "demo")
+    assert "index.html: report.html is not in the folder" in str(raised.value)
 
 
 def test_the_commands_are_listed():
@@ -131,14 +146,21 @@ def test_the_public_home_page_says_the_documentation_is_the_guide_and_the_refere
     assert "the design" not in home_page(public=True)
 
 
-def test_the_home_page_links_three_files_beside_it_and_says_the_data_is_synthetic():
+def test_the_home_page_links_the_three_parts_and_five_pages_of_the_guide_and_says_what_it_is():
     page = home_page()
     assert re.findall(r'href="([^"]+)"', page) == [
         "dashboard/index.html",
         "report.html",
         "docs/index.html",
+        "docs/guide/index.html",
+        "docs/guide/install.html",
+        "docs/guide/durations.html",
+        "docs/guide/flags.html",
+        "docs/guide/privacy.html",
     ]
     assert "synthetic" in page
+    assert "open-source toolkit for understanding and auditing" in page
+    assert "uv run heartline synth" in page
     assert "http" not in page
 
 
@@ -246,6 +268,14 @@ def test_every_link_of_the_public_pages_goes_to_a_file_of_the_folder(public_site
             if parts.scheme in {"http", "https"} or target.startswith("#") or not target:
                 continue
             assert (base / unquote(parts.path)).exists(), f"{name}: {target} ({attribute})"
+
+
+@pytest.mark.slow
+def test_every_link_of_every_page_of_the_public_build_resolves(public_site):
+    """The whole folder, not four pages: each `href` and `src` of every page leads to a file of the
+    folder, a fragment to an element of its page, and nothing is fetched from outside."""
+    assert len(list(public_site.rglob("*.html"))) > 15
+    assert broken_links(public_site) == []
 
 
 @pytest.fixture(scope="module")

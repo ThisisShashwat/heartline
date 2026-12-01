@@ -24,18 +24,23 @@ test("the home page says the data is synthetic and links the dashboard, the repo
   await expect(page.getByRole("heading", { name: "heartline demo", level: 1 })).toBeVisible();
   await expect(page.getByText(BANNER)).toBeVisible();
   const links = await page.locator("main a").evaluateAll((all) => all.map((a) => a.getAttribute("href")));
-  expect(links).toEqual(["dashboard/index.html", "report.html", "docs/index.html"]);
+  expect(links.slice(0, 3)).toEqual(["dashboard/index.html", "report.html", "docs/index.html"]);
+  expect(links.slice(3).every((href) => href?.startsWith("docs/guide/"))).toBe(true);
+  await expect(page.getByRole("heading", { name: "A two-minute tour", level: 2 })).toBeVisible();
   expect(fromDisk(urls)).toEqual([]);
 });
 
-test("the documentation opens from its home page to another page and back", async ({ page }) => {
+test("the documentation opens from its home page to the user guide and its install page", async ({
+  page,
+}) => {
   const urls = watchRequests(page);
   await page.goto(at("index.html"));
   await page.getByRole("link", { name: "The documentation" }).click();
   await expect(page.getByRole("heading", { name: "heartline", level: 1 })).toBeVisible();
-  await page.getByRole("link", { name: "The static demo" }).first().click();
-  await expect(page.getByRole("heading", { name: "The static demo", level: 1 })).toBeVisible();
-  await expect(page.getByText("synthetic data", { exact: false }).first()).toBeVisible();
+  await page.getByRole("link", { name: "User guide", exact: true }).first().click();
+  await expect(page.getByRole("heading", { name: "User guide", level: 1 })).toBeVisible();
+  await page.getByRole("link", { name: "Install", exact: true }).first().click();
+  await expect(page.getByRole("heading", { name: "Install", level: 1 })).toBeVisible();
   expect(fromDisk(urls)).toEqual([]);
 });
 
