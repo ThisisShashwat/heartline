@@ -27,6 +27,10 @@ KINDS = {"property", "exhaustive", "example", "gap"}
 # Modules the finder reports that do not read what somebody else wrote, and why.
 NOT_ENTRY_POINTS = {
     "heartline.store.migrate": "reads the package's own SQL migrations",
+    # the demo build (T118a) runs from a checkout: it reads the repository's own pages and the
+    # folder it has just written, which is what it scans, and no file that somebody else wrote
+    "heartline.demo.public": "reads the repository's own documentation pages",
+    "heartline.demo.markers": "reads the folder that the demo build has just written",
 }
 
 
