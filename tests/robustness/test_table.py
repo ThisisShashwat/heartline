@@ -31,6 +31,7 @@ NOT_ENTRY_POINTS = {
     # folder it has just written, which is what it scans, and no file that somebody else wrote
     "heartline.demo.public": "reads the repository's own documentation pages",
     "heartline.demo.markers": "reads the folder that the demo build has just written",
+    "heartline.demo.links": "reads the folder that the demo build has just written",
 }
 
 
