@@ -64,6 +64,11 @@ FILES = {
 
 # What a `bash` block may contain, and why it is not run here.
 MANUAL = {
+    "git clone https://github.com/thisisshashwat/heartline": (
+        "fetches the repository (an address the author has still to make real); the tests run in "
+        "a checkout"
+    ),
+    "cd heartline": "enters that checkout",
     "uv sync": "creates this checkout's environment, which the tests already run in",
     "npm --prefix web ci": "installs the dashboard's packages; CI and the browser tests do it",
     "npm --prefix web run build": "run by the `built_frontend` fixture before any wheel test",
