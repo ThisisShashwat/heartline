@@ -21,7 +21,11 @@ NOTICE = Banner(
     "Demo data, synthetic.",
     ("This is a sample report of a subject made by heartline synth. It is not a person's time.",),
 )
-BACK = f'<p class="demo-back"><a href="{HOME}">Back to the demo\'s home page</a></p>\n'
+# The report's own policy allows inline style; the padding lines the link up with the report's text.
+BACK = (
+    f'<p class="demo-back" style="margin: 0; padding: 0.75rem 20px 0">'
+    f'<a href="{HOME}">Back to the demo\'s home page</a></p>\n'
+)
 PAGE = '<div class="page">'
 
 

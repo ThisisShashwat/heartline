@@ -85,7 +85,7 @@ the sessions with their flags and features. Try <code>autonomous-1</code> and th
 <p>What a reviewer reads for one subject: the hours under each engine and why they differ, the
 flags with their evidence, and what the report cannot tell you. One file, no script.</p></li>
 <li><strong><a href="{docs}/index.html">The documentation</a></strong>
-<p>{about_docs}. Start with <a href="{docs}/guide/index.html">the user guide</a>, or go to
+<p>Read {about_docs}. Start with <a href="{docs}/guide/index.html">the user guide</a>, or go to
 <a href="{docs}/guide/install.html">install</a>,
 <a href="{docs}/guide/durations.html">what the engines credit</a>,
 <a href="{docs}/guide/flags.html">flags</a> or
