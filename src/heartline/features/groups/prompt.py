@@ -41,7 +41,7 @@ FEATURES = check_unique(
             "BIGINT",
             "The number of heartbeats in the session that carry a prompt (a prompt length above "
             "0, a prompt folded into a neighbour counting once), where `prompt_count == 1` is "
-            "fixed by construction for a agent run launched with one prompt and so separates "
+            "fixed by construction for an agent run launched with one prompt and so separates "
             "such runs from prompted ones without saying anything about behaviour.",
             f"count(*) FILTER (WHERE {PROMPT})",
         ),

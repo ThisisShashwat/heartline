@@ -49,9 +49,7 @@ web/playwright-report/
 # The built documentation site (uv run sphinx-build -W --keep-going -b html docs site)
 site/
 
-# Worker temp files (scripts/agent.sh points TMP/TEMP here so nothing lands on C:)
+# Scratch folders for temporary files, and the coverage files of parallel test processes
 .tmp/
 .coverage.*
-
-# The part of the old .tmp/ that could not move to E: (a duplicate; see the worklog, 2026-11-30)
 .tmp-leftover/

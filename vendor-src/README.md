@@ -1,8 +1,8 @@
 # vendor-src
 
-Verbatim upstream source, pinned, for workers to read and port from. Workers cannot fetch it themselves: `curl` is refused by the headless harness even when allowlisted (runs 002 to 004), and WebFetch only returns a paraphrase. The scheduler fetched these files on 2026-11-18 with `curl -sL` from raw.githubusercontent.com.
+Verbatim upstream source, pinned, for reading and porting from. A summary of a file (a web page's paraphrase, say) is not a source to port from, so the files are copied byte for byte. They were fetched on 2026-11-18 with `curl -sL` from raw.githubusercontent.com.
 
-Do not edit anything here. To get another file, add it to the worklog under "Open requests for the scheduler", with repo, commit and path.
+Do not edit anything here. To add another file, fetch it from the pinned commit and give it a row below.
 
 | Folder | Upstream | Pin | License |
 |---|---|---|---|

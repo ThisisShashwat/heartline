@@ -28,29 +28,22 @@ real Hackatime export, which found and fixed four defects (see Import and Runs b
   version). Flags can ask for `local_time` (`Flag.local_time`).
 - A time shift (`subject_relation(shift_s)`) moves `created_at` with `time`, and the leakage guard
   allows `created_at` only as a lag and `ai_session` only counted.
-- `docs/signals.md`: what the real export says about each signal, aggregates only. The defaults
-  were read from the project `heartline` and are said to be.
-- Validation on the real account (milestone 16, run 038): `store.subject_copy.copy_rows` copies the
-  rows that satisfy any condition into a subject (`copy_project` is its project case), and three
-  scripts, `scripts/real_sets.py` (four comparison sets: `heartline`, and the rest by tool), `real_rates.py`
-  (how often each flag fires on each) and `real_separation.py` (the AUC of each feature, with a
-  bootstrap interval, against the control that holds the tool constant). No flag's default or role
-  changed: the rule of docs/phase3.md section 4 left every evidence flag where it was.
+- Comparison sets on real data: `store.subject_copy.copy_rows` copies the rows that satisfy any
+  condition into a subject (`copy_project` is its project case), so a set of one tool's rows can be
+  compared with the rest. No flag's default or role changed.
 - `heartline synth`: an agent's heartbeats (the `autonomous` profile and the agent's rows of the
   `prompted` one) are stored at least a minute after their time, median about two minutes, as the
   Claude Code plugin's sync does; an editor's rows stay one second late. Nothing else a profile writes
   moved (`synth/source.py`, docs/synthetic.md "When each heartbeat is stored").
-- The detector's choice among the phase 3 features (T115, run 039): the default set now reads
+- The classifier's choice among the newer features (T115): the default set now reads
   `prompts_per_credited_hour` and `prompts_per_agent_session` (25 features) and leaves out the five
   source features and `agent_sessions`, each with its reason in `detect.models.EXCLUDED` or `READ`
   (and docs/features.md). Reading the source features made a model fitted on the invented cohort
-  worse at telling the agent fleet from the account's other Claude Code work (docs/signals.md "The
-  detector on real sessions"). A seventh check, `source_features`, reports what they would add to any
-  table. The model card has a table of the score with and without each group; its numbers did not
-  move (the cohort is separated perfectly by any set). `scripts/real_separation.py --cohort` scores
-  the real units with models fitted on a synthetic cohort: one AUC row per model, and (T116) a table
-  of the share of each kind of unit scored as autonomous. The model card has "What a score on real
-  data means" and the runbook the same advice for a user's own table.
+  worse at telling agent-driven sessions from ordinary Claude Code work. A seventh check,
+  `source_features`, reports what they would add to any table. The model card has a table of the
+  score with and without each group; its numbers did not move (the cohort is separated perfectly by
+  any set), and "What a score on real data means"; the runbook has the same advice for a user's own
+  table.
 - The report's flags in two groups (T117): "Signs that nobody was attending" (the `evidence` flags) and
   "What produced these heartbeats" (the `context` flags). Every flag has a `unit` (a heartbeat, a
   session, a Claude session or a day) and a `look_next` sentence that names a column or a view and
@@ -63,9 +56,9 @@ real Hackatime export, which found and fixed four defects (see Import and Runs b
   documentation is the user guide and four reference pages (`cli`, `formats`, `schemas`, `model-card`),
   built from a list of pages with links to other pages made into words and stretches fenced as internal
   cut out, and the build fails, naming the file and the kind of marker, if any file of the folder holds
-  the author's name, a home folder, the organisation, the run log's name, the scheduler or a real
-  account's figures (`heartline.demo.markers`, docs/demo.md "The public build"). The dashboard's runs
-  view no longer names the repository's run log. The Pages workflow builds the public copy.
+  personal or internal text (`heartline.demo.markers`, docs/demo.md "The public build"). The
+  dashboard's runs view no longer names a particular run log. The Pages workflow builds the public
+  copy.
 - The cohort page and the dashboard group flags like the report (T118). `heartline cohort flags`
   prints each flag's `role` and gives the innocent explanations in the two groups, each flag with the
   unit it counts in; the index of a folder of reports (`report --all`) groups its flags the same way;
@@ -116,32 +109,30 @@ real Hackatime export, which found and fixed four defects (see Import and Runs b
 
 ### Runs
 
-- A run with no end event (a worker killed before `scripts/agent.sh` wrote its end line) is shown as
+- A run with no end event (a session killed before its end line was written) is shown as
   `incomplete` and is never dropped. `heartline runs load --transcripts DIR` takes its end from the last
   line of the transcript that started with it, stores where each end came from (`runs.end_source`, a new
   migration), and `runs`, `runs validate` and `/api/runs` say so. Without a transcript the window runs to
   the next run's start, and the output says that too. The status word `no end` is now `incomplete`.
 - A run keeps its first start event and its first end event. A later one is ignored, and `runs load`
   and `runs validate` warn about it, naming the run (the count is stored in `runs.repeats`, a new
-  migration). `runs.jsonl` has one: a second end line (exit 127, no session) for a run that
-  already had its real end.
+  migration). A real log had one: a second end line (exit 127, no session) for a run that already had
+  its real end.
 - An empty `session_id` in an end line (a run killed by SIGTERM) is no session id.
 - `heartline transcripts predict --os windows` stores a `file` entity with forward slashes, as a real
   Hackatime export does, and `--sync-times-from SUBJECT` takes the syncs of the rewrite from the
   `created_at` of an observed subject. Together they made the prediction match a real export:
-  Hackatime credit within 0.16 percent over 30 runs and precision and recall of 0.91 at 10 s
-  (docs/export-check.md).
+  Hackatime credit within 0.16 percent over 30 runs and precision and recall of 0.91 at 10 s.
 
 ### Import
 
 - **A source row id is part of the dedupe key** (a new migration re-keys the stored rows that have
   one). A real Hackatime export writes `time` in whole seconds, so two server rows of one second that
-  differ only by `id` were merged (764 of N rows in the first real export). A fresh import now
-  reads and inserts all of them. A row with an id never equals one with none, so the same heartbeat
+  differ only by `id` were merged (764 rows of a first real export of over a hundred thousand). A fresh
+  import now reads and inserts all of them. A row with an id never equals one with none, so the same heartbeat
   seen through an export and a wakatime-cli queue is stored twice.
 - A real export of one account was imported with no reject and no unknown key, and its own
-  `total_duration_seconds` is within 10 s of the engine's total (docs/export-check.md,
-  docs/formats.md).
+  `total_duration_seconds` is within 10 s of the engine's total (docs/formats.md).
 
 - `heartline import` reads heartline's own export: the `.json` or `.parquet` file of `heartline privacy
   export`, raw or redacted, as the format `heartline-export`. A Parquet file is found by its first bytes
@@ -277,15 +268,15 @@ for).**
 
 ### Privacy
 
-- The leak scan no longer refuses a real account's harmless names. Found on the author's own export
-  (docs/export-check.md section 6): a file or library name made only of parts of the words the
+- The leak scan no longer refuses a real account's harmless names. Found on a real export: a file
+  or library name made only of parts of the words the
   export keeps (a file called `claude` beside the editor `claude-code`, a library called `time` beside
   `wakatime`, a folder called `drive` beside the redaction's own `~drive`), a name that is all digits
   and the source row id (no export holds it) are not looked for. Project, branch, machine, session and
   subject names and the computer's own names are looked for as before, and a project name inside an
-  editor or a branch name in a user agent is still refused. `privacy export` of the author's project
-  `heartline` (N heartbeats) now passes; the whole account is still refused on 6 project names that are
-  also ordinary words (backlog T097b). The blind spot that comes with it is in docs/privacy.md.
+  editor or a branch name in a user agent is still refused. `privacy export` of one project of that
+  account now passes; the whole account is still refused on 6 project names that are also ordinary
+  words. The blind spot that comes with it is in docs/privacy.md.
 
 ### Dashboard
 
@@ -342,7 +333,7 @@ for).**
   answer about one project (`--json` prints `heartline.subjects-copy/1`). The source is not changed,
   the rows keep every column but `seq` (new, in the source's order), the dedupe key (the one an import
   into the target makes) and the import, and running it again adds nothing. Before, the same needed
-  hand-written SQL (run 032). `docs/cli.md` "One project at a time" says what the copy's credit is
+  hand-written SQL. `docs/cli.md` "One project at a time" says what the copy's credit is
   (Hackatime's grouped credit of the project, a test holds that) and that `cohort` counts a copy as a
   subject.
 
@@ -422,7 +413,7 @@ against real data, the page it points to says so.
 ### Known limits
 
 - No real Hackatime export, WakaTime dump or transcript had been used when 0.1.0 was written: every
-  fixture is synthetic. Phase 2 ran one real Hackatime export (the author's own account, aggregates
-  in `docs/export-check.md`); no WakaTime dump or API listing has been. `docs/architecture.md`
-  section 11 lists what is unverified and what would settle it.
+  fixture is synthetic. A later version ran one real Hackatime export (aggregates only); no WakaTime
+  dump or API listing has been. `docs/architecture.md` section 11 lists what is unverified and what
+  would settle it.
 - The license is not chosen, so the package carries none.

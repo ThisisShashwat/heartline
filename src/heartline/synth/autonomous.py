@@ -1,7 +1,7 @@
 """The `autonomous` profile: an agent working a tool loop, day and night, with nobody there.
 
 **This is synthetic.** It was invented to look like a Claude Code session left to run and measured
-from nothing (a real autonomous run is what `runs.jsonl` labels; this is not one). What it
+from nothing (a real autonomous run is what a `runs.jsonl` labels; this is not one). What it
 assumes:
 
 - Runs of 2 to 5 hours, one after another, each starting a median 25 minutes after the one before

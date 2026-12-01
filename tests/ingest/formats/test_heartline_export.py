@@ -20,7 +20,7 @@ from heartline.model.heartbeat import Heartbeat
 from heartline.privacy.export import REPORT_SUFFIX, Redaction
 from ingest.exports import SALT, stored_export, stored_rows, write_parquet
 
-# The first row of `heartline privacy export` on a generated `prompted` subject (run 019), with
+# The first row of `heartline privacy export` on a generated `prompted` subject, with
 # the file's own key order. Every value here is synthetic.
 ROW = {
     "seq": 1,

@@ -1,7 +1,7 @@
 -- Give the stored rows that have a `source_row_id` the dedupe key the importer now computes: the
 -- row's id as a last part of the key (store/sql/insert_new.sql). A real Hackatime export cuts `time`
 -- to whole seconds, so two heartbeats of one second with equal fields are two server rows that
--- differ only by their ids, and the old key merged them (764 of 109,790 rows in the first real
+-- differ only by their ids, and the old key merged them (764 rows of a first real
 -- export). A row with no id keeps the key it had, so only the rows that have an id are touched.
 -- The parts are `KEY_COLUMNS` in store/insert.py, in order, which a test holds this file to.
 

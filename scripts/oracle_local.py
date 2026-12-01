@@ -2,7 +2,7 @@
 
     uv run --isolated --no-project --with pgserver --with tzdata python scripts/oracle_local.py
 
-`pgserver` is a wheel that carries a Postgres server (16.2 when this was written, run 018). The data
+`pgserver` is a wheel that carries a Postgres server (16.2 when this was written). The data
 directory is a new temporary folder and the server stops when the tests end. The wheel's Postgres
 ships no time zone database, so the files of the `tzdata` wheel are copied into the throwaway
 environment's copy of it (Postgres reads TZif files from share/postgresql/timezone); without them

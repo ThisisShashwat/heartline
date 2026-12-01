@@ -26,11 +26,10 @@ answer.
    relative links (`docs/guide/index.md`, ...) are dead there. Make them absolute once the address is
    known (`tests/test_packaging.py` checks only that the README is the long description).
 4. **The name.** Nobody has checked that `heartline` is free on PyPI, or that it should be the name.
-5. **Whether to release before real data.** Every fixture is synthetic. One real Hackatime export (the
-   author's own account) has been checked, aggregates only ([export-check.md](export-check.md)),
-   and no WakaTime dump, API listing or other account has; `docs/architecture.md` section 11 lists what
-   each would settle. The flags' default thresholds are judgement, and the detector is trained on invented
-   data ([model-card.md](model-card.md)). Say so in the release notes, or wait.
+5. **Whether to release before real data.** Every fixture is synthetic. One real Hackatime export (one
+   account) has been checked, aggregates only, and no WakaTime dump, API listing or other account has;
+   `docs/architecture.md` section 11 lists what each would settle. The flags' default thresholds are
+   judgement, and the classifier is trained on invented data ([model-card.md](model-card.md)). Say so in the release notes, or wait.
 6. **Which documentation pages go on a public site**, if the demo is published: see "The demo site"
    below. The internal logs name the author's machine.
 
@@ -73,7 +72,7 @@ uv run --isolated --no-project --with dist/heartline-0.1.0-py3-none-any.whl hear
 
 ### The commands
 
-The suite runs in parallel and has two Hypothesis profiles (T096, run 028). Which command to use:
+The suite runs in parallel and has two Hypothesis profiles (T096). Which command to use:
 
 | Command | Examples a property | Processes | For |
 | --- | --- | --- | --- |
@@ -123,7 +122,7 @@ The suite runs in parallel and has two Hypothesis profiles (T096, run 028). Whic
 - **The machine decides the clock.** Timings here swing by a factor of 2 or more with whatever else the
   machine is doing (Windows Defender, drivers): a fixed pure Python loop of 30 million additions took
   6.9 s in the quiet hours of run 028 and 16 s in the slow ones. Compare two runs only with that loop
-  timed beside them, before and after. **The loop alone is not enough** (run 029): it read 7.1 and
+  timed beside them, before and after. **The loop alone is not enough**: it read 7.1 and
   6.1 s around a suite that took 1,298 s, where run 028's took 1,081 s with the loop at 6.6 and
   6.8 s, because a test run is two processes and file work, which the loop does not measure. Use
   `uv run python scripts/clock_probe.py` (the loop, small files and DuckDB files, each alone and two
@@ -164,11 +163,11 @@ A static site over synthetic data: the dashboard, a sample report and the docume
   needs `npm --prefix web install` and the default `uv sync` groups). Open `build/demo/index.html` from disk,
   or serve the folder with any static server. `uv run heartline demo build --out DIR` builds elsewhere; it
   refuses a folder that holds anything but an earlier build.
-- **Build the copy for a public site:** `uv run heartline demo build --public --out DIR` (T118a). Its
+- **Build the copy for a public site:** `uv run heartline demo build --public --out DIR`. Its
   documentation is the user guide and the reference pages only, and the build fails, naming the file and
-  the kind of marker, if any file of the folder holds the author's name, a home folder, "The team", the
-  run log's name, the scheduler or a real account's figures (docs/demo.md "The public build"). The full
-  build's `docs/` is the repository's working record, so **never publish the full build**.
+  the kind of marker, if any file of the folder holds personal or internal text (docs/demo.md "The public
+  build"). The full build's `docs/` is the repository's working notes, so **publish the public build, not
+  the full one**.
 - **Test it:** `uv run pytest tests/demo/test_site.py -m slow -n0` builds it into a temporary folder and opens
   every page in Chromium from `file://` with no server (`web/e2e/demo.spec.ts`, `site.spec.ts` and
   `a11y.static.spec.ts`, the Playwright project `static`; `HEARTLINE_DEMO_DIR` names the folder when you run them by hand with
@@ -179,13 +178,11 @@ A static site over synthetic data: the dashboard, a sample report and the docume
   (`upload-pages-artifact@v5`, `deploy-pages@v5`) came from search results on 2026-11-30 and should be
   checked against their release pages, and the first run needs reading like CI's. The site is at
   `https://<user>.github.io/<repository>/`; every link in it is relative, so the sub-path works.
-- **The workflow builds the public copy** (`demo build --public`, T118a). The demo's data is synthetic, and
+- **The workflow builds the public copy** (`demo build --public`). The demo's data is synthetic, and
   its documentation is the user guide and the reference pages only, with the build failing if any file holds
-  a marker. The full build's `docs/` is the repository's as it is, which includes the internal logs
-  (`worklog.md`, `backlog.md`, `scheduling.md`, `export-check.md`, `transcript-check.md`): they
-  name this repository's purpose, the layout of the author's machine and the aggregates of a real export,
-  and **the full build is never published**. The marker search finds a name or a figure and not a sentence
-  that gives something away without one, so **read the built `docs/` once before the first publish**.
+  a marker. The full build's `docs/` is the repository's as it is, which includes working notes, so **the
+  full build is never published**. The marker search finds a name or a figure and not a sentence that gives
+  something away without one, so **read the built `docs/` once before the first publish**.
 
 ## Publishing
 

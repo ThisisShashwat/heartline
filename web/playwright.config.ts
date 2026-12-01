@@ -35,7 +35,7 @@ export default defineConfig({
   workers: 1,
   // A wait ends the moment its condition holds, so a long limit costs nothing when the page is
   // quick. The default 5 s failed two pages (the chart's canvas, a session's flag) in a full suite
-  // on a machine that was twice as slow as when the same tests took 57 s (run 027).
+  // on a machine that was twice as slow as when the same tests took 57 s.
   expect: { timeout: 20_000 },
   reporter: [["list"]],
   use: { ...devices["Desktop Chrome"] },

@@ -1,11 +1,11 @@
 """The end of a run that has no end event, from the last line of its own transcript (T095).
 
-`scripts/agent.sh` writes a run's end event after `claude -p` exits. A run killed before that (an
+The launcher writes a run's end event after `claude -p` exits. A run killed before that (an
 app restart, a power cut) has a start line and nothing else, and `runs.windows` would give it every
 second until the next run starts: with a long outage between the two, hours that nobody worked in
-would carry the run's label. A worker's own transcript says when it really stopped.
+would carry the run's label. A run's own transcript says when it really stopped.
 
-The transcript of a run with no end event is found by its first line: a worker's session starts
+The transcript of a run with no end event is found by its first line: a run's session starts
 within seconds of the start event, so exactly one transcript directly under the root whose first
 timestamped line lies in `[start, start + SLACK_S]` and before the next run's start is the run's.
 None, or several, is not a match: guessing would put a stranger's time in a run. The end is the

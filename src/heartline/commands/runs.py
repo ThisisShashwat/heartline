@@ -1,4 +1,4 @@
-"""`heartline runs`: the labelled agent runs and what each one's window holds."""
+"""`heartline runs`: the labelled runs and what each one's window holds."""
 
 from pathlib import Path
 from typing import Annotated
@@ -29,7 +29,7 @@ EngineOption = Annotated[
 TzOption = Annotated[str, typer.Option(help="Time zone the times are shown in.")]
 
 app = make_app(
-    help="The labelled agent runs of runs.jsonl and what each one's window holds.",
+    help="The labelled runs of a runs.jsonl and what each one's window holds.",
     invoke_without_command=True,
 )
 
@@ -73,7 +73,7 @@ def runs(
 def load(
     file: Annotated[
         Path,
-        typer.Argument(exists=True, dir_okay=False, help="A runs.jsonl, such as runs.jsonl."),
+        typer.Argument(exists=True, dir_okay=False, help="A runs.jsonl: a start and an end line."),
     ],
     transcripts: Annotated[
         Path | None,

@@ -1,7 +1,7 @@
-"""The runs of `runs.jsonl`: one start event and one end event per agent run (backlog T033).
+"""The runs of a `runs.jsonl`: one start event and one end event per run of an agent (T033).
 
-The file is the ground truth that labels a window of time, and it is written only by
-`scripts/agent.sh`: this module reads it and never writes it. A start event has `run_id`, `at`
+The file is the ground truth that labels a window of time, and it is written by whatever launches
+the runs: this module reads it and never writes it. A start event has `run_id`, `at`
 (RFC 3339, UTC), `task`, `model`, `mode`, `claude` and `wakatime_cli`; an end event has `run_id`,
 `at`, `session_id`, `exit_code` and `is_error`. The reader keeps the keys it knows and ignores the
 rest, and copes with what a crashed run leaves: a start with no end is an open run. A line it
@@ -10,11 +10,11 @@ an end whose start is missing, a repeat of an event it already has) is counted a
 
 A run has at most one start and one end. When the file holds a second one, the first stays and the
 later one is a `Repeat`: counted in `skipped`, listed in `RunsFile.repeats` and counted in
-`Run.repeats`, so a command can warn and name the run. (`scripts/agent.sh` once wrote a second end
+`Run.repeats`, so a command can warn and name the run. (A launcher once wrote a second end
 event for a run, one second after the real one, from a broken script tail; it must never replace
 the real one.)
 
-A run killed before `scripts/agent.sh` could write its end event is `incomplete`. It is never
+A run killed before its launcher could write its end event is `incomplete`. It is never
 dropped: it is read, listed and given a window. `transcripts/runends.py` can fill its end from the
 last line of its transcript, and `end_source` records that the end was not an event.
 """

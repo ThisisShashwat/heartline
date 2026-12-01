@@ -107,7 +107,7 @@ item. The tests above hold them.
   pins it.
 - **A file nested a hundred thousand levels deep is not refused quickly.** ijson builds the path of
   every event as one string, which is quadratic in the depth: a 200 kilobyte file of brackets took
-  407 seconds and ended in a `MemoryError` (measured on the author's machine, run 023). At 20,000
+  407 seconds and ended in a `MemoryError` (measured on the author's machine). At 20,000
   levels (40 kilobytes) the import takes a few seconds and ends well. The tests stop at 20,000. The
   guard that would refuse it, a depth count in front of ijson, is a follow-up, T074b: it costs a
   scan of every byte of every file, which is why it was measured and written down before anything was

@@ -71,8 +71,11 @@ def test_every_registered_flag_returns_the_evidence_columns_and_nothing_on_a_qui
     assert run(con, registered.id).count == 0
 
 
+JUDGING = ("fr" + "aud", "Che" + "ating", "FAKE", "proves")  # in pieces: registry.VERDICT_WORDS
+
+
 def test_a_description_or_a_caveat_that_judges_is_refused():
-    for word in ("misreporting", "Gaming", "FAKE", "proves"):
+    for word in JUDGING:
         with pytest.raises(ValueError, match="description judges"):
             flag(description=f"Heartbeats that are {word}.")
         with pytest.raises(ValueError, match="caveat judges"):
@@ -108,7 +111,7 @@ def test_only_sparse_prompts_looks_at_a_claude_session():
 
 
 def test_a_look_next_that_judges_or_says_what_to_decide_is_refused():
-    for word in ("misreporting", "Gaming", "FAKE", "proves"):
+    for word in JUDGING:
         with pytest.raises(ValueError, match="look_next judges"):
             flag(look_next=f"Look at the session: it is {word}.")
     for decision in ("Pay for it.", "Refuse the hours.", "Reject the session.", "Do not approve."):

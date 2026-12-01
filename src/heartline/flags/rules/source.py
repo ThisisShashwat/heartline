@@ -3,10 +3,10 @@ T108).
 
 These are `context` flags (`Flag.role`): what produced the rows, and no sign that nobody was
 attending. A person who prompts Claude Code by hand has the same arrival lag and the same empty
-editor fields as an agent that nobody watches, so in the author's real export about half of the
-account's ordinary Claude Code sessions of 30 heartbeats or more look the same as the agent fleet's
-(docs/signals.md "Arrival and editor fields"). What the flag does say is that no editor
-spoke, which is what the rules that count hours and days hold constant.
+editor fields as an agent that nobody watches, so in a real export about half of an account's
+ordinary Claude Code sessions of 30 heartbeats or more looked the same as an unattended agent's.
+What the flag does say is that no editor spoke, which is what the rules that count hours and days
+hold constant.
 """
 
 from heartline.flags.registry import Flag, Param, check_unique

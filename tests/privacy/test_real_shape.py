@@ -1,7 +1,7 @@
 """What the leak scan leaves alone on data of the shape a real account has (T097), and what it still
 stops.
 
-The false hits were found on a real export (docs/export-check.md section 6): a file called
+The false hits were found on a real export: a file called
 `claude.py` beside the editor `claude-code`, a library called `time` beside `wakatime`, a folder
 called `drive` beside the redaction's own `~drive`. Each exemption has a test that fails without it,
 and a test that a name which does identify somebody is still refused. The data here is invented.

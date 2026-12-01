@@ -1,8 +1,8 @@
 """When a heartbeat reaches the server, by the tool that sent it (backlog T114, docs/synthetic.md).
 
 `created_at` is the moment the server stored a heartbeat, and how long after its `time` that is
-depends on who sent it. **Synthetic**: the numbers are invented to have the shape phase 3 found in a
-real account (docs/signals.md "Arrival and editor fields") and are measured from nobody.
+depends on who sent it. **Synthetic**: the numbers are invented to have the shape found in a real
+account and are measured from nobody.
 
 - An editor plugin's heartbeat is stored `EDITOR_LAG_S` = 1 s after it was made
   (`rows.CREATED_AFTER_S`, what every row had before T114). A real editor's median is 15 to 35 s,

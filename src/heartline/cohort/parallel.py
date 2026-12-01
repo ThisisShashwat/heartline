@@ -28,7 +28,7 @@ def per_subject[T](
 ) -> list[T]:
     """`work(connection, subject)` for each of `subjects`, the results in the order of `subjects`.
 
-    One agent runs them in turn on `con` itself. More run that many at once, each on a cursor of
+    One thread runs them in turn on `con` itself. More run that many at once, each on a cursor of
     its own. An error in a subject stops the rest from starting and is raised once the subjects
     running have finished: when several fail it is the first of them in `subjects`, which is the
     one a single worker would have met. Raises ValueError for `workers` below 1.

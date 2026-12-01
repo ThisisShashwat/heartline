@@ -1,6 +1,6 @@
 # Sessions
 
-A session is one stint of work: a run of heartbeats where no gap is longer than a threshold. `heartline sessions` lists them with what each duration engine credits for them, so a reviewer can see how much of a stint's wall time a server counts, and what it was spent on. The design is in [architecture.md](architecture.md) section 7 and the choice of threshold in [decisions.md](decisions.md) ("Sessions are 15 minutes apart"). The engines are in [durations.md](durations.md).
+A session is one stint of work: a run of heartbeats where no gap is longer than a threshold. `heartline sessions` lists them with what each duration engine credits for them, so a reviewer can see how much of a stint's wall time a server counts, and what it was spent on. The design is in [architecture.md](architecture.md) section 7; the choice of threshold is explained below. The engines are in [durations.md](durations.md).
 
 ## The rule
 

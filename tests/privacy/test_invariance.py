@@ -152,7 +152,7 @@ def assert_features_match(actual: list[dict], expected: list[dict], skip=()):
 
 
 # An example builds two databases, writes and reads a file and computes the 33 features two or
-# three times: measured at 0.5 to 1.5 s on this machine (run 017), so the number of examples is
+# three times: measured at 0.5 to 1.5 s on this machine, so the number of examples is
 # capped under every Hypothesis profile. The tests of the properties here would otherwise be the
 # slowest in the suite.
 EXAMPLES = examples(25)

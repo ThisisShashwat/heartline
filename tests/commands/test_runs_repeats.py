@@ -1,8 +1,8 @@
-"""A run with a second end event, through the reader and the CLI (run 032).
+"""A run with a second end event, through the reader and the CLI.
 
-`scripts/agent.sh` once wrote a second end line for run 20261130T050715Z from a broken script tail:
-exit 127, an empty session, one second after the real end (exit 0, a session id). `runs.jsonl`
-is never edited, so the readers keep the first end event of a run and warn about the rest.
+A launcher once wrote a second end line for a run from a broken script tail: exit 127, an empty
+session, one second after the real end (exit 0, a session id). A log is never edited, so the
+readers keep the first end event of a run and warn about the rest.
 
 The synthetic file below has the same shape: run `a` ends at 09:00:10 (exit 0, session `s-real`)
 and again at 09:00:11 (exit 127, no session), and run `b` has two starts. Lines: 1 start a, 2 end a,

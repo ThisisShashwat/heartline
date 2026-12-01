@@ -1,6 +1,6 @@
 # runs.jsonl (synthetic)
 
-Everything here is made up. `runs.jsonl` has the keys of the real `runs.jsonl` (`event`, `run_id`, `at`, `task`, `model`, `mode`, `claude`, `wakatime_cli` on a start; `event`, `run_id`, `at`, `session_id`, `exit_code`, `is_error` on an end) and the times of 14 November 2023, and it adds what a log kept for weeks can contain.
+Everything here is made up. `runs.jsonl` has the keys of a real run log (`event`, `run_id`, `at`, `task`, `model`, `mode`, `claude`, `wakatime_cli` on a start; `event`, `run_id`, `at`, `session_id`, `exit_code`, `is_error` on an end) and the times of 14 November 2023, and it adds what a log kept for weeks can contain.
 
 | Line | What it is | What the reader does |
 |---|---|---|

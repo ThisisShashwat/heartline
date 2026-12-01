@@ -29,22 +29,20 @@ DIR` writes only `demo-data.js`. Nothing is published or uploaded.
 
 `.github/workflows/pages.yml` builds the folder on a push to `main` and deploys it with GitHub's
 Pages actions. It has never run, because there is no repository yet; the settings to change and the
-things to check first are in [releasing.md](releasing.md#the-demo-site). **Never publish a full
-build**: its `docs/` is the repository's `docs/` as it stands, the working record included (the
-worklog, the scheduling notes, the real-export reports, with names, paths and real-account
-aggregates). A public site is built with `--public`, below.
+things to check first are in [releasing.md](releasing.md#the-demo-site). **Publish the public build,
+not the full one**: the full build's `docs/` is the repository's `docs/` as it stands, working notes
+included. A public site is built with `--public`, below.
 
-## The public build (T118a)
+## The public build
 
 `uv run heartline demo build --public --out DIR` builds the same folder with one difference, the
-documentation, and one more step, a search of everything it built for what must not be public.
+documentation, and one more step, a search of everything it built for text that must not be public.
 
 **The pages.** `heartline.demo.public.PAGES` is the whole list: the guide's `index`, `install`,
 `import`, `durations`, `sessions`, `flags`, `privacy`, `report`, `dashboard` and `cohort`, and the
 references `cli`, `formats`, `schemas` and `model-card`. Where the guide and the reference have a page
 of the same name (`durations`, `sessions`, `flags`, `privacy`, `cohort`) the public site has the
-guide's, because the reference pages quote the real export. The pages are copied into a folder of
-their own with a home page and a configuration that name only them (so the sidebar and the home page
+guide's, because the reference pages go into more detail than a first visit needs. The pages are copied into a folder of their own with a home page and a configuration that name only them (so the sidebar and the home page
 link only to pages that exist), and Sphinx builds it strictly: a warning fails it. Two things are done
 to a copy and never to the source:
 
@@ -52,39 +50,26 @@ to a copy and never to the source:
   a link is dropped (the guide's list of pages has no "Features" entry here).
 - **A stretch fenced between an `internal:start` and an `internal:end` HTML comment is cut out.** A fence
   alone on its lines takes its lines with it, and one inside a line takes only its text. The fences
-  are in the pages that quote the real account (`formats.md`, `model-card.md`) and the sentences that
-  point at the working record (`guide/index.md`, `guide/install.md`, `guide/report.md`). An HTML comment
-  is invisible in the full site and on GitHub. A fence that is opened and not closed is an error.
+  are in the pages that quote figures of a particular account (`formats.md`, `model-card.md`) and the
+  sentences that point at the project's working notes (`guide/index.md`, `guide/install.md`,
+  `guide/report.md`). An HTML comment is invisible in the full site and on GitHub. A fence that is
+  opened and not closed is an error.
 
-**The markers.** `heartline.demo.markers.MARKERS` is the one list, with an example for each, and
-`demo.site` scans every file of the built folder (the dashboard, the snapshot, the sample report and
-the documentation; a binary file is left out) for each of them, whatever the case:
+**The markers.** The build searches every file of the folder (the dashboard, the snapshot, the
+sample report and the documentation; a binary file is left out) for a list of personal and internal
+markers that is kept with the project's private working notes, whatever the case: names, home
+folders and paths of a machine, the repository's own run logs and plans, and figures of a real
+account. A copy of the repository without that list has nothing to search for and the build says
+nothing about it. A hit raises an error that names the file and the kind of marker and **never the
+text**, and the folder is left as it is, so it is not to be published. The search does not replace
+reading the pages: it finds a marker, not a sentence that gives something away without one. A public
+build goes into a new folder or an earlier public build, because Sphinx never removes a page and a
+public build into a full build's folder would keep the internal pages beside the public ones.
 
-| marker | what it looks for |
-|---|---|
-| the author's name | the name, in any case |
-| the author's account name | `me`, and the GitHub name |
-| a Windows home folder | a drive and `Users`, written with a backslash, a slash or an escaped backslash |
-| the organisation the work is for | "The team" |
-| the log of agent runs | `runs.jsonl` |
-| the scheduler | the word |
-| the real project | `heartline` |
-| the real export's reports | `data`, `signals`, `export-check`, `transcript-check`, `export.zip` |
-| a figure of the real account | `REAL_FIGURES`, each the number alone, in **prose files only** (HTML, Markdown, text): in a script of generated numbers two small ones side by side spell one |
-
-A hit raises an error that names the file and the kind of marker and **never the text**, and the
-folder is left as it is, so it is not to be published. The search does not replace reading the
-pages: it finds a marker, not a sentence that gives something away without one. A public build goes
-into a new folder or an earlier public build, because Sphinx never removes a page and a public build
-into a full build's folder would keep the internal pages beside the public ones.
-
-`tests/demo/test_markers.py` holds the list (each marker finds its example in any case, ordinary
-documentation holds none, each figure is one the real export's reports print, so the list cannot go
-stale) and the scan; `tests/demo/test_public.py` holds the pages, the cutting, the links, and **builds
-the public documentation and searches the output with its own copy of the user's list**, so that a
-marker removed from `MARKERS` cannot hide a leak from the test that should catch it. The whole public
-build, dashboard included, is a `slow` test with the other builds of the folder. Nothing is
-published: the scheduler refreshes the public repository when the author asks.
+`tests/demo/test_markers.py` holds the scanning code (what is found in any case, what is left out, how
+a hit is reported); `tests/demo/test_public.py` holds the pages, the cutting, the links, and **builds
+the public documentation and searches the output**. The whole public build, dashboard included, is a
+`slow` test with the other builds of the folder. Nothing is published by the build.
 
 ## The data
 

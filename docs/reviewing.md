@@ -83,7 +83,7 @@ mentions. Write each down in the place the next reader will look:
 
 ### Measuring the transcript predictor (T034b)
 
-If the export covers the window of this repository's agent runs (`runs.jsonl`), these four steps
+If the export covers the window of the runs in your own `runs.jsonl`, these four steps
 settle the open items about `ai_session` and about the predictor's precision and recall. They need the
 real export, so they are not run here (`transcripts predict` reads every transcript under the folder it
 is given, and `runs validate` looks only inside each run's window):

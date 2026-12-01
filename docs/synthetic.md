@@ -45,7 +45,7 @@ On seed 3 over 60 days: about 7,000 heartbeats, 17 percent of them writes, a qua
 
 ## The `autonomous` profile
 
-An agent in a tool loop, with nobody there. **Synthetic too, and invented**: it is not a real autonomous run (those are what `runs.jsonl` labels), and `synth/autonomous.py` says what it assumes.
+An agent in a tool loop, with nobody there. **Synthetic too, and invented**: it is not a real autonomous run (those are what a `runs.jsonl` labels), and `synth/autonomous.py` says what it assumes.
 
 - Runs of 2 to 5 hours, one after another, each starting a median 25 minutes after the one before ended (log-normal, so about a quarter of the gaps are under the 15 minutes that would join two runs into one session). Nights and weekends are like any other time.
 - A run opens with one prompt of 600 to 3,000 characters and then nothing from a person.
@@ -60,17 +60,17 @@ A person working with an agent one prompt at a time, labelled `human-prompted`. 
 
 ## When each heartbeat is stored
 
-`created_at` is the moment the server stored a heartbeat, and how long after its `time` that is depends on the tool that sent it (`synth/source.py`, T114). **Invented, in the shape phase 3 found in a real account (docs/signals.md "Arrival and editor fields"), and measured from nobody.**
+`created_at` is the moment the server stored a heartbeat, and how long after its `time` that is depends on the tool that sent it (`synth/source.py`, T114). **Invented, in the shape found in a real account, and measured from nobody.**
 
 - A row of an editor (every row of the `human` profile, and the hand edits of the `prompted` one) is stored 1 s after its time, as every row was before T114. A real editor's median is 15 to 35 s, so this is the cleanest case, and the arrival features separate a person at an editor from an agent by more than any real account would. It carries the editor's own fields: a `lineno` and a `cursorpos` (the `human` profile writes them for every row, and the hand edits of the `prompted` one carry them too).
 - A row of the Claude Code plugin (every row of the `autonomous` profile, and the agent's rows of the `prompted` one) is stored at least 60 s late, because the plugin syncs a session at most once a minute (docs/claude-parser-rules.md section 2). The lag beyond that is log-normal with a median of 60 s, so about two minutes in all, and a sigma of 0.7. It has no `lineno`, `cursorpos` or `human_line_changes`. A real account also has Claude Code rows stored within a minute (22 percent of its prompts), which no profile models.
 - The lag comes from a generator of its own (the seed under the key `arrival`), so the profile's random stream is untouched: every time, entity and field of the three profiles is what it was before T114, and only `created_at` and `updated_at` of an agent's rows moved (`tests/synth/test_source.py` compares them). `lineno`, `cursorpos` and the session of each prompted block (`synthetic-session-N`, the Claude session of a conversation) were already there.
 
-**These separate the profiles by construction.** `lag_min_s`, `lag_median_s`, `live_heartbeat_share` and `editor_field_share` (docs/features.md) tell the three profiles apart because the profiles were written to differ in exactly these, so a detector that reads them from this data learns the generator, and the real account's finding is the opposite one: the same arrival and the same empty fields on `heartline` and on the other Claude Code work.
+**These separate the profiles by construction.** `lag_min_s`, `lag_median_s`, `live_heartbeat_share` and `editor_field_share` (docs/features.md) tell the three profiles apart because the profiles were written to differ in exactly these, so a classifier that reads them from this data learns the generator, and what a real account showed is the opposite: the same arrival and the same empty fields on an unattended agent's rows and on ordinary Claude Code work.
 
 ## How the three differ
 
-Each profile is imported and its sessions' features are computed by the real code in `tests/synth/test_profiles.py`, which holds the directions below within wide margins. The numbers are medians over sessions (the night share is a mean), measured over 14 days of seeds 1, 2 and 3 when this was written (run 017):
+Each profile is imported and its sessions' features are computed by the real code in `tests/synth/test_profiles.py`, which holds the directions below within wide margins. The numbers are medians over sessions (the night share is a mean), measured over 14 days of seeds 1, 2 and 3 when this was written:
 
 | | `human` | `autonomous` | `prompted` |
 |---|---|---|---|

@@ -1,4 +1,4 @@
-"""The synthetic fixture with the shape of the first real Hackatime export (run 032).
+"""The synthetic fixture with the shape of the first real Hackatime export.
 
 tests/fixtures/hackatime-export/real-shape.json is made up; its README lists the nine rows.
 """

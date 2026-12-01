@@ -3,10 +3,10 @@ T107).
 
 Both look at heartbeats that no editor filled in, the fields an editor sends and an agent plugin
 does not (`lineno`, `cursorpos`, `human_line_changes`). Length and coverage alone do not tell an
-agent from a person: in the author's real export the account's own editor sessions run to 22.7 h
-with no pause of 15 minutes, so a flag that ignored the tool would fire on ordinary editor work
-at any default that catches the agent fleet (docs/signals.md "Unbroken sessions"). Holding the tool
-constant by the data's own fields is what makes the number mean something.
+agent from a person: in a real export an account's own editor sessions ran to 22.7 h with no
+pause of 15 minutes, so a flag that ignored the tool would fire on ordinary editor work at any
+default that catches an unattended agent. Holding the tool constant by the data's own fields is
+what makes the number mean something.
 """
 
 from heartline.flags.registry import Flag, Param, check_unique

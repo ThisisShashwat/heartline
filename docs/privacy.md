@@ -1,6 +1,6 @@
 # Privacy
 
-heartline reads heartbeats, which name your projects, your files, your machines and the hours you work. This page says what leaves your machine when you export, what is done to it first, what is **not** hidden, and what you must never send to anyone. Every statement here is about the code as it is, and `tests/privacy/test_doc.py` fails when the tables, the lists and the examples on this page stop matching it. The design and the reasons are in [architecture.md](architecture.md) section 9 and [decisions.md](decisions.md).
+heartline reads heartbeats, which name your projects, your files, your machines and the hours you work. This page says what leaves your machine when you export, what is done to it first, what is **not** hidden, and what you must never send to anyone. Every statement here is about the code as it is, and `tests/privacy/test_doc.py` fails when the tables, the lists and the examples on this page stop matching it. The design and the reasons are in [architecture.md](architecture.md) section 9.
 
 ## What it protects, and what it does not
 
@@ -163,7 +163,7 @@ Before an export writes anything, the redacted rows are scanned in two passes, a
 
 **What is still looked for everywhere:** the subject, project, branch, machine and session names, a URL's host, an entity that is neither a path nor a host, a file or library name that is not part of a kept word, and the computer's own names. A project name inside an editor, a branch name in a user agent and a folder name left in an `entity` are refused (`tests/privacy/test_real_shape.py` plants each one).
 
-**The blind spot, and why it is accepted.** The kept words are read from the data being exported, so a folder name that leaked into `language` is itself a word of `language`, and the scan does not see it: it cannot tell `time` in `wakatime` from `payroll` in `Payroll-DSL` (a test pins this). The names that identify somebody (project, branch, machine, session) are not exempted by any of this. **The other limit:** a project name that is also an ordinary word of those columns is still refused. On the author's whole account 6 project names are, so `privacy export` of the whole account stays refused while `privacy export` of project `heartline` alone passes (docs/export-check.md section 6; backlog T097b).
+**The blind spot, and why it is accepted.** The kept words are read from the data being exported, so a folder name that leaked into `language` is itself a word of `language`, and the scan does not see it: it cannot tell `time` in `wakatime` from `payroll` in `Payroll-DSL` (a test pins this). The names that identify somebody (project, branch, machine, session) are not exempted by any of this. **The other limit:** a project name that is also an ordinary word of those columns is still refused. On a real account 6 project names were, so `privacy export` of the whole account stays refused while `privacy export` of the one project passes.
 
 **The pattern pass** looks for the shape of something that identifies whatever its value:
 

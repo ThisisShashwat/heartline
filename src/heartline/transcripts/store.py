@@ -53,7 +53,7 @@ def stored_entity(predicted: Predicted, machine: Machine | None) -> str:
     """The entity as the server stores it. On Windows a `file` entity has its backslashes turned
     into forward slashes (`C:\\x\\y.py` is `C:/x/y.py`), which wakatime-cli's `pkg/windows` does
     and which is not vendored here: the rule is what a real export shows (892 of 892 distinct file
-    entities of one project, docs/export-check.md), and nothing else about that package is
+    entities of one project), and nothing else about that package is
     assumed (the case of the drive letter and UNC paths were not seen). An `app` entity is a
     label, never a path. Other systems are not changed: `realpath` needs the machine's disk.
     """
@@ -105,9 +105,9 @@ def observed_sync_times(con: duckdb.DuckDBPyConnection, subject: str) -> list[fl
 
     wakatime-cli sends one request per sync and the server stamps its rows when it stores them, so
     the batches of an observed export are the groups of rows that share a `created_at` (the export
-    writes it in whole seconds). On this repository's own export those give a prediction within
-    0.1 percent of the heartbeats and about 1,190 of the 1,353 `app` ones, where one batch for the
-    whole tree gives 6 (docs/export-check.md). Empty when the subject has no `created_at`.
+    writes it in whole seconds). On a real export those gave a prediction within 0.1 percent of the
+    heartbeats and about 1,190 of the 1,353 `app` ones, where one batch for the whole tree gives 6.
+    Empty when the subject has no `created_at`.
     """
     rows = con.execute(
         "SELECT DISTINCT created_at FROM heartbeats "

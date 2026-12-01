@@ -124,9 +124,8 @@ def test_no_dependencies_and_an_empty_list_are_the_same_heartbeat(migrated, impo
 
 
 # A real Hackatime export cuts `time` to whole seconds, so two server rows of one second with equal
-# fields differ only by their ids. They are two heartbeats: 764 of the 109,790 rows of the first
-# real export were such pairs (docs/export-check.md). The id is a last part of the key when
-# the source gives one.
+# fields differ only by their ids. They are two heartbeats: 764 rows of a first real export were
+# such pairs. The id is a last part of the key when the source gives one.
 def test_rows_that_differ_only_by_their_source_row_id_are_different_heartbeats(migrated, import_id):
     rows = [heartbeat(source_row_id="41"), heartbeat(source_row_id="42")]
     assert insert_batch(migrated, import_id, "me", rows) == BatchResult(inserted=2, duplicate=0)

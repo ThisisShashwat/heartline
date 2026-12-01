@@ -126,7 +126,7 @@ def render_user_agent(
 ) -> str:
     """`heartbeat.UserAgent`: what wakatime-cli sends, `wakatime/<version> (<os>-<core>-<platform>)
     <go version> <plugin user agent>`. The machine's own pieces are not in a transcript, so the
-    caller says them (runs.jsonl has the CLI version). An empty plugin is `Unknown/0`."""
+    caller says them (a runs.jsonl has the CLI version). An empty plugin is `Unknown/0`."""
     plugin = normalize_plugin_versions(plugin_user_agent or "Unknown/0")
     pieces = (cli_version, os_name, core, platform, go_version, plugin)
     version, system, core_, platform_, go_, products = (go_strip(piece) for piece in pieces)

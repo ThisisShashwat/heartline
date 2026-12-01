@@ -28,8 +28,8 @@ dates, integers. `export.json` keeps its mixed offsets on purpose: the reader ac
 
 ## real-shape.json (synthetic, added in run 032)
 
-Also entirely made up, with the shape that the first real export showed (docs/formats.md and
-docs/export-check.md, aggregates only): every row has the same 30 keys, `time` is whole
+Also entirely made up, with the shape that a first real export showed (docs/formats.md,
+aggregates only): every row has the same 30 keys, `time` is whole
 seconds with `+00:00`, `created_at` and `updated_at` end in `Z`, `line_additions` and
 `line_deletions` are null, `dependencies` is always a list, `branch` can be an empty string, and
 `source_type` can be `test_entry`. It has 9 rows, `export_info.total_heartbeats` says 9, and none

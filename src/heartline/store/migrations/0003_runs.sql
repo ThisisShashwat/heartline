@@ -1,5 +1,5 @@
--- The runs of runs.jsonl: one row per agent run, the ground truth that labels a window of
--- time (backlog T033). `mode` is the label ("autonomous" for the runs of this repository). Times
+-- The runs of a runs.jsonl: one row per run of an agent, the ground truth that labels a window of
+-- time (backlog T033). `mode` is the label (for example "autonomous" or "prompted"). Times
 -- are epoch seconds. A run whose end event is missing has a NULL `ended_at`, `session_id`,
 -- `exit_code` and `is_error`. Runs are global to the database, not per subject.
 

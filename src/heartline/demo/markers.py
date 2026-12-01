@@ -1,4 +1,4 @@
-"""Text that must not reach a public copy of heartline, and the scans that look for it (T118a, T125).
+"""Text that must not reach a public copy of heartline, and the scans that look for it (T125).
 
 A public copy is the code, the user guide and the reference pages, with a demo built from generated
 data. The repository also holds working notes (the run logs, plans and checks that name a person, a

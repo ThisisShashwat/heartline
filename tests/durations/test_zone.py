@@ -13,7 +13,7 @@ def test_a_zone_that_exists_passes(name):
 
 # The names with `"`, `|`, `?`, `*`, `<` and `:` are what a Windows file name cannot hold: Windows
 # answers an OSError (errno 22) for them where other systems say the zone is not found. The API's
-# robustness test drew `"` (run 034).
+# robustness test drew `"`.
 @pytest.mark.parametrize(
     "name", ["Mars/Base", "", "../etc/passwd", '"', "a|b", "a?b", "a*b", "a<b", "a:b"]
 )

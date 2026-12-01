@@ -23,7 +23,7 @@ ROOT = Path(__file__).parents[1]
 
 # Every temp file of a test run (pytest's tmp_path directories, `tempfile.TemporaryDirectory`, the
 # e2e server's database, and the children that inherit the environment) goes to the gitignored
-# `.tmp/` beside the checkout and never to C:, whether or not scripts/agent.sh set TMP first.
+# `.tmp/` beside the checkout and never to C:, whether or not TMP was set before pytest started.
 TMP_ROOT = ROOT / ".tmp"
 TMP_ROOT.mkdir(exist_ok=True)
 for variable in ("TMP", "TEMP", "TMPDIR"):

@@ -15,7 +15,6 @@ from hypothesis import strategies as st
 from heartline.transcripts.runs import NEVER, Run, load_runs, read_runs, save_runs, windows
 
 FIXTURE = Path(__file__).parents[1] / "fixtures" / "runs" / "runs.jsonl"
-REAL = Path(__file__).parents[2] / "docs" / "runs.jsonl"
 
 
 def at(hour, minute=0):
@@ -97,36 +96,6 @@ def test_the_reader_never_writes_the_file(tmp_path):
     before = (copy.read_bytes(), copy.stat().st_mtime_ns)
     read_runs(copy)
     assert (copy.read_bytes(), copy.stat().st_mtime_ns) == before
-
-
-def test_the_real_runs_file_has_the_keys_the_reader_expects():
-    # Every line of the repository's own ground truth is used, bar the later duplicates of an event
-    # (the log is append-only and has one: see the next test).
-    found = read_runs(REAL)
-    assert found.runs
-    assert found.skipped == len(found.repeats)
-    assert all(run.mode == "autonomous" and run.task for run in found.runs)
-
-
-def test_run_20261130T050715Z_keeps_its_real_end_and_not_the_bogus_second_one():
-    """agent.sh wrote an end line with exit 127 and no session one second after the real one (exit
-    0, session e15facbe-...): the file is never edited, so the reader has to keep the first."""
-    run = {run.run_id: run for run in read_runs(REAL).runs}["20261130T050715Z"]
-    assert (run.exit_code, run.is_error, run.status, run.repeats) == (0, False, "ok", 1)
-    assert (run.session_id or "").startswith("e15facbe-")
-
-
-def test_a_start_line_with_no_end_line_in_the_real_file_is_kept_as_an_incomplete_run():
-    """Run 20261118T184825Z (run 019) was killed by an app restart: it has a start line and no end
-    line, and it must be in the table with no end, not dropped and not made up."""
-    lines = REAL.read_text(encoding="utf-8").splitlines()
-    starts = [line for line in lines if '"event":"start"' in line]
-    found = read_runs(REAL)
-    assert len(found.runs) == len(starts)  # no start line is dropped
-    killed = {run.run_id: run for run in found.runs}["20261118T184825Z"]
-    assert (killed.ended_at, killed.end_source, killed.session_id) == (None, None, None)
-    assert (killed.open, killed.status) == (True, "incomplete")
-    assert all(run.status == "incomplete" for run in found.runs if run.ended_at is None)
 
 
 @pytest.mark.parametrize(
@@ -285,7 +254,7 @@ def test_no_file_content_makes_the_reader_raise(lines):
 
 
 def test_an_empty_session_id_is_no_session_id(tmp_path):
-    """A run killed by SIGTERM (run 030) has `"session_id":""` and `exit_code` 143 in its end line:
+    """A run killed by SIGTERM has `"session_id":""` and `exit_code` 143 in its end line:
     there is no session to compare `ai_session` with, so it is none, not the empty text."""
     path = tmp_path / "runs.jsonl"
     path.write_text(

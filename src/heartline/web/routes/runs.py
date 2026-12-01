@@ -1,4 +1,4 @@
-"""The labelled agent runs of `runs.jsonl` and what each one's window holds."""
+"""The labelled runs of a `runs.jsonl` and what each one's window holds."""
 
 from fastapi import APIRouter
 
