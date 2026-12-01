@@ -134,6 +134,7 @@ def test_each_flag_comes_with_its_caveat_and_the_sentence_that_it_is_not_a_verdi
     assert [info.id for info in table.flags] == [flag.id for flag in all_flags()]
     for info, flag in zip(table.flags, all_flags(), strict=True):
         assert (info.description, info.caveat) == (flag.description, flag.caveat)
+        assert (info.role, info.unit, info.look_next) == (flag.role, flag.unit, flag.look_next)
         assert info.settings == flag.settings()
 
 
@@ -189,6 +190,9 @@ def test_the_json_is_plain_data_with_the_sentence_and_the_caveats(three):
     assert loaded["sort"] == "late_arrival"
     assert [f["id"] for f in loaded["flags"]] == [flag.id for flag in all_flags()]
     assert all(f["caveat"] for f in loaded["flags"])
+    assert [(f["role"], f["unit"], f["look_next"]) for f in loaded["flags"]] == [
+        (flag.role, flag.unit, flag.look_next) for flag in all_flags()
+    ]
     first = loaded["subjects"][0]
     assert first["subject"] == "b"
     assert first["flags"]["late_arrival"] == {"rows": 20, "sessions": 2, "credited_s": 180.0}

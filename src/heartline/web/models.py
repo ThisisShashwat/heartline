@@ -272,8 +272,12 @@ class CohortOutliers(BaseModel):
 
 class CohortFlagInfo(BaseModel):
     id: str
+    # as `FlagResult`: optional with a default, so the cohort schema keeps its major version
+    role: Literal["evidence", "context"] = "evidence"
+    unit: Literal["heartbeat", "session", "Claude session", "day"] = "heartbeat"
     description: str  # what the evidence rows show
     caveat: str  # what else could explain them
+    look_next: str = ""  # where to look next: a column or a view, never what to decide
     settings: dict[str, float]  # every parameter with the value that was used
 
 

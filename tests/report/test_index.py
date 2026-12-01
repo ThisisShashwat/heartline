@@ -32,7 +32,7 @@ from heartline.report.html import POLICY
 from heartline.report.html import render_document as html_page
 from heartline.report.index import index_document
 from heartline.report.markdown import render_document as markdown_page
-from heartline.report.prose import RAW, SYNTHETIC
+from heartline.report.prose import GROUPS, RAW, SYNTHETIC
 from heartline.report.slugs import file_stems
 from heartline.store.connect import connect
 from report.hostile import HOSTILE, NAMES
@@ -151,11 +151,27 @@ def test_every_flag_is_listed_with_what_else_could_explain_it():
     doc, _ = document()
     section = doc.sections[1]
     assert section.id == "flags"
-    assert [sub.title for sub in section.blocks[1:]] == [flag.id for flag in FLAGS]
+    listed = [flag_sub.title for group in section.blocks[1:] for flag_sub in group.blocks[1:]]
+    assert sorted(listed) == sorted(flag.id for flag in FLAGS)
     flat = markdown_page(doc)
     for flag in FLAGS:
         assert flag.description in flat
         assert f"Innocent explanations: {flag.caveat}" in flat
+
+
+def test_the_flags_are_in_two_groups_by_role_each_flag_in_the_order_of_the_registry():
+    section = document()[0].sections[1]
+    groups = section.blocks[1:]
+    assert [g.title for g in groups] == [title for _, title, _ in GROUPS]
+    for (role, _, what), group in zip(GROUPS, groups, strict=True):
+        assert group.blocks[0].runs == (what,)
+        assert [sub.title for sub in group.blocks[1:]] == [f.id for f in FLAGS if f.role == role]
+
+
+def test_each_flag_says_the_unit_it_counts_in():
+    flat = markdown_page(document()[0])
+    for flag in FLAGS:
+        assert f"Counted in {flag.unit}s." in flat
 
 
 # The escaping and the no-network tests of the report's page (T071), on the index.

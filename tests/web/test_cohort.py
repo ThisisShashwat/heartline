@@ -361,6 +361,12 @@ class TestFlags:
         assert answer["flags"][0]["settings"] == {"tolerance_s": 300.0}
         assert answer["note"] == NOT_A_VERDICT
 
+    def test_every_flag_says_its_role_unit_and_where_to_look_next(self, served_flags):
+        answer = get(served_flags, self.path).json()
+        assert [(f["role"], f["unit"], f["look_next"]) for f in answer["flags"]] == [
+            (f.role, f.unit, f.look_next) for f in all_flags()
+        ]
+
     def test_a_subject_has_a_count_for_each_flag_asked_for(self, served_flags):
         answer = get(served_flags, self.path, flag=["late_arrival", "future_time"]).json()
         assert [f["id"] for f in answer["flags"]] == ["late_arrival", "future_time"]

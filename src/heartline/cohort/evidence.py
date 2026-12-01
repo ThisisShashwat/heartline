@@ -41,6 +41,9 @@ class FlagInfo:
     description: str
     caveat: str  # what else could explain the evidence
     settings: dict[str, float]  # every parameter with the value that was used
+    role: str = "evidence"  # `evidence` or `context` (flags/registry.py ROLES)
+    unit: str = "heartbeat"  # what one piece of evidence is a piece of
+    look_next: str = ""
 
 
 @dataclass(frozen=True)
@@ -98,7 +101,15 @@ def build_evidence_table(
     for flag_id in overrides or {}:
         get_flag(flag_id)
     infos = tuple(
-        FlagInfo(f.id, f.description, f.caveat, f.settings((overrides or {}).get(f.id)))
+        FlagInfo(
+            f.id,
+            f.description,
+            f.caveat,
+            f.settings((overrides or {}).get(f.id)),
+            f.role,
+            f.unit,
+            f.look_next,
+        )
         for f in flags
     )
     columns = evidence_columns(flags)
@@ -154,7 +165,10 @@ def as_dict(table: EvidenceTable) -> dict:
             {
                 "id": info.id,
                 "description": info.description,
+                "role": info.role,
+                "unit": info.unit,
                 "caveat": info.caveat,
+                "look_next": info.look_next,
                 "settings": info.settings,
             }
             for info in table.flags

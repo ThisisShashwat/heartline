@@ -71,8 +71,11 @@ credits inside those sessions.
 
 An outlier is unusual compared with this cohort and says nothing about why, and fewer than 8 subjects
 say nothing about what is usual, so with three the first command shows the spread of the column and
-reports no outlier. `cohort flags` lists, for each subject and flag with evidence, the pieces of evidence
-and the sessions that hold one, with what else could explain them; these three people trip nothing.
+reports no outlier. `cohort flags` lists, for each subject and flag with evidence, the flag's role, the
+pieces of evidence and the sessions that hold one, with what else could explain them. The notes come
+in the two groups the report has: "Signs that nobody was attending" (role `evidence`) and "What
+produced these heartbeats" (role `context`, which tool sent the rows, something a person using the same
+tool shows too), each flag with the unit it counts in. These three people trip nothing.
 `--sort` takes one flag id or one column, never two: no number here combines two flags.
 
 ## A folder of reports

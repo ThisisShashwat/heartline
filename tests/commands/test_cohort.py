@@ -463,17 +463,35 @@ class TestFlags:
         lines = output.splitlines()
         assert lines[0] == "3 subjects, 2 flags checked, in order of subject"
         assert lines[1] == "Flags are evidence for a human reviewer, not verdicts."
-        assert cells(output, "s1") == ["s1", "human", "a", "3", "2", "120.5"]
-        assert cells(output, "s3") == ["s3", "human", "a", "1", "1", "30.0"]
+        assert cells(output, "s1") == ["s1", "human", "a", "evidence", "3", "2", "120.5"]
+        assert cells(output, "s3") == ["s3", "human", "a", "evidence", "1", "1", "30.0"]
         # A subject's second flag has its subject and label left blank.
-        assert cells(output, "") == ["", "", "b", "5", "4", "600.2"]
+        assert cells(output, "") == ["", "", "b", "evidence", "5", "4", "600.2"]
         assert "s2" not in output.replace("s2 ", "")
         assert "1 subject has no evidence of these flags." in output
 
     def test_each_flag_with_evidence_says_what_else_could_explain_it(self, small, evidence_calls):
         output = invoke("cohort", "flags", db=small).output
-        assert "a: could also be: a could be a holiday" in output
-        assert "b: could also be: b could be a script" in output
+        assert "a (heartbeat): could also be: a could be a holiday" in output
+        assert "b (heartbeat): could also be: b could be a script" in output
+
+    def test_the_notes_come_in_the_two_groups_with_the_signs_of_nobody_attending_first(
+        self, small, monkeypatch
+    ):
+        by_hand = evidence_by_hand()
+        context = replace(by_hand.flags[1], role="context", unit="session")
+        monkeypatch.setattr(
+            "heartline.commands.cohort.build_evidence_table",
+            lambda *args: replace(by_hand, flags=(by_hand.flags[0], context)),
+        )
+        output = invoke("cohort", "flags", db=small).output
+        lines = output.splitlines()
+        evidence = lines.index("Signs that nobody was attending (role evidence):")
+        produced = lines.index("What produced these heartbeats (role context):")
+        assert evidence < produced
+        assert "a (heartbeat): could also be: a could be a holiday" in lines[evidence + 1]
+        assert "b (session): could also be: b could be a script" in lines[produced + 1]
+        assert cells(output, "") == ["", "", "b", "context", "5", "4", "600.2"]
 
     def test_limit_keeps_the_first_subjects_with_evidence(self, small, evidence_calls):
         output = invoke("cohort", "flags", "--limit", "1", db=small).output

@@ -28,6 +28,7 @@ from heartline.report.document import (
     Table,
 )
 from heartline.report.format import count, duration, moment
+from heartline.report.prose import GROUPS
 
 TITLE = "Reports for"
 
@@ -126,12 +127,24 @@ def _row(
 
 def _flags(flags: list[Flag]) -> Section:
     blocks: list[Block] = [
-        Paragraph((f"{NOT_A_VERDICT} Each flag is listed with what else could explain it.",))
-    ]
-    for flag in flags:
-        inner = (
-            Paragraph((flag.description,)),
-            Paragraph(("Innocent explanations: ", flag.caveat)),
+        Paragraph(
+            (
+                f"{NOT_A_VERDICT} Each flag is listed with what else could explain it, in two "
+                "groups: signs that nobody was attending first, then what produced the heartbeats.",
+            )
         )
-        blocks.append(Sub(flag.id, inner))
+    ]
+    for role, title, what in GROUPS:
+        group = [flag for flag in flags if flag.role == role]
+        if group:
+            blocks.append(Sub(title, (Paragraph((what,)), *(_flag(flag) for flag in group))))
     return Section("flags", "Flags", tuple(blocks))
+
+
+def _flag(flag: Flag) -> Sub:
+    inner = (
+        Paragraph((flag.description,)),
+        Paragraph(("Innocent explanations: ", flag.caveat)),
+        Paragraph((f"Counted in {flag.unit}s.",)),
+    )
+    return Sub(flag.id, inner)

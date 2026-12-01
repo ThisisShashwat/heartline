@@ -46,6 +46,7 @@ from heartline.features.subject_labels import subject_labels
 from heartline.flags.registry import NOT_A_VERDICT
 from heartline.flags.rules import all_flags
 from heartline.flags.thresholds import DEFAULT_FILE, thresholds_for
+from heartline.report.prose import GROUPS
 from heartline.sessions.sessionize import DEFAULT_THRESHOLD_S
 from heartline.store.queries import subjects
 
@@ -405,7 +406,8 @@ def _print_flags(result: EvidenceTable, limit: int | None) -> None:
     console().print(plain(NOT_A_VERDICT))
     with_evidence = [s for s in result.subjects if any(c.rows for c in s.counts.values())]
     shown = with_evidence if limit is None else with_evidence[:limit]
-    rows = table(None, "subject", "label", "flag", "evidence", "sessions", "credited s")
+    rows = table(None, "subject", "label", "flag", "role", "evidence", "sessions", "credited s")
+    roles = {info.id: info.role for info in result.flags}
     seen: set[str] = set()
     for item in shown:
         first = True
@@ -417,6 +419,7 @@ def _print_flags(result: EvidenceTable, limit: int | None) -> None:
                 plain(item.subject if first else ""),
                 plain(_cell(item.label) if first else ""),
                 plain(flag_id),
+                plain(roles[flag_id]),
                 str(found.rows),
                 str(found.sessions),
                 _cell(found.credited_s),
@@ -433,9 +436,12 @@ def _print_flags(result: EvidenceTable, limit: int | None) -> None:
         "evidence: the pieces of evidence. sessions: the sessions that hold some. credited s: "
         "what Hackatime credits inside those sessions."
     )
-    for info in result.flags:
-        if info.id in seen:
-            _note(f"{info.id}: could also be: {info.caveat}")
+    for role, title, _ in GROUPS:
+        group = [info for info in result.flags if info.id in seen and info.role == role]
+        if group:
+            console().print(plain(f"{title} (role {role}):"))
+        for info in group:
+            _note(f"{info.id} ({info.unit}): could also be: {info.caveat}")
 
 
 def _note(text: str) -> None:

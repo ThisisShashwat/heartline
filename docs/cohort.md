@@ -43,6 +43,14 @@ with a value has NULL. The percentile is the linear interpolation between the cl
 `quantile_cont`, the same as numpy's default). A name is a feature name and a suffix, so
 `gap_p50_s_p90` is the 90th percentile over sessions of each session's median gap.
 
+The eight features of phase 3 are columns like the rest: the five of the `source` group
+(`lag_min_s_p50`, `lag_median_s_p50`, `live_heartbeat_share_p50`, `live_prompt_share_p50`,
+`editor_field_share_p50` and their `_p90`) and the three of the prompt group (`agent_sessions_p50`,
+`prompts_per_credited_hour_p50`, `prompts_per_agent_session_p50` and their `_p90`). Whether the
+detector reads a feature is a different question from whether the table has it: the table has every
+feature, and features.md says which ones the default model leaves out and why. A source feature says
+which tool sent the rows, so on this table it separates tools before it separates anything else.
+
 Then, for every flag in [flags.md](flags.md), two columns:
 
 <!-- flags:start -->
@@ -195,9 +203,14 @@ spread:
 
 ### `cohort flags`
 
-Where each flag found evidence, one line per subject and flag with evidence (the pieces of
-evidence, the sessions that hold some and the seconds Hackatime credits inside them), then what else
-could explain each flag that appears. `--flag ID` (repeatable) picks flags. `--sort` takes exactly
+Where each flag found evidence, one line per subject and flag with evidence (the flag's `role`, the
+pieces of evidence, the sessions that hold some and the seconds Hackatime credits inside them), then
+what else could explain each flag that appears, in the two groups the report uses: "Signs that
+nobody was attending" (role `evidence`), then "What produced these heartbeats" (role `context`, the
+tool that sent the rows, which a person using the same tool shows too). Each note names the unit its
+flag counts in (a heartbeat, a session, a Claude session or a day). `--flag ID` (repeatable) picks
+flags. The groups only separate the notes: the rows of the table stay in the order of the flags, and
+`--sort` orders the subjects by one named column as before. `--sort` takes exactly
 one flag id or exactly one column: anything else is refused, before any subject is read, with the
 choices listed. **There is no rank**: the first line says what the order is, and no number combines
 two flags. `--limit N` shows the first N subjects that have evidence.
@@ -206,28 +219,31 @@ two flags. `--limit N` shows the first N subjects that have evidence.
 $ heartline cohort flags
 3 subjects, 14 flags checked, in order of subject
 Flags are evidence for a human reviewer, not verdicts.
-┌──────────────┬────────────┬──────────────────────┬──────────┬──────────┬────────────┐
-│ subject      │ label      │ flag                 │ evidence │ sessions │ credited s │
-├──────────────┼────────────┼──────────────────────┼──────────┼──────────┼────────────┤
-│ autonomous-1 │ autonomous │ ai_coding_only_time  │ 5        │ 5        │ 74245.0    │
-│              │            │ sparse_prompts       │ 5        │ 5        │ 74245.0    │
-│              │            │ round_the_clock_days │ 1        │ 1        │ 17533.0    │
-│              │            │ agent_tool_only      │ 5        │ 5        │ 74245.0    │
-└──────────────┴────────────┴──────────────────────┴──────────┴──────────┴────────────┘
+┌──────────────┬────────────┬──────────────────────┬──────────┬──────────┬──────────┬────────────┐
+│ subject      │ label      │ flag                 │ role     │ evidence │ sessions │ credited s │
+├──────────────┼────────────┼──────────────────────┼──────────┼──────────┼──────────┼────────────┤
+│ autonomous-1 │ autonomous │ ai_coding_only_time  │ context  │ 5        │ 5        │ 74245.0    │
+│              │            │ sparse_prompts       │ evidence │ 5        │ 5        │ 74245.0    │
+│              │            │ round_the_clock_days │ evidence │ 1        │ 1        │ 17533.0    │
+│              │            │ agent_tool_only      │ context  │ 5        │ 5        │ 74245.0    │
+└──────────────┴────────────┴──────────────────────┴──────────┴──────────┴──────────┴────────────┘
 2 subjects have no evidence of these flags.
 evidence: the pieces of evidence. sessions: the sessions that hold some. credited s: what Hackatime
 credits inside those sessions.
-ai_coding_only_time: could also be: An agent run is ai coding whether or not a person was prompting,
-watching or reviewing it, so this says only that no editor heartbeat carries the session's time.
-sparse_prompts: could also be: One large task given to an agent that then runs for an hour, plan
-mode and a long refactor look the same, and a source that reports no prompt at all looks like a
-session that had none, so a session needs at least one prompt to count.
-round_the_clock_days: could also be: An all-nighter, a travel day across zones and a recording left
-running look the same, and a day on which an editor's heartbeats fill the other hours is not counted
-by this flag.
-agent_tool_only: could also be: Every session of a person who prompts Claude Code by hand looks the
-same, and so does a recording or an import, so this says which tool sent the rows and nothing about
-whether anyone was attending.
+Signs that nobody was attending (role evidence):
+sparse_prompts (Claude session): could also be: One large task given to an agent that then runs for
+an hour, plan mode and a long refactor look the same, and a source that reports no prompt at all
+looks like a session that had none, so a session needs at least one prompt to count.
+round_the_clock_days (day): could also be: An all-nighter, a travel day across zones and a recording
+left running look the same, and a day on which an editor's heartbeats fill the other hours is not
+counted by this flag.
+What produced these heartbeats (role context):
+ai_coding_only_time (session): could also be: An agent run is ai coding whether or not a person was
+prompting, watching or reviewing it, so this says only that no editor heartbeat carries the
+session's time.
+agent_tool_only (session): could also be: Every session of a person who prompts Claude Code by hand
+looks the same, and so does a recording or an import, so this says which tool sent the rows and
+nothing about whether anyone was attending.
 ```
 
 The listing is for reading. The numbers of every subject and flag, with each flag's settings and
