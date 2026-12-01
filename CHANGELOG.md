@@ -1,7 +1,7 @@
 # Changelog
 
 What changed in each version of heartline, in the style of [Keep a Changelog](https://keepachangelog.com/).
-The version is the one in `pyproject.toml`. [docs/releasing.md](docs/releasing.md) is the release
+The version is the one in `pyproject.toml`. `docs/releasing.md` is the release
 checklist and says what is still undecided.
 
 ## [Unreleased]
@@ -18,7 +18,7 @@ dashboard and a static demo over synthetic data.
 
 - **What is stable.** The command line (every command takes the same four options, and says in one
   `error:` line and an exit status what went wrong), the JSON documents (each starts with a `schema`
-  string, and [docs/schemas.md](docs/schemas.md) says what a change may do to one: a new optional key
+  string, and `docs/schemas.md` says what a change may do to one: a new optional key
   keeps the major version, a removed, renamed or retyped key bumps it) and the five input formats.
 - **What is judgement.** The flags' default thresholds are a reviewer's judgement, not measured on real
   data, and each flag says what else could explain the same pattern. The duration engines are labelled
@@ -27,14 +27,14 @@ dashboard and a static demo over synthetic data.
   `wakapi` is a port of its Go code.
 - **What is experimental.** The agent-session classifier (`heartline detect`) is a baseline trained on
   synthetic data and must not be used for a decision about a person
-  ([docs/model-card.md](docs/model-card.md)).
+  (`docs/model-card.md`).
 - **What was tested on.** Every fixture and the demo are synthetic. One real Hackatime export was
   checked, with aggregates only, and found and fixed four defects; no WakaTime dump or API listing has
-  been run. [docs/architecture.md](docs/architecture.md) section 11 lists what real data would settle.
+  been run. `docs/architecture.md` section 11 lists what real data would settle.
 - **The demo.** `uv run heartline demo build --public` builds a static site (a dashboard, a sample
   report and the user guide) that opens from disk with no server; `.github/workflows/pages.yml` publishes
   it to GitHub Pages. Its build fails on a broken link.
-- **No license is granted yet.** The package has none; see [docs/releasing.md](docs/releasing.md).
+- **No license is granted yet.** The package has none; see `docs/releasing.md`.
 - **How it was built.** With Claude Code; the commits carry its `Co-Authored-By` trailer.
 
 ### Catching unattended agent time
