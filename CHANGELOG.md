@@ -1,16 +1,43 @@
 # Changelog
 
 What changed in each version of heartline, in the style of [Keep a Changelog](https://keepachangelog.com/).
-The version is the one in `pyproject.toml`; nothing here has been published (`docs/releasing.md` is
-the checklist and says what is still undecided).
+The version is the one in `pyproject.toml`. [docs/releasing.md](docs/releasing.md) is the release
+checklist and says what is still undecided.
 
 ## [Unreleased]
 
-Phase 2 (docs/phase2.md, closed on 2026-11-30): a reviewer report, hardening, cohort analysis, a
-detector baseline, interop (schemas), a static demo and an accessibility pass, and the first run on a
-real Hackatime export, which found and fixed four defects (see Import and Runs below).
+## [1.0.0] - 2026-12-01
 
-### Phase 3 (docs/phase3.md): catching unattended agent time
+The first release. heartline imports Hackatime, WakaTime and wakatime-cli data, reproduces how
+Hackatime, WakaTime and Wakapi credit time, rebuilds sessions and explains the difference between
+engines heartbeat by heartbeat, raises explainable flags (patterns with their innocent explanations,
+never verdicts), reports on one subject or compares many, and shows it all in a command line, a local
+dashboard and a static demo over synthetic data.
+
+### Release notes
+
+- **What is stable.** The command line (every command takes the same four options, and says in one
+  `error:` line and an exit status what went wrong), the JSON documents (each starts with a `schema`
+  string, and [docs/schemas.md](docs/schemas.md) says what a change may do to one: a new optional key
+  keeps the major version, a removed, renamed or retyped key bumps it) and the five input formats.
+- **What is judgement.** The flags' default thresholds are a reviewer's judgement, not measured on real
+  data, and each flag says what else could explain the same pattern. The duration engines are labelled
+  with how sure we are of each: `hackatime` is Hackatime's own SQL and gives the same totals on every
+  input tested, `wakatime` follows the documentation and has not been checked against the server, and
+  `wakapi` is a port of its Go code.
+- **What is experimental.** The agent-session classifier (`heartline detect`) is a baseline trained on
+  synthetic data and must not be used for a decision about a person
+  ([docs/model-card.md](docs/model-card.md)).
+- **What was tested on.** Every fixture and the demo are synthetic. One real Hackatime export was
+  checked, with aggregates only, and found and fixed four defects; no WakaTime dump or API listing has
+  been run. [docs/architecture.md](docs/architecture.md) section 11 lists what real data would settle.
+- **The demo.** `uv run heartline demo build --public` builds a static site (a dashboard, a sample
+  report and the user guide) that opens from disk with no server; `.github/workflows/pages.yml` publishes
+  it to GitHub Pages. Its build fails on a broken link.
+- **No license is granted yet.** The package has none; see [docs/releasing.md](docs/releasing.md).
+- **How it was built.** With Claude Code; the commits carry its `Co-Authored-By` trailer.
+
+### Catching unattended agent time
 
 - Eight features: `lag_min_s`, `lag_median_s`, `live_heartbeat_share`, `live_prompt_share` and
   `editor_field_share` (how a session's heartbeats arrived and whether an editor filled in a field),
@@ -21,8 +48,8 @@ real Hackatime export, which found and fixed four defects (see Import and Runs b
   prompts for each credited hour), `unbroken_agent_session` (a session of six hours or more in which no
   editor filled in a field), `round_the_clock_days` (a local day in which heartbeats no editor filled in
   fall in 22 of the 24 clock hours) and `agent_tool_only` (every heartbeat a minute or more late and no
-  editor field). `continuous_coverage` stays at 24 hours: the author's own editor sessions run to 22.7
-  hours with no pause.
+  editor field). `continuous_coverage` stays at 24 hours: an editor session can run for most of a day
+  with no pause, so a lower limit would flag ordinary editing.
 - `Flag.role` is `evidence` or `context`; `ai_coding_only_time` and `agent_tool_only` are context. `role`
   is an optional key of the flags JSON, the API and the report model (no schema changes its major
   version). Flags can ask for `local_time` (`Flag.local_time`).
@@ -153,7 +180,7 @@ real Hackatime export, which found and fixed four defects (see Import and Runs b
   that cannot be stored is kept as a note, and the two config readers raise an error that names the file.
 - A `heartline.toml` that is not UTF-8 names the file in its error.
 - Known limits: ijson refuses an integer beyond 2^63 - 1 (the file is refused whole), and a file nested
-  100,000 levels deep is not refused quickly (`docs/robustness.md`, backlog T074b).
+  100,000 levels deep is not refused quickly (`docs/robustness.md`).
 
 - A time zone name that a Windows file name cannot hold (`"`, `|`, `?`, `*`, `<`, `:`) is an unknown
   zone, a 400 from the API and an `error:` line from the command line; it was a 500 and a traceback
@@ -200,8 +227,7 @@ real Hackatime export, which found and fixed four defects (see Import and Runs b
 ### Detector baseline
 
 **The model is a placeholder: it is fitted on invented data and measures nothing about real
-behaviour (docs/phase2.md, milestone 13; docs/model-card.md says what it is and must not be used
-for).**
+behaviour (docs/model-card.md says what it is and must not be used for).**
 
 - `pip install 'heartline[detect]'` adds scikit-learn (the extra `detect`; `uv sync` has it in the
   dev group). Nothing else in heartline imports it: `import heartline.detect` without it stops with
@@ -248,7 +274,7 @@ for).**
 - `heartline schema [NAME] [--list]` prints the JSON Schema of one document or lists them all; the
   files are generated by `scripts/dump_schemas.py`, committed and packed in the wheel
   (docs/schemas.md). The compatibility rule: a new optional key keeps the major version, a removed,
-  renamed or retyped key bumps it, and a bump needs a line in decisions.md and here; four tests
+  renamed or retyped key bumps it, and a bump needs a line here; four tests
   hold it. The fourth compares the files with a copy frozen at the last release
   (`scripts/dump_schemas.py tests/schema_baseline`, a step of docs/releasing.md), which does not move
   with every commit as the last commit's file does; it is skipped until a release has been frozen.
@@ -312,8 +338,7 @@ for).**
   second) where the user agent was parsed again for every row (365 s).
 - At that size the feature export now finishes inside 1 GB of memory (it ran out of memory at 3 GB
   before) and takes 35 s instead of 46 s at 6 GB, the redacted export takes 98 s instead of 150 s and
-  writes the same files byte for byte, and `heartline report` takes 71 s instead of 79 s (backlog
-  T076a).
+  writes the same files byte for byte, and `heartline report` takes 71 s instead of 79 s.
 - Memory at that size: DuckDB uses what its limit gives it as cache, so a peak is the limit and not the
   need. The report and the redacted export finish inside 2 GB and the feature export inside 1 GB, only
   slower (`docs/architecture.md` section 5 has each stage at several limits).
@@ -324,7 +349,7 @@ for).**
   outline beside the solid credited time (blue and orange had differed by colour only, which a grey
   print loses). A style rule in the page's own block, with no `url()`, so the page's safety tests are
   untouched; a browser test measures the paint in print, forced colours and on screen, and the
-  screenshots were looked at once (backlog T071a).
+  screenshots were looked at once.
 
 ### Subjects
 
@@ -342,9 +367,9 @@ for).**
 - `heartline days --as-of` reads a date or a time with no offset in `--tz`, as `--since` and `--until`
   do. Before, it read it as UTC.
 
-## [0.1.0] (not released)
+## [0.1.0] (never published; part of 1.0.0)
 
-The first version. Everything below is new. Where a claim rests on something that could not be checked
+The first working version, kept here because the sections above build on it. Everything below was new. Where a claim rests on something that could not be checked
 against real data, the page it points to says so.
 
 ### Import
