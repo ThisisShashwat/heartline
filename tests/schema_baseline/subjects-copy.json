@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "source": {
+      "title": "Source",
+      "type": "string"
+    },
+    "target": {
+      "title": "Target",
+      "type": "string"
+    },
+    "project": {
+      "title": "Project",
+      "type": "string"
+    },
+    "import_id": {
+      "title": "Import Id",
+      "type": "integer"
+    },
+    "read": {
+      "title": "Read",
+      "type": "integer"
+    },
+    "inserted": {
+      "title": "Inserted",
+      "type": "integer"
+    },
+    "duplicate": {
+      "title": "Duplicate",
+      "type": "integer"
+    },
+    "time_range": {
+      "items": {
+        "type": "number"
+      },
+      "title": "Time Range",
+      "type": "array"
+    },
+    "schema": {
+      "const": "heartline.subjects-copy/1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "source",
+    "target",
+    "project",
+    "import_id",
+    "read",
+    "inserted",
+    "duplicate",
+    "time_range"
+  ],
+  "title": "heartline.subjects-copy/1",
+  "type": "object"
+}

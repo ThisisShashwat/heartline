@@ -1,0 +1,220 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "HeartbeatBucket": {
+      "properties": {
+        "start": {
+          "title": "Start",
+          "type": "number"
+        },
+        "end": {
+          "title": "End",
+          "type": "number"
+        },
+        "heartbeats": {
+          "title": "Heartbeats",
+          "type": "integer"
+        },
+        "ai_coding": {
+          "title": "Ai Coding",
+          "type": "integer"
+        },
+        "writes": {
+          "title": "Writes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "start",
+        "end",
+        "heartbeats",
+        "ai_coding",
+        "writes"
+      ],
+      "title": "HeartbeatBucket",
+      "type": "object"
+    },
+    "HeartbeatPoint": {
+      "properties": {
+        "seq": {
+          "title": "Seq",
+          "type": "integer"
+        },
+        "time": {
+          "title": "Time",
+          "type": "number"
+        },
+        "category": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Category"
+        },
+        "type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Type"
+        },
+        "entity": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Entity"
+        },
+        "project": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Project"
+        },
+        "language": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Language"
+        },
+        "editor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Editor"
+        },
+        "is_write": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Is Write"
+        }
+      },
+      "required": [
+        "seq",
+        "time",
+        "category",
+        "type",
+        "entity",
+        "project",
+        "language",
+        "editor",
+        "is_write"
+      ],
+      "title": "HeartbeatPoint",
+      "type": "object"
+    }
+  },
+  "description": "Either `points` (every heartbeat, `bucket_s` null) or `buckets`, never both.",
+  "properties": {
+    "schema": {
+      "const": "heartline.api.heartbeats/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "subject": {
+      "title": "Subject",
+      "type": "string"
+    },
+    "total": {
+      "title": "Total",
+      "type": "integer"
+    },
+    "first": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "First"
+    },
+    "last": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Last"
+    },
+    "limit": {
+      "title": "Limit",
+      "type": "integer"
+    },
+    "bucket_s": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Bucket S"
+    },
+    "points": {
+      "items": {
+        "$ref": "#/$defs/HeartbeatPoint"
+      },
+      "title": "Points",
+      "type": "array"
+    },
+    "buckets": {
+      "items": {
+        "$ref": "#/$defs/HeartbeatBucket"
+      },
+      "title": "Buckets",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "subject",
+    "total",
+    "first",
+    "last",
+    "limit",
+    "bucket_s",
+    "points",
+    "buckets"
+  ],
+  "title": "heartline.api.heartbeats/1",
+  "type": "object"
+}

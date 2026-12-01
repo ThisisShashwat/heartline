@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Count": {
+      "properties": {
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        },
+        "heartbeats": {
+          "title": "Heartbeats",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "value",
+        "heartbeats"
+      ],
+      "title": "Count",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "schema": {
+      "const": "heartline.api.summary/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "subject": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Subject"
+    },
+    "heartbeats": {
+      "title": "Heartbeats",
+      "type": "integer"
+    },
+    "first": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "First"
+    },
+    "last": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Last"
+    },
+    "imports": {
+      "title": "Imports",
+      "type": "integer"
+    },
+    "rejects": {
+      "title": "Rejects",
+      "type": "integer"
+    },
+    "counts": {
+      "additionalProperties": {
+        "items": {
+          "$ref": "#/$defs/Count"
+        },
+        "type": "array"
+      },
+      "title": "Counts",
+      "type": "object"
+    }
+  },
+  "required": [
+    "schema",
+    "subject",
+    "heartbeats",
+    "first",
+    "last",
+    "imports",
+    "rejects",
+    "counts"
+  ],
+  "title": "heartline.api.summary/1",
+  "type": "object"
+}

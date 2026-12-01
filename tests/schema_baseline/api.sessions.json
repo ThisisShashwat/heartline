@@ -1,0 +1,210 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "EngineUsed": {
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "fidelity": {
+          "title": "Fidelity",
+          "type": "string"
+        },
+        "timeout_s": {
+          "title": "Timeout S",
+          "type": "number"
+        },
+        "inside_s": {
+          "title": "Inside S",
+          "type": "number"
+        },
+        "between_s": {
+          "title": "Between S",
+          "type": "number"
+        },
+        "total_s": {
+          "title": "Total S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "name",
+        "fidelity",
+        "timeout_s",
+        "inside_s",
+        "between_s",
+        "total_s"
+      ],
+      "title": "EngineUsed",
+      "type": "object"
+    },
+    "SessionMetrics": {
+      "properties": {
+        "session": {
+          "title": "Session",
+          "type": "integer"
+        },
+        "start": {
+          "title": "Start",
+          "type": "number"
+        },
+        "end": {
+          "title": "End",
+          "type": "number"
+        },
+        "wall_s": {
+          "title": "Wall S",
+          "type": "number"
+        },
+        "heartbeats": {
+          "title": "Heartbeats",
+          "type": "integer"
+        },
+        "writes": {
+          "title": "Writes",
+          "type": "integer"
+        },
+        "known_writes": {
+          "title": "Known Writes",
+          "type": "integer"
+        },
+        "write_ratio": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Write Ratio"
+        },
+        "credited_s": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "Credited S",
+          "type": "object"
+        },
+        "credit_ratio": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": "Credit Ratio",
+          "type": "object"
+        },
+        "projects": {
+          "items": {
+            "$ref": "#/$defs/Share"
+          },
+          "title": "Projects",
+          "type": "array"
+        },
+        "languages": {
+          "items": {
+            "$ref": "#/$defs/Share"
+          },
+          "title": "Languages",
+          "type": "array"
+        }
+      },
+      "required": [
+        "session",
+        "start",
+        "end",
+        "wall_s",
+        "heartbeats",
+        "writes",
+        "known_writes",
+        "write_ratio",
+        "credited_s",
+        "credit_ratio",
+        "projects",
+        "languages"
+      ],
+      "title": "SessionMetrics",
+      "type": "object"
+    },
+    "Share": {
+      "properties": {
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        },
+        "heartbeats": {
+          "title": "Heartbeats",
+          "type": "integer"
+        },
+        "share": {
+          "title": "Share",
+          "type": "number"
+        }
+      },
+      "required": [
+        "value",
+        "heartbeats",
+        "share"
+      ],
+      "title": "Share",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "schema": {
+      "const": "heartline.api.sessions/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "subject": {
+      "title": "Subject",
+      "type": "string"
+    },
+    "threshold_s": {
+      "title": "Threshold S",
+      "type": "number"
+    },
+    "tz": {
+      "title": "Tz",
+      "type": "string"
+    },
+    "engines": {
+      "items": {
+        "$ref": "#/$defs/EngineUsed"
+      },
+      "title": "Engines",
+      "type": "array"
+    },
+    "sessions": {
+      "items": {
+        "$ref": "#/$defs/SessionMetrics"
+      },
+      "title": "Sessions",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "subject",
+    "threshold_s",
+    "tz",
+    "engines",
+    "sessions"
+  ],
+  "title": "heartline.api.sessions/1",
+  "type": "object"
+}

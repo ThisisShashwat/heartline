@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Row": {
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        },
+        "heartbeats": {
+          "title": "Heartbeats",
+          "type": "integer"
+        },
+        "credited_s": {
+          "title": "Credited S",
+          "type": "number"
+        },
+        "server_s": {
+          "title": "Server S",
+          "type": "integer"
+        },
+        "share": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Share"
+        }
+      },
+      "required": [
+        "value",
+        "heartbeats",
+        "credited_s",
+        "server_s",
+        "share"
+      ],
+      "title": "Row",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "subject": {
+      "title": "Subject",
+      "type": "string"
+    },
+    "engine": {
+      "title": "Engine",
+      "type": "string"
+    },
+    "fidelity": {
+      "title": "Fidelity",
+      "type": "string"
+    },
+    "timeout_s": {
+      "title": "Timeout S",
+      "type": "number"
+    },
+    "by": {
+      "title": "By",
+      "type": "string"
+    },
+    "attribution": {
+      "title": "Attribution",
+      "type": "string"
+    },
+    "attributions": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Attributions",
+      "type": "array"
+    },
+    "rule": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Rule",
+      "type": "array"
+    },
+    "total_s": {
+      "title": "Total S",
+      "type": "number"
+    },
+    "grouped_s": {
+      "title": "Grouped S",
+      "type": "number"
+    },
+    "lost_s": {
+      "title": "Lost S",
+      "type": "number"
+    },
+    "rows": {
+      "items": {
+        "$ref": "#/$defs/Row"
+      },
+      "title": "Rows",
+      "type": "array"
+    },
+    "schema": {
+      "const": "heartline.breakdown/1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "subject",
+    "engine",
+    "fidelity",
+    "timeout_s",
+    "by",
+    "attribution",
+    "attributions",
+    "rule",
+    "total_s",
+    "grouped_s",
+    "lost_s",
+    "rows"
+  ],
+  "title": "heartline.breakdown/1",
+  "type": "object"
+}

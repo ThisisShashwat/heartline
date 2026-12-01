@@ -1,0 +1,159 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "EngineDurations": {
+      "properties": {
+        "engine": {
+          "title": "Engine",
+          "type": "string"
+        },
+        "fidelity": {
+          "title": "Fidelity",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "grouping": {
+          "title": "Grouping",
+          "type": "string"
+        },
+        "timeout_s": {
+          "title": "Timeout S",
+          "type": "number"
+        },
+        "total": {
+          "$ref": "#/$defs/Total"
+        },
+        "group_by": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Group By",
+          "type": "array"
+        },
+        "groups": {
+          "items": {
+            "$ref": "#/$defs/Group"
+          },
+          "title": "Groups",
+          "type": "array"
+        }
+      },
+      "required": [
+        "engine",
+        "fidelity",
+        "description",
+        "grouping",
+        "timeout_s",
+        "total",
+        "group_by",
+        "groups"
+      ],
+      "title": "EngineDurations",
+      "type": "object"
+    },
+    "Group": {
+      "properties": {
+        "heartbeats": {
+          "title": "Heartbeats",
+          "type": "integer"
+        },
+        "credited_s": {
+          "title": "Credited S",
+          "type": "number"
+        },
+        "server_s": {
+          "title": "Server S",
+          "type": "integer"
+        },
+        "lost_s": {
+          "title": "Lost S",
+          "type": "number"
+        },
+        "group": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": "Group",
+          "type": "object"
+        }
+      },
+      "required": [
+        "heartbeats",
+        "credited_s",
+        "server_s",
+        "lost_s",
+        "group"
+      ],
+      "title": "Group",
+      "type": "object"
+    },
+    "Total": {
+      "properties": {
+        "heartbeats": {
+          "title": "Heartbeats",
+          "type": "integer"
+        },
+        "credited_s": {
+          "title": "Credited S",
+          "type": "number"
+        },
+        "server_s": {
+          "title": "Server S",
+          "type": "integer"
+        },
+        "lost_s": {
+          "title": "Lost S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "heartbeats",
+        "credited_s",
+        "server_s",
+        "lost_s"
+      ],
+      "title": "Total",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "schema": {
+      "const": "heartline.api.durations/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "subject": {
+      "title": "Subject",
+      "type": "string"
+    },
+    "tz": {
+      "title": "Tz",
+      "type": "string"
+    },
+    "engines": {
+      "items": {
+        "$ref": "#/$defs/EngineDurations"
+      },
+      "title": "Engines",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "subject",
+    "tz",
+    "engines"
+  ],
+  "title": "heartline.api.durations/1",
+  "type": "object"
+}

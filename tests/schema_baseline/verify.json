@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "matches": {
+      "title": "Matches",
+      "type": "boolean"
+    },
+    "exact": {
+      "title": "Exact",
+      "type": "boolean"
+    },
+    "kind": {
+      "title": "Kind",
+      "type": "string"
+    },
+    "server_s": {
+      "title": "Server S",
+      "type": "integer"
+    },
+    "computed_s": {
+      "title": "Computed S",
+      "type": "number"
+    },
+    "computed_whole_s": {
+      "title": "Computed Whole S",
+      "type": "integer"
+    },
+    "difference_s": {
+      "title": "Difference S",
+      "type": "integer"
+    },
+    "tolerance_s": {
+      "title": "Tolerance S",
+      "type": "integer"
+    },
+    "window": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Window"
+    },
+    "heartbeats": {
+      "title": "Heartbeats",
+      "type": "integer"
+    },
+    "deleted": {
+      "title": "Deleted",
+      "type": "integer"
+    },
+    "rejected": {
+      "title": "Rejected",
+      "type": "integer"
+    },
+    "warnings": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    },
+    "engine": {
+      "title": "Engine",
+      "type": "string"
+    },
+    "fidelity": {
+      "title": "Fidelity",
+      "type": "string"
+    },
+    "timeout_s": {
+      "title": "Timeout S",
+      "type": "number"
+    },
+    "schema": {
+      "const": "heartline.verify/1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "matches",
+    "exact",
+    "kind",
+    "server_s",
+    "computed_s",
+    "computed_whole_s",
+    "difference_s",
+    "tolerance_s",
+    "window",
+    "heartbeats",
+    "deleted",
+    "rejected",
+    "warnings",
+    "engine",
+    "fidelity",
+    "timeout_s"
+  ],
+  "title": "heartline.verify/1",
+  "type": "object"
+}

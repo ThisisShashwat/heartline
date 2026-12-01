@@ -34,7 +34,7 @@ A wheel is the installable file. Build the dashboard first (above), or the wheel
 
 ```bash
 uv build
-uv run --isolated --no-project --with dist/heartline-0.1.0-py3-none-any.whl heartline --version
+uv run --isolated --no-project --with dist/heartline-1.0.0-py3-none-any.whl heartline --version
 ```
 
 The second command installs the wheel into a throwaway environment and runs it there, which is how

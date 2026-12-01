@@ -1,6 +1,6 @@
 [project]
 name = "heartline"
-version = "0.1.0"
+version = "1.0.0"
 description = "Open-source toolkit for understanding and auditing WakaTime-compatible coding time: reproduce how each server credits time, rebuild sessions, explain gaps, compare people or projects, and see how much of it an AI coding agent drove."
 readme = "README.md"
 authors = [{ name = "heartline contributors" }]
@@ -9,7 +9,7 @@ keywords = ["wakatime", "hackatime", "wakapi", "heartbeats", "time-tracking", "a
 # (docs/releasing.md, a blocking step). tests/test_packaging.py keeps the metadata and the
 # LICENSE file in step once one is chosen.
 classifiers = [
-    "Development Status :: 3 - Alpha",
+    "Development Status :: 4 - Beta",
     "Environment :: Console",
     "Environment :: Web Environment",
     "Framework :: FastAPI",

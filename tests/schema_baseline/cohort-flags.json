@@ -1,0 +1,194 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "CohortColumn": {
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "dtype": {
+          "title": "Dtype",
+          "type": "string"
+        },
+        "definition": {
+          "title": "Definition",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "dtype",
+        "definition"
+      ],
+      "title": "CohortColumn",
+      "type": "object"
+    },
+    "CohortFlagInfo": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "role": {
+          "default": "evidence",
+          "enum": [
+            "evidence",
+            "context"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "unit": {
+          "default": "heartbeat",
+          "enum": [
+            "heartbeat",
+            "session",
+            "Claude session",
+            "day"
+          ],
+          "title": "Unit",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "caveat": {
+          "title": "Caveat",
+          "type": "string"
+        },
+        "look_next": {
+          "default": "",
+          "title": "Look Next",
+          "type": "string"
+        },
+        "settings": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "Settings",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "description",
+        "caveat",
+        "settings"
+      ],
+      "title": "CohortFlagInfo",
+      "type": "object"
+    },
+    "FlagCount": {
+      "properties": {
+        "rows": {
+          "title": "Rows",
+          "type": "integer"
+        },
+        "sessions": {
+          "title": "Sessions",
+          "type": "integer"
+        },
+        "credited_s": {
+          "title": "Credited S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "rows",
+        "sessions",
+        "credited_s"
+      ],
+      "title": "FlagCount",
+      "type": "object"
+    },
+    "SubjectFlags": {
+      "properties": {
+        "subject": {
+          "title": "Subject",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Label"
+        },
+        "flags": {
+          "additionalProperties": {
+            "$ref": "#/$defs/FlagCount"
+          },
+          "title": "Flags",
+          "type": "object"
+        }
+      },
+      "required": [
+        "subject",
+        "label",
+        "flags"
+      ],
+      "title": "SubjectFlags",
+      "type": "object"
+    }
+  },
+  "description": "What `heartline cohort flags --json` prints. A flag is evidence for a reviewer with an\ninnocent explanation beside it, never a verdict; no column combines two flags.",
+  "properties": {
+    "schema": {
+      "const": "heartline.cohort-flags/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "note": {
+      "title": "Note",
+      "type": "string"
+    },
+    "sort": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Sort"
+    },
+    "flags": {
+      "items": {
+        "$ref": "#/$defs/CohortFlagInfo"
+      },
+      "title": "Flags",
+      "type": "array"
+    },
+    "columns": {
+      "items": {
+        "$ref": "#/$defs/CohortColumn"
+      },
+      "title": "Columns",
+      "type": "array"
+    },
+    "subjects": {
+      "items": {
+        "$ref": "#/$defs/SubjectFlags"
+      },
+      "title": "Subjects",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "note",
+    "sort",
+    "flags",
+    "columns",
+    "subjects"
+  ],
+  "title": "heartline.cohort-flags/1",
+  "type": "object"
+}

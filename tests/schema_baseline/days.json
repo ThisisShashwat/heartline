@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Day": {
+      "additionalProperties": false,
+      "properties": {
+        "day": {
+          "title": "Day",
+          "type": "string"
+        },
+        "heartbeats": {
+          "title": "Heartbeats",
+          "type": "integer"
+        },
+        "credited_s": {
+          "title": "Credited S",
+          "type": "number"
+        },
+        "counts": {
+          "title": "Counts",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "day",
+        "heartbeats",
+        "credited_s",
+        "counts"
+      ],
+      "title": "Day",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "subject": {
+      "title": "Subject",
+      "type": "string"
+    },
+    "tz": {
+      "title": "Tz",
+      "type": "string"
+    },
+    "as_of_day": {
+      "title": "As Of Day",
+      "type": "string"
+    },
+    "streak": {
+      "title": "Streak",
+      "type": "integer"
+    },
+    "days": {
+      "items": {
+        "$ref": "#/$defs/Day"
+      },
+      "title": "Days",
+      "type": "array"
+    },
+    "schema": {
+      "const": "heartline.days/1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "subject",
+    "tz",
+    "as_of_day",
+    "streak",
+    "days"
+  ],
+  "title": "heartline.days/1",
+  "type": "object"
+}

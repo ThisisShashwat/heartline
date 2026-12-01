@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "ColumnSpread": {
+      "properties": {
+        "column": {
+          "title": "Column",
+          "type": "string"
+        },
+        "subjects": {
+          "title": "Subjects",
+          "type": "integer"
+        },
+        "median": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Median"
+        },
+        "p10": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "P10"
+        },
+        "p90": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "P90"
+        },
+        "mad": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Mad"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Note"
+        },
+        "outliers": {
+          "items": {
+            "$ref": "#/$defs/OutlierRow"
+          },
+          "title": "Outliers",
+          "type": "array"
+        }
+      },
+      "required": [
+        "column",
+        "subjects",
+        "median",
+        "p10",
+        "p90",
+        "mad",
+        "note",
+        "outliers"
+      ],
+      "title": "ColumnSpread",
+      "type": "object"
+    },
+    "OutlierRow": {
+      "properties": {
+        "subject": {
+          "title": "Subject",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "number"
+        },
+        "z": {
+          "title": "Z",
+          "type": "number"
+        }
+      },
+      "required": [
+        "subject",
+        "value",
+        "z"
+      ],
+      "title": "OutlierRow",
+      "type": "object"
+    }
+  },
+  "description": "What `heartline cohort outliers --json` prints. An outlier is unusual compared with this\ncohort and says nothing about why.",
+  "properties": {
+    "schema": {
+      "const": "heartline.cohort-outliers/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "note": {
+      "title": "Note",
+      "type": "string"
+    },
+    "limit": {
+      "title": "Limit",
+      "type": "number"
+    },
+    "min_subjects": {
+      "title": "Min Subjects",
+      "type": "integer"
+    },
+    "columns": {
+      "items": {
+        "$ref": "#/$defs/ColumnSpread"
+      },
+      "title": "Columns",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "note",
+    "limit",
+    "min_subjects",
+    "columns"
+  ],
+  "title": "heartline.cohort-outliers/1",
+  "type": "object"
+}

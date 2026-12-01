@@ -1,0 +1,355 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Check": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "pass",
+            "fail",
+            "skipped"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "detail": {
+          "title": "Detail",
+          "type": "string"
+        },
+        "numbers": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "default": {},
+          "title": "Numbers",
+          "type": "object"
+        }
+      },
+      "required": [
+        "name",
+        "status",
+        "detail"
+      ],
+      "title": "Check",
+      "type": "object"
+    },
+    "Coefficient": {
+      "additionalProperties": false,
+      "description": "A logistic model's coefficient of one column. The features are standardised, so the sizes\ncompare with each other; an indicator column (`x is missing`) is 0 or 1.",
+      "properties": {
+        "column": {
+          "title": "Column",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "number"
+        }
+      },
+      "required": [
+        "column",
+        "value"
+      ],
+      "title": "Coefficient",
+      "type": "object"
+    },
+    "FoldResult": {
+      "additionalProperties": false,
+      "properties": {
+        "fold": {
+          "title": "Fold",
+          "type": "integer"
+        },
+        "threshold": {
+          "title": "Threshold",
+          "type": "number"
+        },
+        "train_groups": {
+          "title": "Train Groups",
+          "type": "integer"
+        },
+        "test_groups": {
+          "title": "Test Groups",
+          "type": "integer"
+        },
+        "metrics": {
+          "$ref": "#/$defs/Metrics"
+        }
+      },
+      "required": [
+        "fold",
+        "threshold",
+        "train_groups",
+        "test_groups",
+        "metrics"
+      ],
+      "title": "FoldResult",
+      "type": "object"
+    },
+    "Importance": {
+      "additionalProperties": false,
+      "description": "How much shuffling one feature among the held-out sessions lowers the ROC AUC, on average\nover the folds and the shuffles. Near 0 means the model does not use it, or its neighbours say\nthe same.",
+      "properties": {
+        "feature": {
+          "title": "Feature",
+          "type": "string"
+        },
+        "drop": {
+          "title": "Drop",
+          "type": "number"
+        }
+      },
+      "required": [
+        "feature",
+        "drop"
+      ],
+      "title": "Importance",
+      "type": "object"
+    },
+    "Metrics": {
+      "additionalProperties": false,
+      "description": "The numbers for one set of test sessions: a fold's or all of them pooled. A metric that\nneeds both labels in the set is None when the set has one.",
+      "properties": {
+        "sessions": {
+          "title": "Sessions",
+          "type": "integer"
+        },
+        "positives": {
+          "title": "Positives",
+          "type": "integer"
+        },
+        "roc_auc": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Roc Auc"
+        },
+        "pr_auc": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Pr Auc"
+        },
+        "balanced_accuracy": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Balanced Accuracy"
+        },
+        "brier": {
+          "title": "Brier",
+          "type": "number"
+        }
+      },
+      "required": [
+        "sessions",
+        "positives",
+        "roc_auc",
+        "pr_auc",
+        "balanced_accuracy",
+        "brier"
+      ],
+      "title": "Metrics",
+      "type": "object"
+    },
+    "ReliabilityBin": {
+      "additionalProperties": false,
+      "description": "The sessions whose score is in `[low, high)` (the last bin also holds 1): how many, what the\nmodel said on average and the share that really were positive.",
+      "properties": {
+        "low": {
+          "title": "Low",
+          "type": "number"
+        },
+        "high": {
+          "title": "High",
+          "type": "number"
+        },
+        "sessions": {
+          "title": "Sessions",
+          "type": "integer"
+        },
+        "mean_predicted": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Mean Predicted"
+        },
+        "observed": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Observed"
+        }
+      },
+      "required": [
+        "low",
+        "high",
+        "sessions",
+        "mean_predicted",
+        "observed"
+      ],
+      "title": "ReliabilityBin",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "heartline.evaluation/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "caveat": {
+      "default": "A score is only as good as the labels it was fitted against.",
+      "title": "Caveat",
+      "type": "string"
+    },
+    "status": {
+      "title": "Status",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "logistic",
+        "tree"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "positive": {
+      "title": "Positive",
+      "type": "string"
+    },
+    "negative": {
+      "title": "Negative",
+      "type": "string"
+    },
+    "group_by": {
+      "title": "Group By",
+      "type": "string"
+    },
+    "folds": {
+      "title": "Folds",
+      "type": "integer"
+    },
+    "seed": {
+      "title": "Seed",
+      "type": "integer"
+    },
+    "features": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Features",
+      "type": "array"
+    },
+    "sessions": {
+      "title": "Sessions",
+      "type": "integer"
+    },
+    "sessions_per_label": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "title": "Sessions Per Label",
+      "type": "object"
+    },
+    "groups_per_label": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "title": "Groups Per Label",
+      "type": "object"
+    },
+    "fold_results": {
+      "items": {
+        "$ref": "#/$defs/FoldResult"
+      },
+      "title": "Fold Results",
+      "type": "array"
+    },
+    "pooled": {
+      "$ref": "#/$defs/Metrics"
+    },
+    "reliability": {
+      "items": {
+        "$ref": "#/$defs/ReliabilityBin"
+      },
+      "title": "Reliability",
+      "type": "array"
+    },
+    "coefficients": {
+      "items": {
+        "$ref": "#/$defs/Coefficient"
+      },
+      "title": "Coefficients",
+      "type": "array"
+    },
+    "importance": {
+      "items": {
+        "$ref": "#/$defs/Importance"
+      },
+      "title": "Importance",
+      "type": "array"
+    },
+    "checks": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Check"
+      },
+      "title": "Checks",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "status",
+    "kind",
+    "positive",
+    "negative",
+    "group_by",
+    "folds",
+    "seed",
+    "features",
+    "sessions",
+    "sessions_per_label",
+    "groups_per_label",
+    "fold_results",
+    "pooled",
+    "reliability",
+    "coefficients",
+    "importance"
+  ],
+  "title": "heartline.evaluation/1",
+  "type": "object"
+}

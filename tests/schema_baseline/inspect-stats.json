@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "_Count": {
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        },
+        "rows": {
+          "title": "Rows",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "value",
+        "rows"
+      ],
+      "title": "_Count",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "rows": {
+      "title": "Rows",
+      "type": "integer"
+    },
+    "first": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "First"
+    },
+    "last": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Last"
+    },
+    "counts": {
+      "additionalProperties": {
+        "items": {
+          "$ref": "#/$defs/_Count"
+        },
+        "type": "array"
+      },
+      "title": "Counts",
+      "type": "object"
+    },
+    "schema": {
+      "const": "heartline.inspect-stats/1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "rows",
+    "first",
+    "last",
+    "counts"
+  ],
+  "title": "heartline.inspect-stats/1",
+  "type": "object"
+}

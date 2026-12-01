@@ -1,0 +1,265 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Matching": {
+      "description": "Predicted heartbeats against the observed `ai coding` ones of the window, paired one to one\nby type and entity and by time within the tolerance.",
+      "properties": {
+        "predicted": {
+          "title": "Predicted",
+          "type": "integer"
+        },
+        "observed": {
+          "title": "Observed",
+          "type": "integer"
+        },
+        "matched": {
+          "title": "Matched",
+          "type": "integer"
+        },
+        "precision": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Precision"
+        },
+        "recall": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Recall"
+        }
+      },
+      "required": [
+        "predicted",
+        "observed",
+        "matched",
+        "precision",
+        "recall"
+      ],
+      "title": "Matching",
+      "type": "object"
+    },
+    "RunValidation": {
+      "properties": {
+        "run_id": {
+          "title": "Run Id",
+          "type": "string"
+        },
+        "task": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Task"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Label"
+        },
+        "status": {
+          "title": "Status",
+          "type": "string"
+        },
+        "end_source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "End Source"
+        },
+        "start": {
+          "title": "Start",
+          "type": "number"
+        },
+        "window_end": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Window End"
+        },
+        "tolerance_s": {
+          "title": "Tolerance S",
+          "type": "number"
+        },
+        "matching": {
+          "$ref": "#/$defs/Matching"
+        },
+        "session": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SessionKey"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "observed": {
+          "additionalProperties": {
+            "$ref": "#/$defs/SideCredit"
+          },
+          "title": "Observed",
+          "type": "object"
+        },
+        "predicted": {
+          "additionalProperties": {
+            "$ref": "#/$defs/SideCredit"
+          },
+          "title": "Predicted",
+          "type": "object"
+        }
+      },
+      "required": [
+        "run_id",
+        "task",
+        "label",
+        "status",
+        "end_source",
+        "start",
+        "window_end",
+        "tolerance_s",
+        "matching",
+        "session",
+        "observed",
+        "predicted"
+      ],
+      "title": "RunValidation",
+      "type": "object"
+    },
+    "SessionKey": {
+      "description": "The window's heartbeats by their `ai_session`, against the run's own session id.",
+      "properties": {
+        "session_id": {
+          "title": "Session Id",
+          "type": "string"
+        },
+        "window": {
+          "title": "Window",
+          "type": "integer"
+        },
+        "same": {
+          "title": "Same",
+          "type": "integer"
+        },
+        "other": {
+          "title": "Other",
+          "type": "integer"
+        },
+        "none": {
+          "title": "None",
+          "type": "integer"
+        },
+        "unattributed_share": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Unattributed Share"
+        },
+        "holds": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Holds"
+        }
+      },
+      "required": [
+        "session_id",
+        "window",
+        "same",
+        "other",
+        "none",
+        "unattributed_share",
+        "holds"
+      ],
+      "title": "SessionKey",
+      "type": "object"
+    },
+    "SideCredit": {
+      "properties": {
+        "heartbeats": {
+          "title": "Heartbeats",
+          "type": "integer"
+        },
+        "credited_s": {
+          "title": "Credited S",
+          "type": "number"
+        },
+        "lost_s": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "Lost S",
+          "type": "object"
+        }
+      },
+      "required": [
+        "heartbeats",
+        "credited_s",
+        "lost_s"
+      ],
+      "title": "SideCredit",
+      "type": "object"
+    }
+  },
+  "description": "What `heartline runs validate --json` prints, run by run.",
+  "properties": {
+    "schema": {
+      "const": "heartline.runs-validation/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "runs": {
+      "items": {
+        "$ref": "#/$defs/RunValidation"
+      },
+      "title": "Runs",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "runs"
+  ],
+  "title": "heartline.runs-validation/1",
+  "type": "object"
+}

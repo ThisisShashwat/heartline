@@ -1,0 +1,223 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Run": {
+      "properties": {
+        "run_id": {
+          "title": "Run Id",
+          "type": "string"
+        },
+        "task": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Task"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Label"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Model"
+        },
+        "claude": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Claude"
+        },
+        "wakatime_cli": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Wakatime Cli"
+        },
+        "session_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Session Id"
+        },
+        "exit_code": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Exit Code"
+        },
+        "is_error": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Is Error"
+        },
+        "status": {
+          "title": "Status",
+          "type": "string"
+        },
+        "start": {
+          "title": "Start",
+          "type": "number"
+        },
+        "end": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "End"
+        },
+        "end_source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "End Source"
+        },
+        "window_end": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Window End"
+        },
+        "observed": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RunCredit"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "predicted": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RunCredit"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "run_id",
+        "task",
+        "label",
+        "model",
+        "claude",
+        "wakatime_cli",
+        "session_id",
+        "exit_code",
+        "is_error",
+        "status",
+        "start",
+        "end",
+        "end_source",
+        "window_end",
+        "observed",
+        "predicted"
+      ],
+      "title": "Run",
+      "type": "object"
+    },
+    "RunCredit": {
+      "properties": {
+        "heartbeats": {
+          "title": "Heartbeats",
+          "type": "integer"
+        },
+        "credited_s": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "Credited S",
+          "type": "object"
+        }
+      },
+      "required": [
+        "heartbeats",
+        "credited_s"
+      ],
+      "title": "RunCredit",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "schema": {
+      "const": "heartline.runs/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "runs": {
+      "items": {
+        "$ref": "#/$defs/Run"
+      },
+      "title": "Runs",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "runs"
+  ],
+  "title": "heartline.runs/1",
+  "type": "object"
+}

@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Contributor": {
+      "additionalProperties": false,
+      "properties": {
+        "column": {
+          "title": "Column",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "number"
+        },
+        "effect": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Effect"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "column",
+        "value",
+        "effect",
+        "text"
+      ],
+      "title": "Contributor",
+      "type": "object"
+    },
+    "SessionScore": {
+      "additionalProperties": false,
+      "properties": {
+        "start_time": {
+          "title": "Start Time",
+          "type": "number"
+        },
+        "end_time": {
+          "title": "End Time",
+          "type": "number"
+        },
+        "heartbeats": {
+          "title": "Heartbeats",
+          "type": "integer"
+        },
+        "probability": {
+          "title": "Probability",
+          "type": "number"
+        },
+        "contributors": {
+          "items": {
+            "$ref": "#/$defs/Contributor"
+          },
+          "title": "Contributors",
+          "type": "array"
+        }
+      },
+      "required": [
+        "start_time",
+        "end_time",
+        "heartbeats",
+        "probability",
+        "contributors"
+      ],
+      "title": "SessionScore",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "heartline.scores/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "status": {
+      "title": "Status",
+      "type": "string"
+    },
+    "note": {
+      "title": "Note",
+      "type": "string"
+    },
+    "subject": {
+      "title": "Subject",
+      "type": "string"
+    },
+    "kind": {
+      "title": "Kind",
+      "type": "string"
+    },
+    "positive": {
+      "title": "Positive",
+      "type": "string"
+    },
+    "negative": {
+      "title": "Negative",
+      "type": "string"
+    },
+    "threshold_s": {
+      "title": "Threshold S",
+      "type": "number"
+    },
+    "sessions": {
+      "items": {
+        "$ref": "#/$defs/SessionScore"
+      },
+      "title": "Sessions",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "status",
+    "note",
+    "subject",
+    "kind",
+    "positive",
+    "negative",
+    "threshold_s",
+    "sessions"
+  ],
+  "title": "heartline.scores/1",
+  "type": "object"
+}

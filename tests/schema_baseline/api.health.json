@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "schema": {
+      "const": "heartline.api.health/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "status": {
+      "const": "ok",
+      "title": "Status",
+      "type": "string"
+    },
+    "heartline_version": {
+      "title": "Heartline Version",
+      "type": "string"
+    },
+    "duckdb_version": {
+      "title": "Duckdb Version",
+      "type": "string"
+    },
+    "schema_version": {
+      "title": "Schema Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema",
+    "status",
+    "heartline_version",
+    "duckdb_version",
+    "schema_version"
+  ],
+  "title": "heartline.api.health/1",
+  "type": "object"
+}

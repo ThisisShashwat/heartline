@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "_Column": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "dtype": {
+          "title": "Dtype",
+          "type": "string"
+        },
+        "definition": {
+          "title": "Definition",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "dtype",
+        "definition"
+      ],
+      "title": "_Column",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "heartline_version": {
+      "title": "Heartline Version",
+      "type": "string"
+    },
+    "feature_version": {
+      "title": "Feature Version",
+      "type": "string"
+    },
+    "session_threshold_s": {
+      "title": "Session Threshold S",
+      "type": "number"
+    },
+    "tz": {
+      "title": "Tz",
+      "type": "string"
+    },
+    "scope": {
+      "title": "Scope",
+      "type": "string"
+    },
+    "window": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Window"
+    },
+    "columns": {
+      "items": {
+        "$ref": "#/$defs/_Column"
+      },
+      "title": "Columns",
+      "type": "array"
+    },
+    "rows": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Rows",
+      "type": "array"
+    },
+    "schema": {
+      "const": "heartline.cohort-table/1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "heartline_version",
+    "feature_version",
+    "session_threshold_s",
+    "tz",
+    "scope",
+    "window",
+    "columns",
+    "rows"
+  ],
+  "title": "heartline.cohort-table/1",
+  "type": "object"
+}

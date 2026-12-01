@@ -1,0 +1,204 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Bin": {
+      "additionalProperties": false,
+      "properties": {
+        "low_s": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Low S"
+        },
+        "high_s": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "High S"
+        },
+        "gaps": {
+          "title": "Gaps",
+          "type": "integer"
+        },
+        "seconds": {
+          "title": "Seconds",
+          "type": "number"
+        },
+        "share": {
+          "title": "Share",
+          "type": "number"
+        }
+      },
+      "required": [
+        "low_s",
+        "high_s",
+        "gaps",
+        "seconds",
+        "share"
+      ],
+      "title": "Bin",
+      "type": "object"
+    },
+    "EngineGaps": {
+      "additionalProperties": false,
+      "properties": {
+        "engine": {
+          "title": "Engine",
+          "type": "string"
+        },
+        "fidelity": {
+          "title": "Fidelity",
+          "type": "string"
+        },
+        "timeout_s": {
+          "title": "Timeout S",
+          "type": "number"
+        },
+        "gaps": {
+          "title": "Gaps",
+          "type": "integer"
+        },
+        "at_or_above": {
+          "title": "At Or Above",
+          "type": "integer"
+        },
+        "at_or_above_share": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "At Or Above Share"
+        },
+        "short_of_full": {
+          "title": "Short Of Full",
+          "type": "integer"
+        },
+        "lost_s": {
+          "title": "Lost S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "engine",
+        "fidelity",
+        "timeout_s",
+        "gaps",
+        "at_or_above",
+        "at_or_above_share",
+        "short_of_full",
+        "lost_s"
+      ],
+      "title": "EngineGaps",
+      "type": "object"
+    },
+    "LongGap": {
+      "additionalProperties": false,
+      "properties": {
+        "start": {
+          "title": "Start",
+          "type": "number"
+        },
+        "end": {
+          "title": "End",
+          "type": "number"
+        },
+        "gap_s": {
+          "title": "Gap S",
+          "type": "number"
+        },
+        "project_before": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Project Before"
+        },
+        "project_after": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Project After"
+        }
+      },
+      "required": [
+        "start",
+        "end",
+        "gap_s",
+        "project_before",
+        "project_after"
+      ],
+      "title": "LongGap",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "subject": {
+      "title": "Subject",
+      "type": "string"
+    },
+    "gaps": {
+      "title": "Gaps",
+      "type": "integer"
+    },
+    "bins": {
+      "items": {
+        "$ref": "#/$defs/Bin"
+      },
+      "title": "Bins",
+      "type": "array"
+    },
+    "longest": {
+      "items": {
+        "$ref": "#/$defs/LongGap"
+      },
+      "title": "Longest",
+      "type": "array"
+    },
+    "engines": {
+      "items": {
+        "$ref": "#/$defs/EngineGaps"
+      },
+      "title": "Engines",
+      "type": "array"
+    },
+    "schema": {
+      "const": "heartline.gaps/1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "subject",
+    "gaps",
+    "bins",
+    "longest",
+    "engines"
+  ],
+  "title": "heartline.gaps/1",
+  "type": "object"
+}

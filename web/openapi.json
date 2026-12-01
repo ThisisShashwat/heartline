@@ -3,7 +3,7 @@
   "info": {
     "title": "heartline",
     "description": "Read-only views of a heartline database. Times are epoch seconds.",
-    "version": "0.1.0"
+    "version": "1.0.0"
   },
   "paths": {
     "/api/health": {

@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Group": {
+      "additionalProperties": false,
+      "properties": {
+        "heartbeats": {
+          "title": "Heartbeats",
+          "type": "integer"
+        },
+        "credited_s": {
+          "title": "Credited S",
+          "type": "number"
+        },
+        "server_s": {
+          "title": "Server S",
+          "type": "integer"
+        },
+        "lost_s": {
+          "title": "Lost S",
+          "type": "number"
+        },
+        "group": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": "Group",
+          "type": "object"
+        }
+      },
+      "required": [
+        "heartbeats",
+        "credited_s",
+        "server_s",
+        "lost_s",
+        "group"
+      ],
+      "title": "Group",
+      "type": "object"
+    },
+    "Total": {
+      "additionalProperties": false,
+      "properties": {
+        "heartbeats": {
+          "title": "Heartbeats",
+          "type": "integer"
+        },
+        "credited_s": {
+          "title": "Credited S",
+          "type": "number"
+        },
+        "server_s": {
+          "title": "Server S",
+          "type": "integer"
+        },
+        "lost_s": {
+          "title": "Lost S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "heartbeats",
+        "credited_s",
+        "server_s",
+        "lost_s"
+      ],
+      "title": "Total",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "subject": {
+      "title": "Subject",
+      "type": "string"
+    },
+    "engine": {
+      "title": "Engine",
+      "type": "string"
+    },
+    "fidelity": {
+      "title": "Fidelity",
+      "type": "string"
+    },
+    "description": {
+      "title": "Description",
+      "type": "string"
+    },
+    "timeout_s": {
+      "title": "Timeout S",
+      "type": "number"
+    },
+    "total": {
+      "$ref": "#/$defs/Total"
+    },
+    "group_by": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Group By",
+      "type": "array"
+    },
+    "tz": {
+      "title": "Tz",
+      "type": "string"
+    },
+    "groups": {
+      "items": {
+        "$ref": "#/$defs/Group"
+      },
+      "title": "Groups",
+      "type": "array"
+    },
+    "schema": {
+      "const": "heartline.durations/1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "subject",
+    "engine",
+    "fidelity",
+    "description",
+    "timeout_s",
+    "total",
+    "group_by",
+    "tz",
+    "groups"
+  ],
+  "title": "heartline.durations/1",
+  "type": "object"
+}
