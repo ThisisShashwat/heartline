@@ -10,6 +10,7 @@ from heartline.demo.report import FILE, HOME, NOTICE, SUBJECT, render_sample, wr
 from heartline.durations.base import EngineParams
 from heartline.report.build import build_report
 from heartline.report.html import render_html
+from heartline.report.prose import CONTEXT_GROUP, EVIDENCE_GROUP, GROUPS
 from heartline.store.connect import connect
 
 
@@ -28,6 +29,15 @@ def test_it_says_in_its_first_lines_that_it_is_synthetic(page):
     assert "Demo data, synthetic." in start
     assert "not a person's time" in start
     assert "Generated data." in start  # the report's own notice of a subject from `heartline synth`
+
+
+def test_its_flags_are_in_the_two_groups_and_the_sparse_prompts_have_their_evidence(page):
+    """T119: the sample shows what a reviewer sees of an unattended agent run."""
+    for _, title, _ in GROUPS:
+        assert f"<strong>{title}</strong>" in page
+    assert page.index(EVIDENCE_GROUP) < page.index(CONTEXT_GROUP)
+    assert "Evidence for sparse_prompts" in page
+    assert "Evidence for agent_tool_only" in page
 
 
 def test_it_has_no_script_and_fetches_nothing(page):

@@ -102,6 +102,16 @@ published: the scheduler refreshes the public repository when the author asks.
 Every import is `source_format = synthetic`, and a test checks that every subject name and every
 file entity says so. Nothing is read from a real file.
 
+**What the flags show on it (T119).** The flags of phase 3 fire on the `autonomous` subjects and on
+nothing else: `sparse_prompts`, `unbroken_agent_session` and `round_the_clock_days` (signs that nobody
+was attending), and `agent_tool_only` and `ai_coding_only_time` (what produced the heartbeats, which a
+person using the same tool shows too). None fires on `human-*`, on `prompted-*` (whose hand edits carry
+an editor field) or on `run-predicted`. `continuous_coverage` fires on no subject: it stays at 24
+hours (T106) and no synthetic session is that long, so the flag that shows a long session with no editor
+in it is `unbroken_agent_session`. This is by construction (docs/synthetic.md: an agent's rows are stored
+late and carry no editor field, a person's are not), and `tests/demo/test_flags.py` holds it: it shows
+the dashboard and the report grouping and nothing about how real work looks.
+
 ## The snapshot
 
 A page opened from `file://` cannot `fetch` a file, so the dashboard's answers are one script,
@@ -137,8 +147,10 @@ with more than 5,000 heartbeats stays in buckets), is in [web.md](web.md#the-dem
 ## The sample report
 
 `heartline.demo.report` writes `report.html`: the reviewer's report ([guide](guide/report.md)) of
-`autonomous-1`, the synthetic subject with a flag that has evidence (`ai_coding_only_time`). It is
-the report `heartline report` writes, with two additions: a notice in front, "Demo data, synthetic",
+`autonomous-1`, the synthetic subject whose flags have evidence (`ai_coding_only_time`,
+`sparse_prompts`, `agent_tool_only` and, over the demo's three days, `unbroken_agent_session` and
+`round_the_clock_days`), in the report's two groups: "Signs that nobody was attending" and "What produced
+these heartbeats". It is the report `heartline report` writes, with two additions: a notice in front, "Demo data, synthetic",
 and a link back to `index.html`, the demo's home page, which sits beside it. The report itself keeps
 what every report has, no script and no fetch, and `tests/demo/test_report.py` holds that, that the
 link is the only one that leaves the page, and that it says in its first lines that it is synthetic.
