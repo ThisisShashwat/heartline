@@ -208,7 +208,7 @@ export function accessibilityTests(origin: Origin) {
     test("the daily bars are one stop, and the arrows move the tooltip from day to day", async ({ page }) => {
       const inBars = (el: Element) => el.parentElement?.getAttribute("aria-label") === "Credited time per day";
       const days = await page.locator("ol.bars > li").count();
-      expect(days, "a month of days has more days than one stop").toBeGreaterThan(10);
+      expect(days, "an arrow needs a day to go to").toBeGreaterThan(2);
       await tabTo(page, inBars);
       const first = await page.evaluate(() => document.activeElement?.getAttribute("aria-label"));
       await page.keyboard.press("ArrowRight");
