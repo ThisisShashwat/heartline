@@ -205,6 +205,27 @@ export function accessibilityTests(origin: Origin) {
       expect(here.name).toMatch(/^Session \d+$/);
     });
 
+    test("the daily bars are one stop, and the arrows move the tooltip from day to day", async ({ page }) => {
+      const inBars = (el: Element) => el.parentElement?.getAttribute("aria-label") === "Credited time per day";
+      const days = await page.locator("ol.bars > li").count();
+      expect(days, "a month of days has more days than one stop").toBeGreaterThan(10);
+      await tabTo(page, inBars);
+      const first = await page.evaluate(() => document.activeElement?.getAttribute("aria-label"));
+      await page.keyboard.press("ArrowRight");
+      const second = await page.evaluate(() => document.activeElement?.getAttribute("aria-label"));
+      expect(second).not.toBe(first);
+      // the focused day shows its tooltip, and the one before does not
+      const shown = (index: number) =>
+        page.locator("ol.bars > li").nth(index).locator(".tip").evaluate((tip) => getComputedStyle(tip).display);
+      expect(await shown(1)).toBe("block");
+      expect(await shown(0)).toBe("none");
+      // one Tab leaves the chart, and Shift+Tab comes back to the day the arrows left it on
+      await page.keyboard.press("Tab");
+      expect(await page.evaluate(`(${inBars.toString()})(document.activeElement)`)).toBe(false);
+      await page.keyboard.press("Shift+Tab");
+      expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe(second);
+    });
+
     test("the views are reached by the keyboard too, and the current one is said", async ({ page }) => {
       await tabTo(page, (el) => el.tagName === "BUTTON" && el.textContent === "Runs");
       await page.keyboard.press("Enter");

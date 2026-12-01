@@ -5,6 +5,7 @@ import {
   breakdownRows,
   chooseSubject,
   dailyBars,
+  dayAfterKey,
   daysBetween,
   engineRows,
   pickEngine,
@@ -120,6 +121,27 @@ describe("dailyBars", () => {
   it("ignores a group with no day", () => {
     const bars = dailyBars(engine("hackatime", [group({ day: null }, 99, 1), group({ day: "2023-11-14" }, 60, 2)]));
     expect(bars.map((b) => b.day)).toEqual(["2023-11-14"]);
+  });
+});
+
+describe("dayAfterKey", () => {
+  it("moves one day with the arrows and to the ends with Home and End", () => {
+    expect([
+      dayAfterKey("ArrowRight", 1, 5),
+      dayAfterKey("ArrowLeft", 1, 5),
+      dayAfterKey("Home", 3, 5),
+      dayAfterKey("End", 1, 5),
+    ]).toEqual([2, 0, 0, 4]);
+  });
+
+  it("stops at the first and the last day", () => {
+    expect([dayAfterKey("ArrowLeft", 0, 5), dayAfterKey("ArrowRight", 4, 5), dayAfterKey("ArrowRight", 0, 1)]).toEqual([
+      0, 4, 0,
+    ]);
+  });
+
+  it("leaves any other key alone", () => {
+    expect([dayAfterKey("Tab", 1, 5), dayAfterKey("a", 1, 5), dayAfterKey("ArrowUp", 1, 5)]).toEqual([null, null, null]);
   });
 });
 

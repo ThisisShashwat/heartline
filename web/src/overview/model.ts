@@ -93,6 +93,14 @@ export function tallestDay(bars: DayBar[]): DayBar | null {
   return best;
 }
 
+/** The day the keyboard moves to from day `at` of `count` for `key` (an arrow, Home or End): it stops
+ * at the first and the last day, and is null for any other key, which is left to the page. */
+export function dayAfterKey(key: string, at: number, count: number): number | null {
+  const to: Record<string, number> = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: count - 1 };
+  const wanted = to[key];
+  return wanted === undefined ? null : Math.max(0, Math.min(count - 1, wanted));
+}
+
 /** Every ISO date from `first` to `last`, both included. */
 export function daysBetween(first: string, last: string): string[] {
   const days: string[] = [];
