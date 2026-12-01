@@ -321,6 +321,14 @@ def test_every_page_renders_with_data_from_disk_with_no_server(npm, site):
 
 
 @pytest.mark.slow
+def test_every_page_of_the_public_build_renders_with_no_server(npm, public_site):
+    """The copy `pages.yml` deploys: the same browser tests, axe in both themes at both widths
+    included, over the public documentation."""
+    result = browse(npm, public_site)
+    assert result.returncode == 0, (result.stdout + result.stderr)[-4000:]
+
+
+@pytest.mark.slow
 def test_a_snapshot_that_lacks_a_key_fails_the_browser_test(npm, site, tmp_path):
     broken = tmp_path / "broken"
     shutil.copytree(site, broken)

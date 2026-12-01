@@ -220,7 +220,7 @@ jobs:
       - run: npm --prefix web exec -- playwright install-deps chromium
       - run: npm --prefix web run e2e:install
       - run: uv sync --locked
-      # Builds the whole site into a temporary folder, then runs the Playwright project `static`
-      # (the dashboard, the report and the documentation from file://, axe over the dashboard)
-      # over it. About 8 minutes.
+      # Builds the whole site, the full copy and the public one that pages.yml deploys, into
+      # temporary folders, then runs the Playwright project `static` (the dashboard, the report and
+      # the documentation from file://, axe in both themes at two widths) over each. About 15 minutes.
       - run: uv run pytest tests/demo/test_site.py -m slow -n0
