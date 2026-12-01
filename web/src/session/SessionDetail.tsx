@@ -5,7 +5,7 @@ import type { components } from "../api/schema";
 import { Async } from "../Async";
 import { scrollable } from "../scrollable";
 import { useLoad } from "../useLoad";
-import { EVIDENCE_LIMIT, featureRows, flagSections, sessionFacts } from "./model";
+import { EVIDENCE_LIMIT, featureRows, flagGroups, sessionFacts, type FlagSection } from "./model";
 
 type SessionMetrics = components["schemas"]["SessionMetrics"];
 type EngineUsed = components["schemas"]["EngineUsed"];
@@ -68,37 +68,16 @@ export function SessionDetail({ api, subject, session, engines, thresholdS, tz, 
         {(answer) => (
           <>
             <p className="muted">{answer.note}</p>
-            {flagSections(answer, tz).map((flag) => (
-              <article key={flag.id} className="flag">
-                <h5>
-                  <code>{flag.id}</code>: {flag.summary}
-                </h5>
-                <p>{flag.description}</p>
-                <p className="muted">Could also be: {flag.caveat}</p>
-                {flag.rows.length > 0 && (
-                  <div className="table-scroll" ref={scrollable(`Evidence of ${flag.id}`)}>
-                    <table aria-label={`Evidence of ${flag.id}`}>
-                      <thead>
-                        <tr>
-                          <th>Time ({tz})</th>
-                          <th className="num">Value</th>
-                          <th>Detail</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {flag.rows.map((row, n) => (
-                          <tr key={n}>
-                            <td>{row.time}</td>
-                            <td className="num">{row.value}</td>
-                            <td>{row.detail}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-                {flag.hidden !== null && <p className="muted">{flag.hidden}</p>}
-              </article>
+            {flagGroups(answer, tz).map((group) => (
+              <section key={group.role} aria-labelledby={`flag-group-${group.role}`} className="flag-group">
+                <h5 id={`flag-group-${group.role}`}>{group.title}</h5>
+                <p className="muted">
+                  {group.what} {group.withEvidence} of {group.flags.length} flags here have evidence in this session.
+                </p>
+                {group.flags.map((flag) => (
+                  <FlagArticle key={flag.id} flag={flag} tz={tz} />
+                ))}
+              </section>
             ))}
           </>
         )}
@@ -131,5 +110,45 @@ export function SessionDetail({ api, subject, session, engines, thresholdS, tz, 
         )}
       </Async>
     </section>
+  );
+}
+
+/** One flag: what its rows show, what else could explain them, the unit it counts in and where to
+ * look next, then the evidence. */
+function FlagArticle({ flag, tz }: { flag: FlagSection; tz: string }) {
+  return (
+    <article className="flag">
+      <h6>
+        <code>{flag.id}</code>: {flag.summary}
+      </h6>
+      <p>{flag.description}</p>
+      <p className="muted">Could also be: {flag.caveat}</p>
+      <p className="muted">
+        Counted in {flag.unit}s.{flag.lookNext !== "" && <> What to look at next: {flag.lookNext}</>}
+      </p>
+      {flag.rows.length > 0 && (
+        <div className="table-scroll" ref={scrollable(`Evidence of ${flag.id}`)}>
+          <table aria-label={`Evidence of ${flag.id}`}>
+            <thead>
+              <tr>
+                <th>Time ({tz})</th>
+                <th className="num">Value</th>
+                <th>Detail</th>
+              </tr>
+            </thead>
+            <tbody>
+              {flag.rows.map((row, n) => (
+                <tr key={n}>
+                  <td>{row.time}</td>
+                  <td className="num">{row.value}</td>
+                  <td>{row.detail}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {flag.hidden !== null && <p className="muted">{flag.hidden}</p>}
+    </article>
   );
 }

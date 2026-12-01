@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import type { components } from "../api/schema";
 import { NINE, session } from "../timeline/testing";
-import { featureRows, flagSections, formatNumber, mixText, sessionFacts } from "./model";
+import { featureRows, flagGroups, flagSections, formatNumber, mixText, sessionFacts } from "./model";
 
 type Flags = components["schemas"]["Flags"];
 type Share = components["schemas"]["Share"];
@@ -167,12 +167,21 @@ describe("flagSections", () => {
     const [one] = flagSections(answer(flag("future_time", 1, 1)), "UTC");
     expect(one).toEqual({
       id: "future_time",
+      role: "evidence",
+      unit: "session",
       description: "future_time finds something",
       caveat: "future_time could be innocent",
+      lookNext: "Open the session of future_time.",
       summary: "1 evidence row",
+      evidenceCount: 1,
       rows: [{ time: "2023-11-14 09:00", value: "630", detail: "row 0" }],
       hidden: null,
     });
+  });
+
+  it("shows the sentence about where to look as plain text, without the registry's backticks", () => {
+    const withTicks = { ...flag("a", 0, 0), look_next: "Compare `time` with `created_at`." };
+    expect(flagSections(answer(withTicks), "UTC")[0]?.lookNext).toBe("Compare time with created_at.");
   });
 
   it("reads the evidence times in the zone asked for", () => {
@@ -189,5 +198,46 @@ describe("flagSections", () => {
   it("keeps the flags in the order the answer has them", () => {
     const ids = flagSections(answer(flag("b", 0, 0), flag("a", 0, 0)), "UTC").map((s) => s.id);
     expect(ids).toEqual(["b", "a"]);
+  });
+});
+
+describe("flagGroups", () => {
+  const flag = (id: string, role: "evidence" | "context", count: number) => ({
+    id,
+    role,
+    unit: "session" as const,
+    description: "",
+    caveat: "",
+    look_next: "",
+    settings: {},
+    evidence_count: count,
+    evidence: [],
+  });
+  const answer = (...flags: ReturnType<typeof flag>[]): Flags => ({
+    subject: "demo",
+    note: "",
+    scope: "all",
+    window: null,
+    evidence_span: null,
+    session_threshold_s: 900,
+    flags,
+  });
+
+  it("puts the signs of nobody attending before what produced the heartbeats, each in the answer's order", () => {
+    const groups = flagGroups(answer(flag("a", "context", 0), flag("b", "evidence", 0), flag("c", "context", 0)), "UTC");
+    expect(groups.map((g) => [g.role, g.flags.map((f) => f.id)])).toEqual([
+      ["evidence", ["b"]],
+      ["context", ["a", "c"]],
+    ]);
+  });
+
+  it("counts the flags of a group that have evidence in the session", () => {
+    const [group] = flagGroups(answer(flag("a", "evidence", 3), flag("b", "evidence", 0), flag("c", "evidence", 1)), "UTC");
+    expect([group?.withEvidence, group?.flags.length]).toEqual([2, 3]);
+  });
+
+  it("leaves out a group with no flag in it", () => {
+    expect(flagGroups(answer(flag("a", "context", 0)), "UTC").map((g) => g.role)).toEqual(["context"]);
+    expect(flagGroups(answer(), "UTC")).toEqual([]);
   });
 });

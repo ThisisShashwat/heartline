@@ -80,8 +80,14 @@ const FLAGS = {
   note: NOTE,
   sort: null,
   flags: [
-    { id: "future_time", description: "Heartbeats from the future.", caveat: "A clock set ahead.", settings: {} },
-    { id: "late_arrival", description: "Heartbeats that came late.", caveat: "A laptop offline.", settings: {} },
+    {
+      id: "future_time", role: "evidence", unit: "heartbeat", description: "Heartbeats from the future.",
+      caveat: "A clock set ahead.", look_next: "Compare `time` with `created_at`.", settings: {},
+    },
+    {
+      id: "late_arrival", role: "context", unit: "session", description: "Heartbeats that came late.",
+      caveat: "A laptop offline.", look_next: "", settings: {},
+    },
   ],
   columns: [],
   subjects: [
@@ -258,6 +264,11 @@ it("asks for the flags' evidence only when the viewer does, and shows what else 
   expect(screen.getByText("beta: 2 pieces of evidence in 1 session, 1m 30s credited inside by Hackatime")).toBeTruthy();
   expect(screen.getByText("Could also be: A laptop offline.")).toBeTruthy();
   expect(screen.getByText("No subject has evidence of this flag.")).toBeTruthy();
+  // the flags come in two groups, each flag says what it counts and where to look next
+  const headings = screen.getAllByRole("heading", { level: 4 }).map((h) => h.textContent);
+  expect(headings).toEqual(["Signs that nobody was attending", "What produced these heartbeats"]);
+  expect(screen.getByText("Counted in heartbeats. What to look at next: Compare time with created_at.")).toBeTruthy();
+  expect(screen.getByText("Counted in sessions.")).toBeTruthy();
   expect(seen.filter((u) => u.startsWith("/api/cohort/flags"))).toEqual([`/api/cohort/flags?tz=${encodeURIComponent(TZ)}`]);
   expect(screen.queryByRole("button", { name: "Show the flag evidence" })).toBeNull();
 });

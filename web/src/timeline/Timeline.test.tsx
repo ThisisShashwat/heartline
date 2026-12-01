@@ -89,16 +89,19 @@ const flagsAnswer = (session: string | null) => ({
   session_threshold_s: 900,
   flags: [
     {
-      id: "future_time", description: "Heartbeats ahead of when the server received them.",
-      caveat: "A client clock that runs fast looks the same.", settings: { tolerance_s: 300 },
+      id: "future_time", role: "evidence", unit: "heartbeat",
+      description: "Heartbeats ahead of when the server received them.",
+      caveat: "A client clock that runs fast looks the same.", look_next: "Compare `time` with `created_at`.",
+      settings: { tolerance_s: 300 },
       evidence_count: session === "0" ? 1 : 0,
       evidence: session === "0"
         ? [{ seq: 2, start_time: NINE + 60, end_time: NINE + 60, value: 630, detail: "time is 630.0 s after created_at" }]
         : [],
     },
     {
-      id: "late_arrival", description: "Heartbeats that arrived long after their time.",
-      caveat: "An AI sync sends late.", settings: { min_lag_s: 86400 },
+      id: "late_arrival", role: "context", unit: "session",
+      description: "Heartbeats that arrived long after their time.",
+      caveat: "An AI sync sends late.", look_next: "", settings: { min_lag_s: 86400 },
       evidence_count: 0, evidence: [],
     },
   ],
@@ -465,6 +468,14 @@ describe("a chosen session", () => {
     expect(detail.getByText("Could also be: A client clock that runs fast looks the same.")).toBeTruthy();
     expect(detail.getByText(/^: No evidence in this session$/)).toBeTruthy();
     expect(detail.getByText("Flags are evidence for a human reviewer, not verdicts.")).toBeTruthy();
+    // The flags in two groups, one flag in each, with the unit and where to look next.
+    expect(detail.getAllByRole("heading", { level: 5 }).map((h) => h.textContent)).toEqual([
+      "Signs that nobody was attending",
+      "What produced these heartbeats",
+    ]);
+    expect(detail.getByText(/1 of 1 flags here have evidence in this session\.$/)).toBeTruthy();
+    expect(detail.getByText("Counted in heartbeats. What to look at next: Compare time with created_at.")).toBeTruthy();
+    expect(detail.getByText("Counted in sessions.")).toBeTruthy();
     // The features: a value, a feature with none, and a ratio to four figures.
     const row = (name: string) => detail.getByText(name).closest("tr") as HTMLElement;
     expect(within(row("heartbeats")).getByText("4")).toBeTruthy();

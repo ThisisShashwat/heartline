@@ -72,7 +72,10 @@ test("the flag evidence waits to be asked for, and `busy` has a metronomic sessi
   await page.getByRole("button", { name: "Show the flag evidence" }).click();
   const finding = page.locator(".flag-finding", { hasText: "metronomic_cadence" });
   await expect(finding.getByText(/^Could also be:/)).toBeVisible();
-  await expect(finding.getByText(/^busy: .* of evidence in .* credited inside by Hackatime$/)).toBeVisible();
+  await expect(finding.getByText(/^Counted in sessions\./)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Signs that nobody was attending" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What produced these heartbeats" })).toBeVisible();
+  await expect(finding.getByText(/^busy:.* of evidence in .* credited inside by Hackatime$/)).toBeVisible();
   await expect(page.getByText("Flags are evidence for a human reviewer, not verdicts.").first()).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/cohort-flags.png`, fullPage: true });
 });

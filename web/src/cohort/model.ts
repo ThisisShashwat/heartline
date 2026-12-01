@@ -1,4 +1,5 @@
 import type { components } from "../api/schema";
+import { FLAG_GROUPS, type FlagRole } from "../flagGroups";
 import { formatCount, formatDuration, formatInstant } from "../format";
 
 type CohortColumn = components["schemas"]["CohortColumn"];
@@ -91,10 +92,30 @@ export function untested(answer: CohortOutliers): { note: string; columns: strin
 
 export interface FlagFinding {
   id: string;
+  role: FlagRole;
+  /** What one piece of evidence is a piece of: a heartbeat, a session, a Claude session or a day. */
+  unit: string;
   description: string;
   caveat: string;
+  /** Where to look next, empty for an answer that predates the sentence. */
+  lookNext: string;
   /** The subjects with at least one piece of evidence, in the answer's order. */
   subjects: { subject: string; label: string | null; evidence: string; credited: string }[];
+}
+
+export interface FlagFindingGroup {
+  role: FlagRole;
+  title: string;
+  what: string;
+  findings: FlagFinding[];
+}
+
+/** The findings in the two groups of the report, each in the answer's order; a group with no flag
+ * is left out. */
+export function flagFindingGroups(findings: readonly FlagFinding[]): FlagFindingGroup[] {
+  return FLAG_GROUPS.map((group) => ({ ...group, findings: findings.filter((f) => f.role === group.role) })).filter(
+    (group) => group.findings.length > 0,
+  );
 }
 
 /** Each flag asked for, in the answer's order, with what else could explain it and the subjects
@@ -102,8 +123,11 @@ export interface FlagFinding {
 export function flagFindings(answer: CohortFlags): FlagFinding[] {
   return answer.flags.map((flag) => ({
     id: flag.id,
+    role: flag.role,
+    unit: flag.unit,
     description: flag.description,
     caveat: flag.caveat,
+    lookNext: flag.look_next.replaceAll("`", ""),
     subjects: answer.subjects.flatMap((s) => {
       const found = s.flags[flag.id];
       if (found === undefined || found.rows === 0) return [];

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { components } from "../api/schema";
-import { ariaSort, cellText, flagFindings, formatValue, heading, nextSort, outlierLines, untested } from "./model";
+import { ariaSort, cellText, flagFindingGroups, flagFindings, formatValue, heading, nextSort, outlierLines, untested } from "./model";
 
 type CohortColumn = components["schemas"]["CohortColumn"];
 type CohortFlags = components["schemas"]["CohortFlags"];
@@ -187,8 +187,24 @@ describe("flagFindings", () => {
     note: "Flags are evidence for a human reviewer, not verdicts.",
     sort: null,
     flags: [
-      { id: "future_time", description: "Heartbeats from the future.", caveat: "A clock set ahead.", settings: {} },
-      { id: "late_arrival", description: "Heartbeats that came late.", caveat: "A laptop offline.", settings: {} },
+      {
+        id: "future_time",
+        role: "evidence",
+        unit: "heartbeat",
+        description: "Heartbeats from the future.",
+        caveat: "A clock set ahead.",
+        look_next: "Compare `time` with `created_at`.",
+        settings: {},
+      },
+      {
+        id: "late_arrival",
+        role: "context",
+        unit: "session",
+        description: "Heartbeats that came late.",
+        caveat: "A laptop offline.",
+        look_next: "",
+        settings: {},
+      },
     ],
     columns: [],
     subjects: [
@@ -241,5 +257,38 @@ describe("flagFindings", () => {
   it("is an empty list of subjects for a flag nobody has evidence of, not a missing flag", () => {
     const quiet = { ...flags, subjects: flags.subjects.slice(1, 2) };
     expect(flagFindings(quiet).map((f) => f.subjects)).toEqual([[], []]);
+  });
+
+  it("carries each flag's role, unit and where to look next, as plain text", () => {
+    const [future, late] = flagFindings(flags);
+    expect([future?.role, future?.unit, future?.lookNext]).toEqual(["evidence", "heartbeat", "Compare time with created_at."]);
+    expect([late?.role, late?.unit, late?.lookNext]).toEqual(["context", "session", ""]);
+  });
+});
+
+describe("flagFindingGroups", () => {
+  const flag = (id: string, role: "evidence" | "context") => ({
+    id,
+    role,
+    unit: "session" as const,
+    description: "",
+    caveat: "",
+    look_next: "",
+    settings: {},
+  });
+  const findings = (...flags: ReturnType<typeof flag>[]) =>
+    flagFindings({ note: "", sort: null, columns: [], subjects: [], flags });
+
+  it("puts the signs of nobody attending first and keeps each group in the answer's order", () => {
+    const groups = flagFindingGroups(findings(flag("a", "context"), flag("b", "evidence"), flag("c", "context")));
+    expect(groups.map((g) => [g.role, g.title, g.findings.map((f) => f.id)])).toEqual([
+      ["evidence", "Signs that nobody was attending", ["b"]],
+      ["context", "What produced these heartbeats", ["a", "c"]],
+    ]);
+  });
+
+  it("leaves out a group that has no flag", () => {
+    expect(flagFindingGroups(findings(flag("a", "context"))).map((g) => g.role)).toEqual(["context"]);
+    expect(flagFindingGroups([])).toEqual([]);
   });
 });

@@ -6,7 +6,7 @@ import { Async } from "../Async";
 import { formatCount } from "../format";
 import { scrollable } from "../scrollable";
 import { useLoad, useRefresh } from "../useLoad";
-import { ariaSort, cellText, flagFindings, heading, isNumeric, nextSort, outlierLines, untested } from "./model";
+import { ariaSort, cellText, flagFindingGroups, flagFindings, heading, isNumeric, nextSort, outlierLines, untested } from "./model";
 
 type CohortAnswer = components["schemas"]["Cohort"];
 
@@ -219,26 +219,35 @@ function FlagList({ api, tz }: { api: Api; tz: string }) {
       {(found) => (
         <>
           <p className="muted">{found.note}</p>
-          {flagFindings(found).map((flag) => (
-            <div key={flag.id} className="flag-finding">
-              <h4>
-                <code>{flag.id}</code>
-              </h4>
-              <p>{flag.description}</p>
-              <p className="muted">Could also be: {flag.caveat}</p>
-              {flag.subjects.length === 0 ? (
-                <p className="muted">No subject has evidence of this flag.</p>
-              ) : (
-                <ul>
-                  {flag.subjects.map((s) => (
-                    <li key={s.subject}>
-                      {s.subject}
-                      {s.label !== null && ` (${s.label})`}: {s.evidence}, {s.credited} credited inside by Hackatime
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
+          {flagFindingGroups(flagFindings(found)).map((group) => (
+            <section key={group.role} aria-labelledby={`finding-group-${group.role}`}>
+              <h4 id={`finding-group-${group.role}`}>{group.title}</h4>
+              <p className="muted">{group.what}</p>
+              {group.findings.map((flag) => (
+                <div key={flag.id} className="flag-finding">
+                  <h5>
+                    <code>{flag.id}</code>
+                  </h5>
+                  <p>{flag.description}</p>
+                  <p className="muted">Could also be: {flag.caveat}</p>
+                  <p className="muted">
+                    Counted in {flag.unit}s.{flag.lookNext !== "" && <> What to look at next: {flag.lookNext}</>}
+                  </p>
+                  {flag.subjects.length === 0 ? (
+                    <p className="muted">No subject has evidence of this flag.</p>
+                  ) : (
+                    <ul>
+                      {flag.subjects.map((s) => (
+                        <li key={s.subject}>
+                          {s.subject}
+                          {s.label !== null && ` (${s.label})`}: {s.evidence}, {s.credited} credited inside by Hackatime
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ))}
+            </section>
           ))}
         </>
       )}

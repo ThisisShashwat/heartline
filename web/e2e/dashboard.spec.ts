@@ -115,8 +115,13 @@ test("a chosen session shows its flags with the explanation beside the evidence"
   const detail = page.locator(".session-detail");
   await expect(detail.locator("h3")).toHaveText(`Session ${steady.session}`);
   const flag = detail.locator("article", { hasText: "metronomic_cadence" });
-  await expect(flag.locator("h5")).not.toContainText("No evidence");
+  await expect(flag.locator("h6")).not.toContainText("No evidence");
   await expect(flag.getByText(/Could also be:/)).toBeVisible();
+  await expect(flag.getByText(/^Counted in sessions\./)).toBeVisible();
+  // the flags come in two groups, and this one is a sign that nobody was attending
+  const groups = detail.getByRole("region", { name: "Signs that nobody was attending" });
+  await expect(groups.locator("article", { hasText: "metronomic_cadence" })).toBeVisible();
+  await expect(detail.getByRole("heading", { name: "What produced these heartbeats" })).toBeVisible();
   await expect(flag.locator("tbody tr").first()).toBeVisible();
   await expect(detail.getByRole("heading", { name: "Features" })).toBeVisible();
   await expect(detail.locator("code", { hasText: /^credit_ratio_hackatime$/ })).toBeVisible();

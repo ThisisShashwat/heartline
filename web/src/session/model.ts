@@ -1,4 +1,5 @@
 import type { components } from "../api/schema";
+import { FLAG_GROUPS, type FlagRole } from "../flagGroups";
 import { formatCount, formatDuration, formatInstant } from "../format";
 
 type SessionMetrics = components["schemas"]["SessionMetrics"];
@@ -97,14 +98,39 @@ export interface EvidenceRow {
 
 export interface FlagSection {
   id: string;
+  role: FlagRole;
+  /** What one piece of evidence is a piece of: a heartbeat, a session, a Claude session or a day. */
+  unit: string;
   description: string;
   /** What else could explain the evidence: shown beside it, always. */
   caveat: string;
+  /** Where to look next: a column or a view, empty for an answer that predates the sentence. */
+  lookNext: string;
   /** How much evidence this session has, in words. */
   summary: string;
+  evidenceCount: number;
   rows: EvidenceRow[];
   /** What the limit left out, null when nothing. */
   hidden: string | null;
+}
+
+export interface FlagGroup {
+  role: FlagRole;
+  title: string;
+  what: string;
+  /** How many of the group's flags have evidence in this session. */
+  withEvidence: number;
+  flags: FlagSection[];
+}
+
+/** The flags of the answer in the two groups, each keeping the answer's order; a group with no flag
+ * is left out, so an answer from a server that has no roles (all `evidence`) shows one group. */
+export function flagGroups(flags: Flags, tz: string): FlagGroup[] {
+  const sections = flagSections(flags, tz);
+  return FLAG_GROUPS.map((group) => {
+    const inGroup = sections.filter((s) => s.role === group.role);
+    return { ...group, withEvidence: inGroup.filter((s) => s.evidenceCount > 0).length, flags: inGroup };
+  }).filter((group) => group.flags.length > 0);
 }
 
 /** Each flag the answer lists, with or without evidence: "checked and found nothing" is part of
@@ -114,12 +140,17 @@ export function flagSections(flags: Flags, tz: string): FlagSection[] {
     const hidden = flag.evidence_count - flag.evidence.length;
     return {
       id: flag.id,
+      role: flag.role,
+      unit: flag.unit,
       description: flag.description,
       caveat: flag.caveat,
+      // the registry writes a column between backticks for the docs; the page shows plain text
+      lookNext: flag.look_next.replaceAll("`", ""),
       summary:
         flag.evidence_count === 0
           ? "No evidence in this session"
           : plural(flag.evidence_count, "evidence row"),
+      evidenceCount: flag.evidence_count,
       rows: flag.evidence.map((row) => ({
         time: formatInstant(row.start_time, tz),
         value: formatNumber(row.value),
