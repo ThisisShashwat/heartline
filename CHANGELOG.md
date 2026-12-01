@@ -59,6 +59,13 @@ real Hackatime export, which found and fixed four defects (see Import and Runs b
   counts "Evidence: 3 sessions" in the unit, and its summary says when no flag has evidence and when
   only the flags about the tool do. A redacted report of the synthetic autonomous profile, which fires
   each flag of milestone 15, passes the leak scan.
+- `heartline demo build --public` (T118a) builds the copy of the demo for a public site: its
+  documentation is the user guide and four reference pages (`cli`, `formats`, `schemas`, `model-card`),
+  built from a list of pages with links to other pages made into words and stretches fenced as internal
+  cut out, and the build fails, naming the file and the kind of marker, if any file of the folder holds
+  the author's name, a home folder, the organisation, the run log's name, the scheduler or a real
+  account's figures (`heartline.demo.markers`, docs/demo.md "The public build"). The dashboard's runs
+  view no longer names the repository's run log. The Pages workflow builds the public copy.
 
 ### Report
 
