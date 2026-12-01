@@ -33,12 +33,18 @@ says so and serves the API alone.
   is also in a table under it.
 - **A session's detail.** Click a session band, or press **Details** on its row in the table. You get
   its metrics, its **flags with the innocent explanation beside the evidence**, and its **features**
-  with their definitions ([Flags](flags.md), [Features for a detector](features.md)).
+  with their definitions ([Flags](flags.md), [Features for a detector](features.md)). The flags come
+  in the report's two groups, "Signs that nobody was attending" and "What produced these heartbeats"
+  (the tool that sent the rows, which a person using the same tool shows too), and each flag says what
+  it counts in (a heartbeat, a session, a Claude session or a day) and what to look at next. The
+  **Cohort** view has the same groups under "Where each flag found evidence".
 - **Runs.** The second view compares predicted Claude Code heartbeats with what the server recorded,
   run by run. It needs saved runs and two subjects, and has only been tried on synthetic ones.
 - **The keyboard.** The first Tab stop is a link that skips to the view. Every control shows a ring
   when it has the keyboard, a table that is wider than the screen can be scrolled with the arrow
   keys once it has focus, and pressing **Details** moves the keyboard to the session's heading. The
+  days of the credited-time chart are one stop: the left and right arrows, Home and End move between
+  them, and one Tab leaves the chart. The
   dashboard is checked with axe against WCAG 2.2 level A and AA in both colour schemes
   ([web.md](../web.md) "Accessibility").
 
