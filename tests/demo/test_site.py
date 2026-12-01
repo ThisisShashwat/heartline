@@ -13,8 +13,16 @@ from urllib.parse import unquote, urlsplit
 import pytest
 from typer.testing import CliRunner
 
+from demo.user_list import BINARY, NAMED
 from heartline.cli import app
-from heartline.demo.site import MARKER, build_site, check_out, home_page
+from heartline.demo.site import (
+    MARKER,
+    PUBLIC_MARK,
+    build_site,
+    check_out,
+    check_public_target,
+    home_page,
+)
 
 WEB = Path(__file__).parents[2] / "web"
 ENV = {"PLAYWRIGHT_BROWSERS_PATH": "0", **os.environ}
@@ -87,6 +95,39 @@ def test_the_commands_are_listed():
     assert result.exit_code == 0
     assert "build" in result.output
     assert "snapshot" in result.output
+
+
+def test_the_build_command_has_a_public_option_that_reaches_the_build(tmp_path, monkeypatch):
+    from heartline.demo import site
+
+    assert "--public" in runner.invoke(app, ["demo", "build", "--help"]).output
+    given = []
+    monkeypatch.setattr(
+        site, "build_site", lambda out, public=False: given.append(public) or out / "index.html"
+    )
+    assert runner.invoke(app, ["demo", "build", "--out", str(tmp_path)]).exit_code == 0
+    done = runner.invoke(app, ["demo", "build", "--public", "--out", str(tmp_path)])
+    assert done.exit_code == 0, done.output
+    assert "built the public demo" in done.output
+    assert given == [False, True]
+
+
+def test_a_public_build_refuses_a_folder_that_holds_a_full_build_of_the_docs(tmp_path):
+    """Sphinx never removes a page, so the internal pages of a full build would stay."""
+    (tmp_path / MARKER).write_text("earlier", encoding="utf-8")
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "worklog.html").write_text("an internal page", encoding="utf-8")
+    with pytest.raises(ValueError, match="not an earlier public build"):
+        check_public_target(tmp_path)
+    (tmp_path / "docs" / PUBLIC_MARK).write_text("earlier", encoding="utf-8")
+    check_public_target(tmp_path)
+    check_public_target(tmp_path / "elsewhere")
+
+
+def test_the_public_home_page_says_the_documentation_is_the_guide_and_the_reference():
+    assert "the user guide and the reference" in home_page(public=True)
+    assert "the user guide and the design" in home_page()
+    assert "the design" not in home_page(public=True)
 
 
 def test_the_home_page_links_three_files_beside_it_and_says_the_data_is_synthetic():
@@ -162,6 +203,57 @@ def test_the_dashboard_is_one_classic_script_that_loads_the_snapshot_first(site)
     snapshot = (site / "dashboard" / "demo-data.js").read_text(encoding="utf-8")
     assert snapshot.startswith("window.HEARTLINE_DEMO={")
     assert '"synthetic":true' in snapshot[:2000]
+
+
+@pytest.fixture(scope="module")
+def public_site(tmp_path_factory):
+    out = tmp_path_factory.mktemp("public-site") / "demo"
+    build_site(out, public=True)
+    return out
+
+
+@pytest.mark.slow
+def test_the_public_build_has_every_part_and_the_public_pages_alone(public_site):
+    for name in ("index.html", "report.html", "dashboard/index.html", "dashboard/demo-data.js"):
+        assert (public_site / name).is_file(), name
+    assert (public_site / "docs" / PUBLIC_MARK).is_file()
+    built = {
+        p.relative_to(public_site / "docs").as_posix()
+        for p in (public_site / "docs").rglob("*.html")
+    }
+    assert "guide/install.html" in built
+    assert "model-card.html" in built
+    assert not {"worklog.html", "backlog.html", "decisions.html", "scheduling.html"} & built
+    home = (public_site / "index.html").read_text(encoding="utf-8")
+    assert "the user guide and the reference" in home
+
+
+@pytest.mark.slow
+def test_no_file_of_the_public_build_holds_a_marker_the_user_named(public_site):
+    """Every file of the whole folder: the documentation, the sample report, the dashboard's script
+    and its snapshot. The patterns are the user's list written out in `user_list`, not the
+    build's."""
+    found = []
+    for path in sorted(public_site.rglob("*")):
+        if path.is_file() and path.suffix.lower() not in BINARY:
+            text = path.read_bytes().decode("utf-8", errors="replace")
+            found += [
+                (path.relative_to(public_site).as_posix(), pattern)
+                for pattern in NAMED
+                if re.search(pattern, text, re.IGNORECASE)
+            ]
+    assert found == []
+
+
+@pytest.mark.slow
+def test_every_link_of_the_public_pages_goes_to_a_file_of_the_folder(public_site):
+    for name in ("index.html", "docs/index.html", "docs/guide/index.html", "docs/cli.html"):
+        base = (public_site / name).parent
+        for attribute, target in attributes((public_site / name).read_text(encoding="utf-8")):
+            parts = urlsplit(target)
+            if parts.scheme in {"http", "https"} or target.startswith("#") or not target:
+                continue
+            assert (base / unquote(parts.path)).exists(), f"{name}: {target} ({attribute})"
 
 
 @pytest.fixture(scope="module")

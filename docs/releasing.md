@@ -164,6 +164,11 @@ A static site over synthetic data: the dashboard, a sample report and the docume
   needs `npm --prefix web install` and the default `uv sync` groups). Open `build/demo/index.html` from disk,
   or serve the folder with any static server. `uv run heartline demo build --out DIR` builds elsewhere; it
   refuses a folder that holds anything but an earlier build.
+- **Build the copy for a public site:** `uv run heartline demo build --public --out DIR` (T118a). Its
+  documentation is the user guide and the reference pages only, and the build fails, naming the file and
+  the kind of marker, if any file of the folder holds the author's name, a home folder, "The team", the
+  run log's name, the scheduler or a real account's figures (docs/demo.md "The public build"). The full
+  build's `docs/` is the repository's working record, so **never publish the full build**.
 - **Test it:** `uv run pytest tests/demo/test_site.py -m slow -n0` builds it into a temporary folder and opens
   every page in Chromium from `file://` with no server (`web/e2e/demo.spec.ts`, `site.spec.ts` and
   `a11y.static.spec.ts`, the Playwright project `static`; `HEARTLINE_DEMO_DIR` names the folder when you run them by hand with
@@ -174,12 +179,13 @@ A static site over synthetic data: the dashboard, a sample report and the docume
   (`upload-pages-artifact@v5`, `deploy-pages@v5`) came from search results on 2026-11-30 and should be
   checked against their release pages, and the first run needs reading like CI's. The site is at
   `https://<user>.github.io/<repository>/`; every link in it is relative, so the sub-path works.
-- **Read the docs pages before you publish.** The demo's data is synthetic, but its documentation is the
-  repository's `docs/` as it is, which includes the internal logs (`worklog.md`, `backlog.md`,
-  `scheduling.md`, `export-check.md`, `transcript-check.md`). They name this repository's
-  purpose, the layout of the author's machine (`F:\Codes\heartline`, `E:\data`) and the aggregates of a real
-  export. Nothing in them is a row of real data, but whether they belong on a public site is the author's
-  decision, and the workflow publishes them as they stand.
+- **The workflow builds the public copy** (`demo build --public`, T118a). The demo's data is synthetic, and
+  its documentation is the user guide and the reference pages only, with the build failing if any file holds
+  a marker. The full build's `docs/` is the repository's as it is, which includes the internal logs
+  (`worklog.md`, `backlog.md`, `scheduling.md`, `export-check.md`, `transcript-check.md`): they
+  name this repository's purpose, the layout of the author's machine and the aggregates of a real export,
+  and **the full build is never published**. The marker search finds a name or a figure and not a sentence
+  that gives something away without one, so **read the built `docs/` once before the first publish**.
 
 ## Publishing
 

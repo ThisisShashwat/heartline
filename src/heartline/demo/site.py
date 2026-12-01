@@ -16,6 +16,7 @@ from pathlib import Path
 
 from heartline import __version__
 from heartline.demo.database import build_database
+from heartline.demo.public import build_public_docs, check_markers
 from heartline.demo.report import FILE as REPORT
 from heartline.demo.report import write_sample
 from heartline.demo.snapshot import write_snapshot
@@ -24,6 +25,7 @@ ROOT = Path(__file__).parents[3]
 WEB = ROOT / "web"
 DOCS = ROOT / "docs"
 MARKER = ".heartline-demo"  # what says a folder is an earlier demo build, safe to build into again
+PUBLIC_MARK = ".heartline-public-docs"  # what says a docs folder is an earlier public build
 DASHBOARD = "dashboard"
 DOCS_DIR = "docs"
 HOME = "index.html"
@@ -61,7 +63,7 @@ their innocent explanations. These pages show it on twelve invented subjects.</p
 <li><a href="{dashboard}/index.html">The dashboard</a>: credit per engine, days, a zoomable
 timeline, sessions with their flags and features, runs and the cohort.</li>
 <li><a href="{report}">A sample report</a>: what a reviewer reads for one subject.</li>
-<li><a href="{docs}/index.html">The documentation</a>: the user guide and the design.</li>
+<li><a href="{docs}/index.html">The documentation</a>: {about_docs}.</li>
 </ul>
 <p class="muted">heartline {version}. Built by <code>heartline demo build</code>
 (docs/demo.md in the repository).</p>
@@ -71,9 +73,16 @@ timeline, sessions with their flags and features, runs and the cohort.</li>
 """
 
 
-def home_page() -> str:
+def home_page(public: bool = False) -> str:
+    """The home page. The public build's documentation is the guide and the reference pages."""
     return HOME_PAGE.format(
-        dashboard=DASHBOARD, report=escape(REPORT), docs=DOCS_DIR, version=escape(__version__)
+        dashboard=DASHBOARD,
+        report=escape(REPORT),
+        docs=DOCS_DIR,
+        about_docs="the user guide and the reference"
+        if public
+        else "the user guide and the design",
+        version=escape(__version__),
     )
 
 
@@ -86,6 +95,19 @@ def check_out(out: Path) -> None:
     if out.is_dir() and any(out.iterdir()) and not (out / MARKER).is_file():
         raise ValueError(
             f"{out} is not empty and is not an earlier demo build ({MARKER} is missing)"
+        )
+
+
+def check_public_target(out: Path) -> None:
+    """Raises ValueError for a docs folder that is not empty and is not an earlier public build.
+    Sphinx writes pages and never removes one, so a public build into the folder of a full build
+    would keep the internal pages beside the public ones."""
+    docs = out / DOCS_DIR
+    if docs.is_dir() and any(docs.iterdir()) and not (docs / PUBLIC_MARK).is_file():
+        raise ValueError(
+            f"{docs} is not empty and is not an earlier public build ({PUBLIC_MARK} is missing): "
+            "a public build goes into a new folder, so that no page of the full documentation "
+            "stays in it"
         )
 
 
@@ -121,13 +143,20 @@ def build_docs(target: Path, cache: Path) -> None:
     run([*sphinx, "-d", str(cache), str(DOCS), str(target)])
 
 
-def build_site(out: Path) -> Path:
+def build_site(out: Path, public: bool = False) -> Path:
     """Build the demo into the folder `out` (made when it is missing) and return its home page.
     `out` is made absolute first: Vite reads a relative `--outDir` from `web/`, not from where the
-    command was run, so `build/demo` (the default) put the dashboard in `web/build/demo`."""
+    command was run, so `build/demo` (the default) put the dashboard in `web/build/demo`.
+
+    `public` builds the copy that can go on a public site: its documentation is the user guide and
+    the reference pages only (`demo.public`), and the whole folder is scanned at the end for the
+    markers of `demo.markers`. A marker raises ValueError, and the folder is left as it is, so
+    it is not to be published."""
     out = out.resolve()
     check_out(out)
     check_checkout()
+    if public:
+        check_public_target(out)
     out.mkdir(parents=True, exist_ok=True)
     (out / MARKER).write_text(
         "A heartline demo build: `heartline demo build` may build into it again.\n"
@@ -139,10 +168,20 @@ def build_site(out: Path) -> Path:
         build_dashboard(out / DASHBOARD)
         write_snapshot(database, out / DASHBOARD)
         write_sample(database, out)
-        build_docs(out / DOCS_DIR, work / "doctrees")
+        if public:
+            build_public_docs(DOCS, out / DOCS_DIR)
+            (out / DOCS_DIR / PUBLIC_MARK).write_text(
+                "The documentation of a public demo build: its pages are listed in "
+                "heartline.demo.public.\n",
+                encoding="utf-8",
+            )
+        else:
+            build_docs(out / DOCS_DIR, work / "doctrees")
     (out / ".nojekyll").write_text("", encoding="utf-8")
     home = out / HOME
-    home.write_text(home_page(), encoding="utf-8", newline="\n")
+    home.write_text(home_page(public), encoding="utf-8", newline="\n")
+    if public:
+        check_markers(out)
     return home
 
 

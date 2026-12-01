@@ -98,7 +98,8 @@ function Validation({ api, observed, predicted, tolerance, tz }: ValidationProps
       {(runs) =>
         runs.runs.length === 0 ? (
           <p>
-            No runs are saved. Load them with <code>heartline runs load runs.jsonl</code>.
+            No runs are saved. Load them with <code>heartline runs load FILE</code>, FILE being the
+            file of runs you keep.
           </p>
         ) : (
           <Tables runs={runs} tz={tz} />

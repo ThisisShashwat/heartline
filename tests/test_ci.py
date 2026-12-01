@@ -176,8 +176,8 @@ class TestThePagesWorkflow:
         from commands.tree import COMMANDS
 
         [build] = [c for c in commands(pages, "build") if c.startswith("uv run heartline demo")]
-        assert build == "uv run heartline demo build --out build/demo"
-        assert "out" in COMMANDS["demo build"]
+        assert build == "uv run heartline demo build --public --out build/demo"
+        assert {"out", "public"} <= set(COMMANDS["demo build"])
         [upload] = [
             s for s in steps(pages, "build") if "upload-pages-artifact" in s.get("uses", "")
         ]

@@ -29,9 +29,62 @@ DIR` writes only `demo-data.js`. Nothing is published or uploaded.
 
 `.github/workflows/pages.yml` builds the folder on a push to `main` and deploys it with GitHub's
 Pages actions. It has never run, because there is no repository yet; the settings to change and the
-things to check first are in [releasing.md](releasing.md#the-demo-site). **Read the documentation
-pages before you publish**: the site's docs are the repository's `docs/` as it stands, internal logs
-included.
+things to check first are in [releasing.md](releasing.md#the-demo-site). **Never publish a full
+build**: its `docs/` is the repository's `docs/` as it stands, the working record included (the
+worklog, the scheduling notes, the real-export reports, with names, paths and real-account
+aggregates). A public site is built with `--public`, below.
+
+## The public build (T118a)
+
+`uv run heartline demo build --public --out DIR` builds the same folder with one difference, the
+documentation, and one more step, a search of everything it built for what must not be public.
+
+**The pages.** `heartline.demo.public.PAGES` is the whole list: the guide's `index`, `install`,
+`import`, `durations`, `sessions`, `flags`, `privacy`, `report`, `dashboard` and `cohort`, and the
+references `cli`, `formats`, `schemas` and `model-card`. Where the guide and the reference have a page
+of the same name (`durations`, `sessions`, `flags`, `privacy`, `cohort`) the public site has the
+guide's, because the reference pages quote the real export. The pages are copied into a folder of
+their own with a home page and a configuration that name only them (so the sidebar and the home page
+link only to pages that exist), and Sphinx builds it strictly: a warning fails it. Two things are done
+to a copy and never to the source:
+
+- **A link to a page that is not in the list becomes its words**, and a list entry that is only such
+  a link is dropped (the guide's list of pages has no "Features" entry here).
+- **A stretch fenced between an `internal:start` and an `internal:end` HTML comment is cut out.** A fence
+  alone on its lines takes its lines with it, and one inside a line takes only its text. The fences
+  are in the pages that quote the real account (`formats.md`, `model-card.md`) and the sentences that
+  point at the working record (`guide/index.md`, `guide/install.md`, `guide/report.md`). An HTML comment
+  is invisible in the full site and on GitHub. A fence that is opened and not closed is an error.
+
+**The markers.** `heartline.demo.markers.MARKERS` is the one list, with an example for each, and
+`demo.site` scans every file of the built folder (the dashboard, the snapshot, the sample report and
+the documentation; a binary file is left out) for each of them, whatever the case:
+
+| marker | what it looks for |
+|---|---|
+| the author's name | the name, in any case |
+| the author's account name | `me`, and the GitHub name |
+| a Windows home folder | a drive and `Users`, written with a backslash, a slash or an escaped backslash |
+| the organisation the work is for | "The team" |
+| the log of agent runs | `runs.jsonl` |
+| the scheduler | the word |
+| the real project | `heartline` |
+| the real export's reports | `data`, `signals`, `export-check`, `transcript-check`, `export.zip` |
+| a figure of the real account | `REAL_FIGURES`, each the number alone, in **prose files only** (HTML, Markdown, text): in a script of generated numbers two small ones side by side spell one |
+
+A hit raises an error that names the file and the kind of marker and **never the text**, and the
+folder is left as it is, so it is not to be published. The search does not replace reading the
+pages: it finds a marker, not a sentence that gives something away without one. A public build goes
+into a new folder or an earlier public build, because Sphinx never removes a page and a public build
+into a full build's folder would keep the internal pages beside the public ones.
+
+`tests/demo/test_markers.py` holds the list (each marker finds its example in any case, ordinary
+documentation holds none, each figure is one the real export's reports print, so the list cannot go
+stale) and the scan; `tests/demo/test_public.py` holds the pages, the cutting, the links, and **builds
+the public documentation and searches the output with its own copy of the user's list**, so that a
+marker removed from `MARKERS` cannot hide a leak from the test that should catch it. The whole public
+build, dashboard included, is a `slow` test with the other builds of the folder. Nothing is
+published: the scheduler refreshes the public repository when the author asks.
 
 ## The data
 
@@ -127,4 +180,5 @@ checks that the browser test then fails.
   about 16,000 over three days), where a server would draw each heartbeat and the gaps once the
   window holds 5,000 or fewer. The prompted and human subjects zoom as the real dashboard does.
 - **The days are UTC days** whatever zone the viewer is in.
-- **The documentation is the repository's as it is**, internal logs included (see Publishing it).
+- **The full build's documentation is the repository's as it is**, internal logs included (see
+  Publishing it); a public site is built with `--public`.

@@ -44,7 +44,10 @@ jobs:
       # The default groups hold the documentation tools (Sphinx) and the test client the snapshot uses.
       - run: uv sync --locked
       - run: npm --prefix web ci
-      - run: uv run heartline demo build --out build/demo
+      # --public: the documentation is the user guide and the reference pages only, and the build
+      # fails if any file holds a personal or internal marker (docs/demo.md "The public build").
+      # A full build's docs/ is the working record and is never published.
+      - run: uv run heartline demo build --public --out build/demo
       - uses: actions/upload-pages-artifact@v5
         with:
           path: build/demo
