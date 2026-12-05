@@ -166,3 +166,5 @@ Every command that takes `--tz` refuses an unknown zone, `durations` and `breakd
 ## Adding a command
 
 Declare `--db`, `--subject`, `--tz` and `--json` with the shared annotations from `commands/options.py` under the parameter names `db`, `subject`, `tz` and `as_json`, and the root hands the commands their values with no wiring. Raise a `ValueError` for a bad value, or call `fail(message)` from `commands/render.py`. `tests/commands/test_globals.py` walks the whole command tree and fails a command that spells one of the four differently, that reads `HEARTLINE_DB` itself, or that reports without `--json`.
+
+Register it in `cli.py` with a `rich_help_panel`: `heartline --help` shows the commands in boxes (the way in first: `synth` and `import`; then reading the hours, reporting and comparing, data and privacy, and the AI agent commands), a box where its first command is registered, and a test fails for a command that is in none. In a box the commands that are not groups come before the groups, each in the order of its line in `cli.py`.

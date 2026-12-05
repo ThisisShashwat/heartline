@@ -6,6 +6,7 @@ the help at a very wide terminal, where each paragraph has to be a single line.
 """
 
 import inspect
+import re
 from itertools import pairwise
 
 import pytest
@@ -50,3 +51,31 @@ def test_a_paragraph_wrapped_in_the_source_is_one_line_in_the_help(words):
     output = WIDE.invoke(app, [*words.split(), "--help"]).output
     for seam in seams(helps()[words]):
         assert seam in output, f"{seam!r} is split across lines in `heartline {words} --help`"
+
+
+def panels() -> dict[str, list[str]]:
+    """The commands of each box of `heartline --help`, the boxes in the order they print: Typer
+    lists a box where its first command comes, and the commands in registration order."""
+    found: dict[str, list[str]] = {}
+    for name, command in get_command(app).commands.items():
+        found.setdefault(command.rich_help_panel or "Commands", []).append(name)
+    return found
+
+
+def test_every_command_is_in_a_box_and_the_first_box_is_the_way_in():
+    found = panels()
+    assert "Commands" not in found, f"a command without a box: {found['Commands']}"
+    assert next(iter(found.values())) == ["synth", "import"]
+    assert sum(len(names) for names in found.values()) == len(get_command(app).commands)
+
+
+def test_help_prints_the_boxes_in_that_order_with_the_way_in_before_the_reading_commands():
+    output = CliRunner(env={"COLUMNS": "80"}).invoke(app, ["--help"]).output
+    places = [output.index(f" {title} ") for title in panels()]
+    assert places == sorted(places)
+    names = re.findall(r"^│ (\w+) ", output, re.MULTILINE)  # a wrapped line starts with spaces
+    assert [name for name in names if name in get_command(app).commands][:3] == [
+        "synth",
+        "import",
+        "days",
+    ]

@@ -31,29 +31,38 @@ from heartline.commands import (
 from heartline.commands.globals import subcommand_defaults
 from heartline.commands.group import UserErrorGroup, make_app
 
+# `--help` lists the boxes in the order they first appear here, and in a box the commands before the
+# groups, each in the order it is registered: the way in (`synth`, `import`) first, then reading the
+# hours, then what a person hands on, then the rest.
+START = "Start here"
+READ = "Read the hours"
+SHARE = "Report, serve and compare"
+DATA = "Data, privacy and schemas"
+AGENTS = "AI agents and detection"
+
 app = make_app(no_args_is_help=True, add_completion=False, cls=UserErrorGroup)
-app.add_typer(db.app, name="db")
-app.add_typer(demo.app, name="demo")
-app.add_typer(durations.app, name="durations")
-app.add_typer(features.app, name="features")
-app.command(name="days")(days.days)
-app.command(name="sessions")(sessions.sessions)
-app.command(name="breakdown")(breakdown.breakdown)
-app.command(name="gaps")(gaps.gaps)
-app.command(name="flags")(flags.flags)
-app.command(name="report")(report.report)
-app.add_typer(cohort.app, name="cohort")
-app.add_typer(detect.app, name="detect")
-app.add_typer(transcripts.app, name="transcripts")
-app.add_typer(runs.app, name="runs")
-app.command(name="verify")(verify.verify)
-app.add_typer(inspect.app, name="inspect")
-app.add_typer(subjects.app, name="subjects")
-app.add_typer(privacy.app, name="privacy")
-app.command(name="import")(importing.import_files)
-app.command(name="schema")(schema.schema)
-app.command(name="serve")(serve.serve)
-app.command(name="synth")(synth.synth)
+app.command(name="synth", rich_help_panel=START)(synth.synth)
+app.command(name="import", rich_help_panel=START)(importing.import_files)
+app.command(name="days", rich_help_panel=READ)(days.days)
+app.command(name="sessions", rich_help_panel=READ)(sessions.sessions)
+app.command(name="breakdown", rich_help_panel=READ)(breakdown.breakdown)
+app.command(name="gaps", rich_help_panel=READ)(gaps.gaps)
+app.command(name="flags", rich_help_panel=READ)(flags.flags)
+app.command(name="verify", rich_help_panel=READ)(verify.verify)
+app.command(name="report", rich_help_panel=SHARE)(report.report)
+app.command(name="serve", rich_help_panel=SHARE)(serve.serve)
+app.command(name="schema", rich_help_panel=DATA)(schema.schema)
+app.add_typer(durations.app, name="durations", rich_help_panel=READ)
+app.add_typer(inspect.app, name="inspect", rich_help_panel=READ)
+app.add_typer(cohort.app, name="cohort", rich_help_panel=SHARE)
+app.add_typer(demo.app, name="demo", rich_help_panel=SHARE)
+app.add_typer(subjects.app, name="subjects", rich_help_panel=DATA)
+app.add_typer(privacy.app, name="privacy", rich_help_panel=DATA)
+app.add_typer(db.app, name="db", rich_help_panel=DATA)
+app.add_typer(transcripts.app, name="transcripts", rich_help_panel=AGENTS)
+app.add_typer(runs.app, name="runs", rich_help_panel=AGENTS)
+app.add_typer(features.app, name="features", rich_help_panel=AGENTS)
+app.add_typer(detect.app, name="detect", rich_help_panel=AGENTS)
 
 
 def _print_version(value: bool) -> None:
