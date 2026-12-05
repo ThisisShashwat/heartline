@@ -141,6 +141,10 @@ $ heartline inspect head --limit 2 --json
 }
 ```
 
+## Tables and the width of the window
+
+A table is drawn at the width of the window: 80 columns when the output goes to a file or a pipe, or whatever `COLUMNS` says. heartline never cuts a value to make a table fit. Text wraps at its spaces, and a table in which some value is still wider than the room left for it (a time, a number or a path) is printed one block per row instead: each line is a column's name and the whole value, a blank line between rows. A table that fits is drawn as a table, so the same command prints a table in a wide window and blocks in a narrow one, with the same values (`--json` has the same again). The decision is made by `Listing` in `commands/render.py`, which every command's table goes through: it draws the table once at the window's width and once at a width nothing can be cut at, and uses blocks when the two differ in anything but spaces and the box. The guide's examples are captured at 130 columns, [the guide's tour](guide/index.md) says which of them are blocks.
+
 ## Errors and exit status
 
 | status | meaning |
