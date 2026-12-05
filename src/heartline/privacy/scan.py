@@ -41,6 +41,9 @@ from heartline.privacy.useragent import reduce_user_agent
 MIN_NEEDLE = 4  # a shorter name is in too many ordinary words to be told apart from them
 NEEDLES = "hl_needles"
 VALUES = "hl_scan_values"
+USER_KIND = "this computer's user name"
+HOST_KIND = "this computer's host name"
+COMPUTER_KINDS = frozenset({USER_KIND, HOST_KIND})
 PSEUDONYM = "(" + "|".join(sorted(TAGS.values())) + ")-[0-9a-f]{16}"
 
 # Directory and file names that are words of the trade and not anybody's: a folder called `tests`
@@ -106,6 +109,7 @@ class Hit:
 class Scan:
     values: int  # distinct (column, text) pairs checked
     needles: int  # distinct literals looked for
+    stored: int  # of those, the ones that are stored names: what is left when the computer's go
     patterns: int
     hits: tuple[Hit, ...]
 
@@ -174,10 +178,7 @@ def stored_names(
 
 def computer_names() -> dict[str, set[str]]:
     """This computer's user name and host name, which no export should carry."""
-    return {
-        "this computer's user name": _user_names(),
-        "this computer's host name": _host_names(),
-    }
+    return {USER_KIND: _user_names(), HOST_KIND: _host_names()}
 
 
 def scan_relation(
@@ -186,7 +187,7 @@ def scan_relation(
     """Scan every text column of `relation` (a table or view on `cursor`) for `names` and for the
     shapes in `PATTERNS`."""
     values = _load_values(cursor, relation)
-    needles = _load_needles(cursor, names)
+    needles, stored = _load_needles(cursor, names)
     hits = [
         Hit(column, kind, count)
         for column, kind, count in cursor.execute(
@@ -202,7 +203,7 @@ def scan_relation(
             [pattern],
         ).fetchall()
         hits += [Hit(column, kind, count) for column, count in found]
-    return Scan(values, needles, len(PATTERNS), tuple(hits))
+    return Scan(values, needles, stored, len(PATTERNS), tuple(hits))
 
 
 def kept_words(cursor: duckdb.DuckDBPyConnection, relation: str) -> set[str]:
@@ -307,7 +308,12 @@ def _load_values(cursor: duckdb.DuckDBPyConnection, relation: str) -> int:
     return count
 
 
-def _load_needles(cursor: duckdb.DuckDBPyConnection, names: Mapping[str, Collection[str]]) -> int:
+def _load_needles(
+    cursor: duckdb.DuckDBPyConnection, names: Mapping[str, Collection[str]]
+) -> tuple[int, int]:
+    """The literals as the table `NEEDLES`. Returns how many distinct ones there are, and how many
+    of those are stored names and not this computer's: the first depends on the machine the scan
+    runs on (a Mac's host name has two forms), the second only on the data."""
     pairs = {(kind, name.lower()) for kind, values in names.items() for name in values}
     rows = [
         [kind, name]
@@ -316,4 +322,5 @@ def _load_needles(cursor: duckdb.DuckDBPyConnection, names: Mapping[str, Collect
     ]
     cursor.execute(f"DROP TABLE IF EXISTS {NEEDLES}")
     create_table(cursor, NEEDLES, ["kind", "needle"], rows)
-    return len({name for _, name in rows})
+    stored = {name for kind, name in rows if kind not in COMPUTER_KINDS}
+    return len({name for _, name in rows}), len(stored)

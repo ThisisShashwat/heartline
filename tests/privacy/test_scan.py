@@ -76,6 +76,7 @@ class TestTheLiteralPass:
         assert result.clean
         assert result.values == 3  # vscode, vim, Python: NULL is not a value
         assert result.needles == 3
+        assert result.stored == 3
         assert result.patterns == len(PATTERNS)
         assert result.summary() == {
             "values_checked": 3,
@@ -83,6 +84,27 @@ class TestTheLiteralPass:
             "patterns": len(PATTERNS),
             "hits": 0,
         }
+
+    def test_the_computers_names_are_looked_for_but_are_not_stored_names(self, con):
+        stored = {"a stored value": {"acme-billing", "alice"}}
+        one_form = {
+            "this computer's host name": {"testbox"},
+            "this computer's user name": {"tester"},
+        }
+        two_forms = {
+            "this computer's host name": {"Mac-1.local", "Mac-1"},
+            "this computer's user name": {"tester"},
+        }
+        plain = scanned(con, {"editor": ["vim"]}, stored)
+        mine = scanned(con, {"editor": ["vim"]}, {**stored, **one_form})
+        a_mac = scanned(con, {"editor": ["vim"]}, {**stored, **two_forms})
+        assert (plain.needles, mine.needles, a_mac.needles) == (2, 4, 5)
+        assert plain.stored == mine.stored == a_mac.stored == 2
+
+    def test_a_stored_name_that_is_also_the_computers_is_still_a_stored_name(self, con):
+        names = {"a stored value": {"tester"}, "this computer's user name": {"tester"}}
+        result = scanned(con, {"editor": ["vim"]}, names)
+        assert (result.needles, result.stored) == (1, 1)
 
     def test_a_list_column_is_searched_through_its_text(self, con):
         with closing(con.cursor()) as cursor:
