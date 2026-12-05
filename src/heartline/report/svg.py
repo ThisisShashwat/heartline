@@ -27,7 +27,12 @@ HEAT_STEPS = 5  # the classes `h1` to `h5`, each a fifth of an hour
 GRID_DAYS = 120  # the most recent days the grid draws; the table beside it has them all
 CELL_H = 8
 DATE_W = 32  # the width of a `MM-DD` label
-INDENT = 1  # a label at the left edge starts one unit in: a "w" reaches left of its origin
+# A label at either edge is set this far in. A glyph reaches past its origin by a fraction of a unit
+# that depends on the font (a bold "w" to the left, the last letter of a right-aligned label to the
+# right), the page's font is whatever `system-ui` is on the reader's machine, and text drawn right
+# at the edge is clipped by the drawing's box. Measured with Chromium on Windows the overshoot was
+# 0.3 units and on GitHub's Linux runners it was more than 0.5.
+INDENT = 2
 LEFT = 28  # room for the hour labels
 TOP = 6
 
@@ -56,7 +61,7 @@ def engine_bars(report: Report) -> Figure | None:
         sides = f"{duration(credited)} credited, {duration(lost)} lost"
         parts += [
             _label(INDENT, y + 12, e.engine, "lab name"),
-            _label(W, y + 12, sides, "lab", "end"),
+            _label(W - INDENT, y + 12, sides, "lab", "end"),
         ]
         first = room * credited / top
         parts += _bar(0, y + 20, first, 14, "s1", round_end=lost <= 0)

@@ -17,7 +17,7 @@ import pytest
 
 from heartline.report.model import Report, as_dict
 from heartline.report.prose import gap_bins
-from heartline.report.svg import day_hour_grid, engine_bars, gap_histogram, heat_step
+from heartline.report.svg import INDENT, day_hour_grid, engine_bars, gap_histogram, heat_step
 from report.building import imported, report_of
 from report.htmltree import Node, parse
 
@@ -132,7 +132,7 @@ def test_the_histogram_writes_each_count_after_its_bar_and_zero_where_there_is_n
     written = labels(svg)
     assert [t for t, _, _ in written[:3]] == ["0 s", "0", "0 to 1 s"]
     fifth = written[8:10]  # "15 to 30 s" and its count, after the bar: 98 + 190 + 6
-    assert fifth == [("15 to 30 s", 1.0, 99.0), ("5", 294.0, 99.0)]  # names start 1 unit in
+    assert fifth == [("15 to 30 s", float(INDENT), 99.0), ("5", 294.0, 99.0)]  # names start in
     assert len(written) == 28  # 14 lengths, each a name and a count
 
 

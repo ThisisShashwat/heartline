@@ -113,7 +113,8 @@ def test_the_inline_style_is_applied_under_a_policy_that_forbids_everything_else
 def test_the_policy_bites_a_request_is_refused_and_the_browser_says_why(synthetic_day):
     assert synthetic_day["violationsAtLoad"] == 0
     assert synthetic_day["blocked"] == "blocked"
-    assert [v for v in synthetic_day["violations"] if v.startswith("connect-src")]
+    refused = synthetic_day["violations"]
+    assert [v for v in refused if v.startswith("connect-src")], f"the browser reported {refused}"
 
 
 def test_the_page_never_scrolls_sideways_on_a_desktop_or_a_phone(synthetic_day):

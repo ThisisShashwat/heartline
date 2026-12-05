@@ -19,11 +19,13 @@ mkdirSync(shots, { recursive: true });
 const url = pathToFileURL(path.resolve(file)).href;
 const stem = path.basename(file, ".html");
 
-/** What a page records about itself: policy violations, in `window.__csp`. */
+/** What a page records about itself: policy violations, in `window.__csp`. The effective directive
+ * is the kind of request that was refused (`connect-src`), where `violatedDirective` is the text of
+ * the directive the policy matched, which is `default-src 'none'` for a request that falls back. */
 const record = () => {
   window.__csp = [];
   document.addEventListener("securitypolicyviolation", (e) =>
-    window.__csp.push(`${e.violatedDirective} ${e.blockedURI}`),
+    window.__csp.push(`${e.effectiveDirective} ${e.blockedURI}`),
   );
 };
 
@@ -33,15 +35,12 @@ const drawings = () =>
     const box = svg.getBoundingClientRect();
     const view = svg.viewBox.baseVal;
     const texts = [...svg.querySelectorAll("text")].map((t) => ({ t: t.textContent, b: t.getBBox() }));
+    // How far each text leaves the box, in units, so a failure says by how much a font overshot.
+    const reach = ({ b }) =>
+      Math.max(-b.x, -b.y, b.x + b.width - view.width, b.y + b.height - view.height);
     const outside = texts
-      .filter(
-        ({ b }) =>
-          b.x < -0.5 ||
-          b.y < -0.5 ||
-          b.x + b.width > view.width + 0.5 ||
-          b.y + b.height > view.height + 0.5,
-      )
-      .map(({ t }) => t);
+      .filter((text) => reach(text) > 0.5)
+      .map((text) => `${text.t} (${reach(text).toFixed(2)} units out)`);
     const overlapping = [];
     texts.forEach((a, i) =>
       texts.slice(i + 1).forEach((c) => {
@@ -127,6 +126,9 @@ const blocked = await page.evaluate(() =>
     () => "blocked",
   ),
 );
+// The browser fires the violation event after the refused request has failed (about 270 ms later on
+// a desktop, measured), so asking for the list at once reads it empty on a fast machine.
+await page.waitForFunction(() => window.__csp.length > 0, null, { timeout: 10_000 }).catch(() => {});
 const violations = await page.evaluate(() => window.__csp);
 await page.emulateMedia({ media: "print" });
 const print = await page.evaluate(() => ({
