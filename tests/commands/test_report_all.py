@@ -127,6 +127,24 @@ def test_one_format_writes_that_format_of_every_file(three, tmp_path, fmt, suffi
     )
 
 
+@pytest.mark.parametrize(
+    ("bound", "said"),
+    [
+        (["--since", "2000-01-01"], "window 2000-01-01 00:00:00 to open"),
+        (["--until", "2100-01-01"], "window open to 2100-01-01 00:00:00"),
+    ],
+)
+def test_a_window_with_one_end_writes_everything_and_the_index_says_which_end_is_open(
+    three, tmp_path, bound, said
+):
+    """The end that was left out is `inf` in the engines' parameters, which the index took for a
+    time and failed on (`OverflowError: timestamp out of range`)."""
+    out = tmp_path / "window"
+    result = report_all(three, "--out", str(out), "--format", "md", *bound)
+    assert result.exit_code == 0, result.output
+    assert said in files_of(out)["index.md"].replace("\n", " ")
+
+
 def order_of(index):
     return re.findall(r"\[([a-z]+-\d)\]\(report-", index)
 

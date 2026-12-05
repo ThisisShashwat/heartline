@@ -10,6 +10,7 @@ WakaTime 7,200 s, Wakapi 3,725 s; 2 sessions with evidence of `late_arrival`), `
 1 day, 1 session, 90 s, 90 s and 90 s; no evidence) and `cy` (no heartbeats in the window: zeros).
 """
 
+import math
 import re
 
 import pytest
@@ -99,12 +100,19 @@ def test_the_order_is_named_in_the_summary():
     assert "in name order." in document(sort="subject")[0].summary[0]
 
 
-def test_a_window_is_in_the_summary_with_an_open_end_as_open():
-    doc, _ = document(made(window=(1_700_000_000.0, None), tz="Asia/Kolkata"))
-    assert (
-        "Days are in Asia/Kolkata, scope all, window 2023-11-15 03:43:20 to open."
-        in (doc.summary[0])
-    )
+@pytest.mark.parametrize(
+    ("window", "said"),
+    [
+        ((1_700_000_000.0, math.inf), "window 2023-11-15 03:43:20 to open."),
+        ((-math.inf, 1_700_000_000.0), "window open to 2023-11-15 03:43:20."),
+        ((1_700_000_000.0, 1_700_086_400.0), "window 2023-11-15 03:43:20 to 2023-11-16 03:43:20."),
+    ],
+)
+def test_a_window_is_in_the_summary_with_an_open_end_as_open(window, said):
+    """The engines' parameters hold `-inf` or `inf` for the end a command was not given. `--since`
+    alone crashed `report --all` here, because this test used `None`, which nothing passes."""
+    doc, _ = document(made(window=window, tz="Asia/Kolkata"))
+    assert f"Days are in Asia/Kolkata, scope all, {said}" in doc.summary[0]
 
 
 def test_a_row_has_a_link_the_facts_the_credits_and_the_sessions_of_each_flag():

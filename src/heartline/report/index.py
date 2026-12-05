@@ -10,6 +10,7 @@ flag with the ordinary reasons that would produce the same evidence. It has no s
 no column combines two flags, and `--sort` puts one question first.
 """
 
+import math
 from collections.abc import Collection, Mapping
 
 from heartline.cohort.columns import credited_name, flag_sessions_name
@@ -66,8 +67,9 @@ def _summary(table: CohortTable, sort: str | None) -> str:
     )
 
 
-def _bound(seconds: float | None, tz: str) -> str:
-    return "open" if seconds is None else moment(seconds, tz)
+def _bound(seconds: float, tz: str) -> str:
+    """An end of the window that was left out is infinite in the engines' parameters."""
+    return "open" if math.isinf(seconds) else moment(seconds, tz)
 
 
 def _order(sort: str | None) -> str:
