@@ -25,6 +25,11 @@ checklist and says what is still undecided.
   whole is now printed as blocks, with the range on one line.
 - **`heartline serve` without a built dashboard names both steps**: `npm --prefix web ci`, then
   `npm --prefix web run build` (the second alone fails on a fresh checkout).
+- **A window or a scope that selects nothing is a warning.** `sessions`, `gaps`, `breakdown`,
+  `durations`, `durations compare`, `flags`, `report` and `features export` printed zeros or an empty
+  table for `--since 2023-11-15` on data that ended on the 14th, and `flags` said `none with evidence`.
+  They now print `warning: subject demo has 11 heartbeats (...) and none is in the window since ...` on
+  stderr first, and the output as before.
 - **`heartline serve` says when its port is taken**: `error: port 8000 is in use on 127.0.0.1, pass
   --port with another number`, exit status 1. It printed `serving ...` and then uvicorn's
   `[Errno 10048] error while attempting to bind`, exit status 3.
@@ -58,6 +63,9 @@ checklist and says what is still undecided.
 
 ### Fixed
 
+- **`heartline report --all` with only `--since` or only `--until` no longer crashes.** The index
+  wrote the open end of the window as a time and stopped with `OverflowError: timestamp out of range`.
+  It says `window 2024-01-01 00:00:00 to open` (or `open to ...`).
 - **A name with control characters cannot drive the terminal of the person who reads it.** A project,
   file or language called `\x1b[2J` cleared the screen of whoever ran `breakdown`, `sessions`, `gaps`,
   `inspect head` or `flags` on the data, and the Markdown and HTML reports held the raw character. Each

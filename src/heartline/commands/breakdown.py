@@ -16,6 +16,7 @@ from heartline.commands.options import (
     window,
 )
 from heartline.commands.render import console, emit_json, note, plain, table
+from heartline.commands.selection import warn_if_nothing_selected
 from heartline.durations.base import EngineParams, check_zone
 from heartline.durations.registry import ENGINES
 from heartline.sessions.breakdown import (
@@ -68,6 +69,7 @@ def breakdown(
     check_zone(tz)
     params = EngineParams(timeout, tz=tz, window=window(since, until, tz), scope=scope)
     with open_readonly(db) as con:
+        warn_if_nothing_selected(con, subject, params)
         result = build_breakdown(con, subject, engine, by, attribution, params)
     if as_json:
         emit_json(outputs.Breakdown, as_dict(result))

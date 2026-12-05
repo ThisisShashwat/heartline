@@ -16,6 +16,7 @@ from heartline.commands.options import (
     window,
 )
 from heartline.commands.render import console, emit_json, local, note, plain, table
+from heartline.commands.selection import warn_if_nothing_selected
 from heartline.durations.base import EngineParams, check_zone
 from heartline.durations.registry import ENGINES
 from heartline.sessions.metrics import (
@@ -67,6 +68,7 @@ def sessions(
     check_zone(tz)
     params = EngineParams(timeout, tz=tz, window=window(since, until, tz), scope=scope)
     with open_readonly(db) as con:
+        warn_if_nothing_selected(con, subject, params)
         report = build_session_report(con, subject, engine, params, threshold)
     kept = [s for s in report.sessions if s.wall_s >= min_seconds]
     if as_json:

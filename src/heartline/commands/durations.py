@@ -17,6 +17,7 @@ from heartline.commands.options import (
     window,
 )
 from heartline.commands.render import console, emit_json, note, plain, table
+from heartline.commands.selection import warn_if_nothing_selected
 from heartline.durations.base import DAY, EngineParams, check_zone, server_integer
 from heartline.durations.compare import Comparison, Side, comparison_dict, explain
 from heartline.durations.registry import ENGINES
@@ -69,6 +70,7 @@ def durations(
         timeout, tuple(group_by or ()), tz, window=window(since, until, tz), scope=scope
     )
     with open_readonly(db) as con:
+        warn_if_nothing_selected(con, subject, params)
         report = build_report(con, subject, engine, params)
     if as_json:
         emit_json(outputs.Durations, as_dict(report))
@@ -97,6 +99,7 @@ def compare(
     """Why two engines credit different time: their credit per heartbeat, by pair of outcomes."""
     params = EngineParams(timeout, tz=tz, window=window(since, until, tz), scope=scope)
     with open_readonly(db) as con:
+        warn_if_nothing_selected(con, subject, params)
         used, comparison = build_comparison(con, subject, a, b, params)
     if as_json:
         emit_json(outputs.DurationsCompare, comparison_dict(used, comparison))

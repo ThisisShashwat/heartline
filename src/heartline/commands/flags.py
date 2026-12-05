@@ -17,6 +17,7 @@ from heartline.commands.options import (
     window,
 )
 from heartline.commands.render import console, emit_json, local, note, plain, table
+from heartline.commands.selection import warn_if_nothing_selected
 from heartline.durations.base import EngineParams, check_zone
 from heartline.flags.evaluate import DEFAULT_LIMIT, FlagReport, FlagResult, build_flag_report
 from heartline.flags.registry import NOT_A_VERDICT
@@ -75,6 +76,7 @@ def flags(
     threshold = settings.threshold(threshold)
     params = EngineParams(tz=tz, window=window(since, until, tz), scope=scope)
     with open_readonly(db) as con:
+        warn_if_nothing_selected(con, subject, params)
         report = build_flag_report(
             con, subject, flag, params, limit, settings.flags, threshold_s=threshold
         )

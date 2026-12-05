@@ -171,6 +171,16 @@ Status 1 covers a bad value (an unknown zone, engine, scope, flag or subject), a
 
 Every command that takes `--tz` refuses an unknown zone, `durations` and `breakdown` included (they accepted one silently before T045, because the library only looks at a zone when a grouping needs it).
 
+### A window or a scope that selects nothing
+
+A `--since` after the data, or a `--scope` that none of the heartbeats is in, is not an error, but a table of zeros that reads as "no time" would hide the mistyped year. `sessions`, `gaps`, `breakdown`, `durations`, `durations compare`, `flags`, `report` (one subject) and `features export` print one warning line on stderr first, with the status still 0 and the output still coming:
+
+```text
+warning: subject demo has 11 heartbeats (2023-11-14 09:00:00Z to 2023-11-14 12:47:30Z) and none is in the window since 2023-11-15 00:00:00Z, so there is nothing to show.
+```
+
+The line gives the window and the scope as they were read (times in UTC, so `--since 2023-11-15 --tz Asia/Kolkata` is `2023-11-14 18:30:00Z`) and what the subject does have. The count is made with the narrowing the engines use (`durations/scoped.py`), so the two cannot disagree. A run with no `--since`, `--until` or `--scope` does not look. `--json` keeps stdout to the JSON document; the warning is on stderr. `days` has no window, `cohort` and `report --all` read many subjects and say nothing about one of them, and an unknown scope is the engines' own error (status 1).
+
 ## Adding a command
 
 Declare `--db`, `--subject`, `--tz` and `--json` with the shared annotations from `commands/options.py` under the parameter names `db`, `subject`, `tz` and `as_json`, and the root hands the commands their values with no wiring. Raise a `ValueError` for a bad value, or call `fail(message)` from `commands/render.py`. `tests/commands/test_globals.py` walks the whole command tree and fails a command that spells one of the four differently, that reads `HEARTLINE_DB` itself, or that reports without `--json`.

@@ -16,6 +16,7 @@ from heartline.commands.options import (
     window,
 )
 from heartline.commands.render import console, emit_json, local, note, plain, table
+from heartline.commands.selection import warn_if_nothing_selected
 from heartline.durations.base import EngineParams, check_zone
 from heartline.durations.registry import ENGINES
 from heartline.sessions.gaps import (
@@ -60,6 +61,7 @@ def gaps(
     check_zone(tz)
     params = EngineParams(timeout, tz=tz, window=window(since, until, tz), scope=scope)
     with open_readonly(db) as con:
+        warn_if_nothing_selected(con, subject, params)
         report = build_gap_report(con, subject, engine, params, top)
     if as_json:
         emit_json(outputs.Gaps, as_dict(report))

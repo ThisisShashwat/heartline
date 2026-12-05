@@ -59,7 +59,9 @@ Gaps are measured inside each group, so the groups do not add up to the total.
 
 `--tz Asia/Kolkata` decides where a local day starts for `--group-by day`, `--since` and `--until` take
 a date, an ISO time or epoch seconds, and `--scope coding_only` leaves out the heartbeats that are not
-coding.
+coding. When a window or a scope leaves none of the subject's heartbeats, the command says so on
+stderr (`warning: subject demo has 11 heartbeats (...) and none is in the window since ...`) before
+it prints the zeros.
 
 ## Why two engines disagree
 

@@ -34,6 +34,7 @@ from heartline.commands.redaction import refuse_options_without
 from heartline.commands.render import console, plain, print_json
 from heartline.commands.report_all import Asked, refuse_with_all, scan_summary, write_all
 from heartline.commands.report_files import FORMATS, RENDERERS, STEM, destinations
+from heartline.commands.selection import warn_if_nothing_selected
 from heartline.durations.base import EngineParams, check_zone
 from heartline.flags.thresholds import thresholds_for
 from heartline.privacy.export import Redaction
@@ -163,6 +164,7 @@ def report(
         if all_subjects:
             write_all(con, out, fmt, overwrite, sort, Asked(*asked), redaction)
             return
+        warn_if_nothing_selected(con, subject, params)
         if redaction is not None:
             made = redacted_report(con, subject, redaction, *asked)
             built, banner = made.report, notice(redaction)
