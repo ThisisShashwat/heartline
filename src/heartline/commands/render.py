@@ -1,6 +1,7 @@
 """Output helpers shared by the commands: UTC times, Rich tables, JSON and user-facing errors."""
 
 import json
+import sys
 import textwrap
 from collections import Counter
 from collections.abc import Iterable
@@ -39,9 +40,16 @@ def span(low: float | None, high: float | None) -> str:
 
 
 def plain(value: object) -> Text:
-    """Text that is shown as it is. Rich would read `[x]` in a file name as markup otherwise, and a
-    control character of a name (`\\x1b[2J` clears the screen) is shown as its escape."""
-    return Text("" if value is None else visible(str(value)))
+    """Text that is shown as it is. Rich would read `[x]` in a file name as markup otherwise, a
+    control character of a name (`\\x1b[2J` clears the screen) is shown as its escape, and so is a
+    character that stdout's encoding has no byte for (`\\U0001f680` on Windows, in a pipe), here and
+    not when it is written, so that the table is laid out at the width of what is printed."""
+    return Text("" if value is None else _encodable(visible(str(value))))
+
+
+def _encodable(text: str) -> str:
+    encoding = getattr(sys.stdout, "encoding", None) or "utf-8"
+    return text.encode(encoding, "backslashreplace").decode(encoding)
 
 
 # Wider than any cell: a table drawn this wide is cut nowhere.

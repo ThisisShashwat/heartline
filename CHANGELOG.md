@@ -64,7 +64,8 @@ checklist and says what is still undecided.
   Windows, a command whose output went to a pipe or a file (`heartline breakdown > out.txt`) wrote in
   the ANSI code page, and a project called `🚀 launch` stopped it halfway through a table with `error:
   'charmap' codec can't encode character`. The character is now printed as `\U0001f680` and the rest
-  as it is (`docs/cli.md`, "Characters the output cannot hold").
+  as it is, and a table is laid out at the width of the escape, so its columns stay in line
+  (`docs/cli.md`, "Characters the output cannot hold").
 
 ## [1.0.0] - 2026-12-01
 

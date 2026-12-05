@@ -65,6 +65,15 @@ def test_only_what_the_encoding_cannot_hold_is_escaped(db):
     assert "\\u30d7\\u30ed\\u30b8\\u30a7\\u30af\\u30c8" in result.output
 
 
+def test_a_table_with_an_escaped_name_is_laid_out_at_the_width_of_the_escape(db):
+    """The escape is longer than the character, so a table that escaped after the layout ran past
+    its box on those rows."""
+    output = CP1252.invoke(app, ["breakdown", "--by", "project", "--db", str(db)]).output
+    box_lines = [line for line in output.splitlines() if line[:1] in "+|"]
+    assert len(box_lines) > 5
+    assert len({len(line) for line in box_lines}) == 1
+
+
 def test_the_entry_point_escapes_it_on_a_real_stream(db):
     """The same on the process's own stdout, as `heartline breakdown > out.txt` has on Windows."""
     script = "import sys; from heartline.cli import app; sys.argv[0] = 'heartline'; app()"
