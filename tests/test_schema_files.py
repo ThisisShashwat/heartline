@@ -20,7 +20,7 @@ from typer.testing import CliRunner
 
 from heartline.cli import app
 from heartline.schemas.registry import ENTRIES
-from schema_compat import breaking_changes
+from schema_compat import ACCEPTED, breaking_changes, unaccepted
 
 ROOT = Path(__file__).parents[1]
 DOCS = ROOT / "docs"
@@ -151,7 +151,7 @@ def test_a_schema_that_lost_or_retyped_a_key_has_a_new_major_version(entry):
     if before is None:
         pytest.skip("no earlier version of this file to compare with")
     after = committed(entry.name)
-    broken = breaking_changes(before, after)
+    broken = unaccepted(entry.name, breaking_changes(before, after))
     assert not broken or schema_string(before) != schema_string(after), (
         f"{entry.name}: {'; '.join(broken)}; bump the major version in the registry "
         "(docs/schemas.md) and write the line the changelog needs"
@@ -180,10 +180,26 @@ def broken_since(folder: Path) -> list[str]:
         if not frozen.is_file():
             continue  # a document added since the release has nothing to break
         before, after = json.loads(frozen.read_text(encoding="utf-8")), committed(entry.name)
-        lost = breaking_changes(before, after)
+        lost = unaccepted(entry.name, breaking_changes(before, after))
         if lost and schema_string(before) == schema_string(after):
             broken.append(f"{entry.name}: {'; '.join(lost)}")
     return broken
+
+
+@pytest.mark.skipif(not BASELINE.is_dir(), reason="no release has been frozen yet")
+@pytest.mark.parametrize(("name", "line"), ACCEPTED, ids=lambda part: part.split(" was")[0])
+def test_an_accepted_break_is_still_a_break_of_the_release(name, line):
+    """An entry of `ACCEPTED` that the frozen copy no longer disagrees with is stale: remove it."""
+    frozen = json.loads((BASELINE / f"{name}.json").read_text(encoding="utf-8"))
+    assert line in breaking_changes(frozen, committed(name))
+
+
+def test_an_accepted_break_is_not_hidden_by_another_one_in_the_same_schema():
+    assert (
+        unaccepted("cohort-table", ["$.window|array[] was number and is anyOf(null, number)"]) == []
+    )
+    assert unaccepted("cohort-table", ["$.rows is gone"]) == ["$.rows is gone"]
+    assert unaccepted("days", ["$.window|array[] was number and is anyOf(null, number)"]) != []
 
 
 def test_the_release_baseline_catches_a_break_and_lets_a_new_major_through(tmp_path):

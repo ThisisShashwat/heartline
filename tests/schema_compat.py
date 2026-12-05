@@ -5,6 +5,22 @@ whose type changed, or a key that was always there and may now be missing. A key
 `anyOf` that gained a member, breaks nobody and keeps the major version (docs/schemas.md).
 """
 
+# A break that was accepted without a new major, with why: the schema's name and the line
+# `breaking_changes` gives for it. docs/schemas.md says when this is right. Each must still be a
+# break of the release's frozen copy, so the entry goes when a release is frozen again.
+ACCEPTED = {
+    ("cohort-table", "$.window|array[] was number and is anyOf(null, number)"): (
+        "an open end of the window was always written as null (`cohort.write._bound`) and the "
+        "model said number, so `cohort table --json --since D` failed its own check and printed "
+        "no document: nothing held a null there, and a major would have changed every document"
+    ),
+}
+
+
+def unaccepted(name: str, lines: list[str]) -> list[str]:
+    """`lines` of `breaking_changes` for the schema `name`, less the ones in `ACCEPTED`."""
+    return [line for line in lines if (name, line) not in ACCEPTED]
+
 
 def breaking_changes(old: dict, new: dict) -> list[str]:
     """What the new schema takes away from the old one, one line each, empty when nothing."""

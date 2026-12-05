@@ -214,7 +214,7 @@ class _CohortTable(Output):
     session_threshold_s: float
     tz: str
     scope: str
-    window: list[float] | None
+    window: list[float | None] | None  # [since, until), null on an open side, null for no window
     columns: list[_Column]
     rows: list[dict[str, Any]]  # one per subject, keyed by the column names above
 

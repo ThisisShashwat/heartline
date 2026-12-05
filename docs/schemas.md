@@ -66,6 +66,8 @@ Four tests hold this (`tests/test_schema_files.py`):
 
 **Phase 3 used this rule three times, and no major moved.** A flag's `role` (`evidence` or `context`, T108), its `unit` (a heartbeat, a session, a Claude session or a day) and its `look_next` (one sentence on where to look next, T117) are optional keys with a default (`evidence`, `heartbeat` and the empty string) of a flag in `heartline.flags/1`, `heartline.report/1` and, since T118, `heartline.cohort-flags/1` (and so of `GET /api/flags`, `GET /api/cohort/flags` and the report's JSON). A consumer written before them reads the same answer; one that reads them can tell a sign of unattended work from the tool that sent the rows. The report's test and the cohort-flags test build an answer without the keys and check that it still validates.
 
+**One break was accepted without a bump.** `heartline.cohort-table/1` described `window` as a list of two numbers, while `cohort table --json --since DATE` wrote `null` for the end it was not given, so the command failed its own check and printed no document. The schema now allows `null` there. By the rule above that is a retyped key; it was accepted because no document ever held a `null` in that place (the command could not print one) and a new major would have changed the schema string of every other document of the table. `tests/schema_compat.py` lists it in `ACCEPTED` with the reason, and a test fails when the frozen copy of a release no longer disagrees with it.
+
 To bump a major, change the `major` of the entry in the registry, the `schema` literal of its model (a test holds it to the registry's string), regenerate the files, and write the line in the CHANGELOG saying what changed and why.
 
 ## Examples

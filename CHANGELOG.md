@@ -76,6 +76,12 @@ checklist and says what is still undecided.
 
 ### Fixed
 
+- **`heartline cohort table --json` with only `--since` or only `--until` no longer fails.** It
+  stopped with `error: 1 validation error for _CohortTableOutput` and printed nothing: the open end
+  of the window is `null` in the document (as the code always wrote it) and the schema said a
+  number. `heartline.cohort-table/1` now allows `null` in that place (`docs/schemas.md` says why
+  this needs no new major version). A test now runs every command that takes a window and prints
+  JSON with each end alone.
 - **`heartline report --all` with only `--since` or only `--until` no longer crashes.** The index
   wrote the open end of the window as a time and stopped with `OverflowError: timestamp out of range`.
   It says `window 2024-01-01 00:00:00 to open` (or `open to ...`).
