@@ -31,8 +31,8 @@ cannot is in [docs/flags.md](docs/flags.md).
 
 ## Install
 
-heartline is not on a package index yet: install it from a checkout. It needs Python 3.12 and
-[uv](https://docs.astral.sh/uv/).
+heartline is not on a package index yet: install it from a checkout. It needs Python 3.12 or newer
+(CI runs it on 3.12 and 3.14) and [uv](https://docs.astral.sh/uv/).
 
 ```bash
 git clone https://github.com/thisisshashwat/heartline
