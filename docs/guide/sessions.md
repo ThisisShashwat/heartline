@@ -54,8 +54,9 @@ language             Python 47% +3
 └───────────────────────────┴───────────┴───────────────────┴────────────────────┴────────────┘
 s (ratio): what the engine credits for the gaps inside the session, and that over wall s.
 Between sessions is the credit of the gap into each session's first heartbeat.
-A ratio of - is a session of one instant. writes is the share of heartbeats that write,
-among those that say. project and language: the most common value, and how many others.
+A ratio of - is a session of one instant.
+writes is the share of heartbeats that write, among those that say.
+project and language: the most common value, and how many others.
 28 older sessions, see --limit or --json.
 ```
 
@@ -158,8 +159,10 @@ longest gaps, times in UTC
 │ wakapi (reference-code)   │ 600       │ 1882 │ 44 (2.3%)    │ 44            │ 766380.000 │
 └───────────────────────────┴───────────┴──────┴──────────────┴───────────────┴────────────┘
 A bin includes its upper edge: a gap of exactly 120 s is in (60, 120].
-at or above: gaps of at least the engine's timeout. short of full: gaps it credits less than
-all of. lost s is what those gaps are short by. wakapi leaves some heartbeats out first.
+at or above: gaps of at least the engine's timeout.
+short of full: gaps it credits less than all of.
+lost s is what those gaps are short by.
+wakapi leaves some heartbeats out first.
 ```
 
 The histogram counts the gaps between consecutive heartbeats, with bins whose edges include each

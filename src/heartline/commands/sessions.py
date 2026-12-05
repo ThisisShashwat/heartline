@@ -15,7 +15,7 @@ from heartline.commands.options import (
     UntilOption,
     window,
 )
-from heartline.commands.render import console, emit_json, local, plain, table
+from heartline.commands.render import console, emit_json, local, note, plain, table
 from heartline.durations.base import EngineParams, check_zone
 from heartline.durations.registry import ENGINES
 from heartline.sessions.metrics import (
@@ -101,8 +101,8 @@ def _print(
         )
     console().print(listing)
     console().print(_engines_table(report.engines))
-    for note in _notes(report, kept, limit, min_seconds):
-        console().print(plain(note))
+    for text in _notes(report, kept, limit, min_seconds):
+        note(text)
 
 
 def _credit_cell(session: SessionMetrics, engine: str) -> str:
@@ -142,8 +142,9 @@ def _notes(
     notes = [
         "s (ratio): what the engine credits for the gaps inside the session, and that over wall s.",
         "Between sessions is the credit of the gap into each session's first heartbeat.",
-        "A ratio of - is a session of one instant. writes is the share of heartbeats that write,",
-        "among those that say. project and language: the most common value, and how many others.",
+        "A ratio of - is a session of one instant.",
+        "writes is the share of heartbeats that write, among those that say.",
+        "project and language: the most common value, and how many others.",
     ]
     if len(kept) > limit:
         notes.append(f"{len(kept) - limit} older sessions, see --limit or --json.")

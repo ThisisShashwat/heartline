@@ -43,8 +43,9 @@ subject demo, a session ends after 900 s without a heartbeat
 └───────────────────────────┴───────────┴───────────────────┴────────────────────┴──────────┘
 s (ratio): what the engine credits for the gaps inside the session, and that over wall s.
 Between sessions is the credit of the gap into each session's first heartbeat.
-A ratio of - is a session of one instant. writes is the share of heartbeats that write,
-among those that say. project and language: the most common value, and how many others.
+A ratio of - is a session of one instant.
+writes is the share of heartbeats that write, among those that say.
+project and language: the most common value, and how many others.
 ```
 
 The newest session is first. The day's gaps are 30, 30, 30, 300, 30, 1,200, 600, 600, 10,800 and 30 s. Only the 1,200 s and the 10,800 s gaps are above 900 s, so there are three sessions.
@@ -77,8 +78,9 @@ subject demo, a session ends after 120 s without a heartbeat
 └───────────────────────────┴───────────┴───────────────────┴────────────────────┴─────────┘
 s (ratio): what the engine credits for the gaps inside the session, and that over wall s.
 Between sessions is the credit of the gap into each session's first heartbeat.
-A ratio of - is a session of one instant. writes is the share of heartbeats that write,
-among those that say. project and language: the most common value, and how many others.
+A ratio of - is a session of one instant.
+writes is the share of heartbeats that write, among those that say.
+project and language: the most common value, and how many others.
 ```
 
 The same day is six sessions, three of them one instant, every ratio is 1.00 or `-`, and 600 of the 750 credited seconds are between sessions. The gaps that make Hackatime and WakaTime disagree (300, 600, 600 s) are all outside the sessions. That is why the default is 15 minutes, which is WakaTime's default timeout: with a threshold equal to a timeout, the credit WakaTime gives inside a session is its whole wall time.

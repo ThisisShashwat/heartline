@@ -20,8 +20,9 @@ This guide continues with the `demo` subject from [Import data](import.md).
 ```text
 $ heartline durations --subject demo
 hackatime (reference-sql), timeout 120 s, subject demo
-Every gap between consecutive heartbeats earns the lesser of the gap and the timeout, so a long gap still earns the timeout. The 
-totals, grouped or not, match Hackatime's own queries, copied from its source, on every input tested.
+Every gap between consecutive heartbeats earns the lesser of the gap and the timeout, so a long gap
+still earns the timeout. The totals, grouped or not, match Hackatime's own queries, copied from its
+source, on every input tested.
 ┌────────────┬────────────┬──────────┬────────────┐
 │ heartbeats │ credited s │ server s │ lost s     │
 ├────────────┼────────────┼──────────┼────────────┤
@@ -38,8 +39,9 @@ other columns, or `day`) splits the total.
 ```text
 $ heartline durations --subject demo --group-by project
 hackatime (reference-sql), timeout 120 s, subject demo
-Every gap between consecutive heartbeats earns the lesser of the gap and the timeout, so a long gap still earns the timeout. The 
-totals, grouped or not, match Hackatime's own queries, copied from its source, on every input tested.
+Every gap between consecutive heartbeats earns the lesser of the gap and the timeout, so a long gap
+still earns the timeout. The totals, grouped or not, match Hackatime's own queries, copied from its
+source, on every input tested.
 ┌────────────┬────────────┬──────────┬────────────┐
 │ heartbeats │ credited s │ server s │ lost s     │
 ├────────────┼────────────┼──────────┼────────────┤
@@ -106,9 +108,10 @@ subject demo, days in UTC
 └────────────┴────────────┴────────────┴────────┘
 5 older days, see --limit or --json.
 Streak as of 2024-01-13: 6 days.
-A day counts when its gaps, capped at the Hackatime timeout and measured inside the day, add up to 900 s or more, to the nearest 
-second. Browsing heartbeats and heartbeats with no category are not looked at. The streak is the days in a row ending today if it
-counts and yesterday if not, and at most 1000.
+A day counts when its gaps, capped at the Hackatime timeout and measured inside the day, add up to
+900 s or more, to the nearest second. Browsing heartbeats and heartbeats with no category are not
+looked at. The streak is the days in a row ending today if it counts and yesterday if not, and at
+most 1000.
 ```
 
 lists the credited time of each local day and the current streak, **as Hackatime counts them**: a day

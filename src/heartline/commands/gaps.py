@@ -15,7 +15,7 @@ from heartline.commands.options import (
     UntilOption,
     window,
 )
-from heartline.commands.render import console, emit_json, local, plain, table
+from heartline.commands.render import console, emit_json, local, note, plain, table
 from heartline.durations.base import EngineParams, check_zone
 from heartline.durations.registry import ENGINES
 from heartline.sessions.gaps import (
@@ -90,14 +90,16 @@ def _print(report: GapReport, tz: str) -> None:
         )
     console().print(longest)
     console().print(_engines_table(report.engines))
-    for note in _NOTES:
-        console().print(plain(note))
+    for text in _NOTES:
+        note(text)
 
 
 _NOTES = (
     "A bin includes its upper edge: a gap of exactly 120 s is in (60, 120].",
-    "at or above: gaps of at least the engine's timeout. short of full: gaps it credits less than",
-    "all of. lost s is what those gaps are short by. wakapi leaves some heartbeats out first.",
+    "at or above: gaps of at least the engine's timeout.",
+    "short of full: gaps it credits less than all of.",
+    "lost s is what those gaps are short by.",
+    "wakapi leaves some heartbeats out first.",
 )
 
 

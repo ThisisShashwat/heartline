@@ -7,11 +7,13 @@ is in the narrow output too, and no word of the narrow output ends in an ellipsi
 """
 
 import re
+from itertools import pairwise
 
 import pytest
 from typer.testing import CliRunner
 
 from heartline.cli import app
+from heartline.commands.render import note
 
 NARROW = CliRunner(env={"COLUMNS": "80"})
 WIDE = CliRunner(env={"COLUMNS": "400"})
@@ -59,3 +61,75 @@ def test_every_word_of_the_wide_output_is_in_the_narrow_one(db, command):
 @pytest.mark.parametrize("command", COMMANDS)
 def test_a_wide_window_still_draws_the_table(db, command):
     assert "┌" in run(WIDE, db, command)
+
+
+# The commands whose notes come after the last table (T129).
+NOTES = {
+    "sessions": ["sessions", "--limit", "2"],
+    "gaps": ["gaps", "--top", "2"],
+    "days": ["days", "--limit", "2"],
+    "durations": ["durations", "--group-by", "project"],
+    "breakdown": ["breakdown", "--by", "project"],
+}
+LINE_LIMIT = 100  # NOTE_WIDTH: the widest line of a note
+
+
+def notes_of(runner, db, command) -> list[str]:
+    """The lines after the last table of the command's output."""
+    result = runner.invoke(app, [*NOTES[command], "--db", str(db)])
+    assert result.exit_code == 0, result.output
+    lines = result.output.splitlines()
+    last = max(n for n, line in enumerate(lines) if line.startswith("└"))
+    return lines[last + 1 :]
+
+
+@pytest.mark.parametrize("command", NOTES)
+def test_a_line_of_a_note_that_does_not_end_a_sentence_is_full(db, command):
+    """A note the source broke into lines of its own broke again in a narrow window, in the middle
+    of a sentence: `credits less than` and, on the next line, `all of.` (T129). A line wrapped for
+    the window is full, so the first word of the next line would not have fitted on it. Read at a
+    window wide enough to draw every table, where the only breaks are the ones the source made."""
+    notes = notes_of(WIDE, db, command)
+    assert notes
+    for line, after in pairwise(notes):
+        assert not line.endswith(" "), line
+        if not line.endswith("."):
+            assert len(line) + 1 + len(after.split()[0]) > LINE_LIMIT, (line, after)
+
+
+SENTENCE = (
+    "short of full: gaps it credits less than all of the gaps in a session, and lost s is what "
+    "those gaps are short by (see --limit or --json for the rest of them) before the end."
+)
+
+
+def wrapped(capsys, monkeypatch, columns, text=SENTENCE):
+    monkeypatch.setenv("COLUMNS", str(columns))
+    note(text)
+    return capsys.readouterr().out.splitlines()
+
+
+@pytest.mark.parametrize("columns", [40, 60, 80, 129])
+def test_a_note_wraps_at_the_window_and_leaves_no_space_behind(capsys, monkeypatch, columns):
+    lines = wrapped(capsys, monkeypatch, columns)
+    assert max(len(line) for line in lines) <= min(columns, 100)
+    assert all(line == line.rstrip() for line in lines)
+    assert " ".join(" ".join(lines).split()) == SENTENCE
+
+
+def test_a_note_in_a_wide_window_is_at_most_a_hundred_wide(capsys, monkeypatch):
+    lines = wrapped(capsys, monkeypatch, 400)
+    assert len(lines) > 1
+    assert max(len(line) for line in lines) <= 100
+
+
+def test_a_note_is_not_broken_at_the_hyphens_of_an_option(capsys, monkeypatch):
+    lines = wrapped(capsys, monkeypatch, 30, "see --limit or --json for all of the rows.")
+    assert "--limit" in " ".join(lines).split()
+    assert "--json" in " ".join(lines).split()
+
+
+def test_a_word_longer_than_the_window_is_kept_whole(capsys, monkeypatch):
+    path = "/home/synthetic/synthetic-web/src/billing/a_file_name_longer_than_the_window.py"
+    lines = wrapped(capsys, monkeypatch, 30, f"opened {path} first")
+    assert path in "".join(lines)

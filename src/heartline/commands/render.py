@@ -1,6 +1,7 @@
 """Output helpers shared by the commands: UTC times, Rich tables, JSON and user-facing errors."""
 
 import json
+import textwrap
 from collections import Counter
 from datetime import UTC, datetime
 from typing import NoReturn
@@ -41,6 +42,9 @@ def plain(value: object) -> Text:
 
 # Wider than any cell: a table drawn this wide is cut nowhere.
 WIDE = 1 << 20
+
+# The widest line of a note, so a wide window and the pages agree on where a sentence breaks.
+NOTE_WIDTH = 100
 
 
 class Listing(Table):
@@ -105,6 +109,15 @@ def table(title: str | None, *columns: str) -> Listing:
 def console(stderr: bool = False) -> Console:
     """Built on each call, so it writes to whatever stdout or stderr is current."""
     return Console(stderr=stderr)
+
+
+def note(text: str) -> None:
+    """A sentence under a table, wrapped here to the window and at most `NOTE_WIDTH` wide, not by
+    Rich, which leaves a space at the end of a wrapped line. A note that the source broke into
+    lines of its own width broke again in a narrow window, in the middle of a sentence."""
+    width = min(console().width, NOTE_WIDTH)
+    for line in textwrap.wrap(text, width, break_long_words=False, break_on_hyphens=False):
+        console().print(plain(line))
 
 
 def print_json(data: object) -> None:

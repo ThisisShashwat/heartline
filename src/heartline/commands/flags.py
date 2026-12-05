@@ -1,6 +1,5 @@
 """`heartline flags`: rule-based evidence for a reviewer, never a verdict."""
 
-import textwrap
 from pathlib import Path
 from typing import Annotated
 
@@ -17,7 +16,7 @@ from heartline.commands.options import (
     UntilOption,
     window,
 )
-from heartline.commands.render import console, emit_json, local, plain, table
+from heartline.commands.render import console, emit_json, local, note, plain, table
 from heartline.durations.base import EngineParams, check_zone
 from heartline.flags.evaluate import DEFAULT_LIMIT, FlagReport, FlagResult, build_flag_report
 from heartline.flags.registry import NOT_A_VERDICT
@@ -27,7 +26,6 @@ from heartline.flags.thresholds import DEFAULT_FILE, thresholds_for
 from heartline.sessions.sessionize import DEFAULT_THRESHOLD_S
 
 FLAG_IDS = ", ".join(flag.id for flag in all_flags())
-CAVEAT_WIDTH = 100
 
 
 def flags(
@@ -105,9 +103,7 @@ def _print_evidence(result: FlagResult, tz: str) -> None:
     settings = ", ".join(f"{name}={value:g}" for name, value in result.settings.items())
     rows_word = "row" if result.count == 1 else "rows"
     console().print(plain(f"{flag.id}: {result.count} evidence {rows_word} ({settings})"))
-    # Wrapped here and not by Rich, which leaves a space at the end of a wrapped line.
-    for line in textwrap.wrap(f"could also be: {flag.caveat}", CAVEAT_WIDTH):
-        console().print(plain(line))
+    note(f"could also be: {flag.caveat}")
     if result.evidence:
         rows = table(None, "time", "value", "detail")
         for row in result.evidence:

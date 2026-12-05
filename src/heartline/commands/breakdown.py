@@ -15,7 +15,7 @@ from heartline.commands.options import (
     UntilOption,
     window,
 )
-from heartline.commands.render import console, emit_json, plain, table
+from heartline.commands.render import console, emit_json, note, plain, table
 from heartline.durations.base import EngineParams, check_zone
 from heartline.durations.registry import ENGINES
 from heartline.sessions.breakdown import (
@@ -77,7 +77,7 @@ def _print(result: Breakdown, limit: int) -> None:
     console().print(plain(f"{label}, subject {result.subject}"))
     console().print(plain(f"credited time by {result.by}, attribution {result.attribution}"))
     for line in result.rule:
-        console().print(plain(line))
+        note(line)
     listing = table(None, result.by, "heartbeats", "credited s", "server s", "share")
     for row in result.rows[:limit]:
         listing.add_row(
@@ -89,7 +89,7 @@ def _print(result: Breakdown, limit: int) -> None:
         )
     console().print(listing)
     for line in _loss_lines(result):
-        console().print(plain(line))
+        note(line)
     if len(result.rows) > limit:
         console().print(plain(f"{len(result.rows) - limit} more rows, see --limit or --json."))
 

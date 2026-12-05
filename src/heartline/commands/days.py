@@ -7,7 +7,7 @@ import typer
 from heartline.commands import outputs
 from heartline.commands.opening import open_readonly
 from heartline.commands.options import BOUND_HELP, DEFAULT_DB, DbOption, bound
-from heartline.commands.render import console, emit_json, plain, table
+from heartline.commands.render import console, emit_json, note, plain, table
 from heartline.sessions.days import (
     STREAK_DAY_SECONDS,
     STREAK_MAX_DAYS,
@@ -59,7 +59,7 @@ def _print(streak: Streak, limit: int) -> None:
     if len(streak.days) > limit:
         console().print(plain(f"{len(streak.days) - limit} older days, see --limit or --json."))
     console().print(plain(f"Streak as of {streak.today}: {streak.length} days."))
-    console().print(plain(_rule()))
+    note(_rule())
 
 
 def _rule() -> str:

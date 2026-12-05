@@ -16,7 +16,7 @@ from heartline.commands.options import (
     UntilOption,
     window,
 )
-from heartline.commands.render import console, emit_json, plain, table
+from heartline.commands.render import console, emit_json, note, plain, table
 from heartline.durations.base import DAY, EngineParams, check_zone, server_integer
 from heartline.durations.compare import Comparison, Side, comparison_dict, explain
 from heartline.durations.registry import ENGINES
@@ -137,14 +137,14 @@ def _side_label(side: Side) -> str:
 def _print(report: Report, limit: int) -> None:
     label = f"{report.engine} ({report.fidelity}), timeout {report.timeout_s:g} s"
     console().print(plain(f"{label}, subject {report.subject}"))
-    console().print(plain(report.description))
+    note(report.description)
     console().print(_totals_table(None, report.total))
     if report.groups:
         groups = table(None, *report.group_by, "heartbeats", "credited s", "server s", "lost s")
         for values, total in report.groups[:limit]:
             groups.add_row(*(plain(value) for value in values), *_cells(total))
         console().print(groups)
-        console().print(plain(_group_note(report, limit)))
+        note(_group_note(report, limit))
 
 
 def _totals_table(title: str | None, total: Total):

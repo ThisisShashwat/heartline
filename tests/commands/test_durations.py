@@ -176,7 +176,8 @@ class TestGroups:
         # day, so all seven rows are one day and it earns the whole ungrouped total of 340.
         result = durations(db, "--group-by", "day", "--tz", "Asia/Kolkata")
         assert ["2023-11-15", "7", "340.000", "340", "29660.000"] in table_rows(result.output)
-        assert "Days are in Asia/Kolkata" in result.output
+        # The note is wrapped to the 80 columns of the runner, anywhere between two words.
+        assert "Days are in Asia/Kolkata" in " ".join(result.output.split())
 
     def test_days_in_json_are_dates(self, db):
         data = as_json(db, "--group-by", "day", "--tz", "Asia/Kolkata")

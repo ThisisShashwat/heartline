@@ -5,7 +5,6 @@
 reviewer may look and nothing more: there is no rank here and no number that combines two flags.
 """
 
-import textwrap
 from pathlib import Path
 from typing import Annotated, NamedTuple
 
@@ -39,7 +38,7 @@ from heartline.commands.options import (
     UntilOption,
     window,
 )
-from heartline.commands.render import console, emit_json, plain, table
+from heartline.commands.render import console, emit_json, note, plain, table
 from heartline.durations.base import EngineParams, check_zone
 from heartline.durations.registry import ENGINES
 from heartline.features.subject_labels import subject_labels
@@ -51,7 +50,6 @@ from heartline.sessions.sessionize import DEFAULT_THRESHOLD_S
 from heartline.store.queries import subjects
 
 FLAG_IDS = ", ".join(flag.id for flag in all_flags())
-NOTE_WIDTH = 100
 SHOWN = ("subject", "label", "heartbeats", "active_days", "sessions")
 CREDITED = "credited_s_"
 
@@ -205,11 +203,11 @@ def _print_table(result: CohortTable, limit: int | None) -> None:
     for row in range(count if limit is None else min(limit, count)):
         listing.add_row(*(plain(_cell(column[row])) for column in columns))
     console().print(listing)
-    _note(
+    note(
         "active days: days with a heartbeat. hackatime s, wakatime s and wakapi s: what the engine "
         "credits for all of the subject's heartbeats, the gaps between sessions included."
     )
-    _note(f"{len(result.columns)} columns in all: --json or --out FILE has them.")
+    note(f"{len(result.columns)} columns in all: --json or --out FILE has them.")
     if limit is not None and count > limit:
         console().print(plain(f"and {_count(count - limit, 'more subject')}, see --limit"))
 
@@ -308,7 +306,7 @@ def _print_outliers(found: Outliers, labels: dict, asked: list[str] | None) -> N
     elif count >= MIN_SUBJECTS:
         console().print(plain("no subject is beyond that in any column."))
     if count < MIN_SUBJECTS:
-        _note(
+        note(
             f"Fewer than {MIN_SUBJECTS} subjects say nothing about what is usual, so no outlier "
             "is reported. How each column is spread:"
         )
@@ -316,7 +314,7 @@ def _print_outliers(found: Outliers, labels: dict, asked: list[str] | None) -> N
         _print_spreads(found.columns)
     untested = sum(spread.note is not None for spread in found.columns)
     if untested and count >= MIN_SUBJECTS:
-        _note(
+        note(
             f"{_count(untested, 'column')} {_have(untested)} no outlier test: fewer than "
             f"{MIN_SUBJECTS} subjects have a value, or the median absolute deviation is 0. "
             "--json says which."
@@ -432,7 +430,7 @@ def _print_flags(result: EvidenceTable, limit: int | None) -> None:
         console().print(plain(f"and {_count(hidden, 'more subject')} with evidence, see --limit"))
     none = count - len(with_evidence)
     console().print(plain(f"{_count(none, 'subject')} {_have(none)} no evidence of these flags."))
-    _note(
+    note(
         "evidence: the pieces of evidence. sessions: the sessions that hold some. credited s: "
         "what Hackatime credits inside those sessions."
     )
@@ -441,13 +439,7 @@ def _print_flags(result: EvidenceTable, limit: int | None) -> None:
         if group:
             console().print(plain(f"{title} (role {role}):"))
         for info in group:
-            _note(f"{info.id} ({info.unit}): could also be: {info.caveat}")
-
-
-def _note(text: str) -> None:
-    """A sentence wrapped here, not by Rich, which leaves a space at the end of a wrapped line."""
-    for line in textwrap.wrap(text, NOTE_WIDTH):
-        console().print(plain(line))
+            note(f"{info.id} ({info.unit}): could also be: {info.caveat}")
 
 
 def _order(sort: str | None, flag_ids: set[str]) -> str:

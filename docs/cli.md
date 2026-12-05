@@ -16,8 +16,9 @@ They can be given before the command name, once for everything that follows, or 
 ```text
 $ heartline --tz Asia/Kolkata durations --group-by day
 hackatime (reference-sql), timeout 120 s, subject demo
-Every gap between consecutive heartbeats earns the lesser of the gap and the timeout, so a long gap still earns the timeout. The 
-totals, grouped or not, match Hackatime's own queries, copied from its source, on every input tested.
+Every gap between consecutive heartbeats earns the lesser of the gap and the timeout, so a long gap
+still earns the timeout. The totals, grouped or not, match Hackatime's own queries, copied from its
+source, on every input tested.
 ┌────────────┬────────────┬──────────┬───────────┐
 │ heartbeats │ credited s │ server s │ lost s    │
 ├────────────┼────────────┼──────────┼───────────┤
@@ -28,8 +29,8 @@ totals, grouped or not, match Hackatime's own queries, copied from its source, o
 ├────────────┼────────────┼────────────┼──────────┼───────────┤
 │ 2023-11-14 │ 11         │ 750.000    │ 750      │ 12900.000 │
 └────────────┴────────────┴────────────┴──────────┴───────────┘
-Gaps are measured inside each group, so the groups do not add up to the total. Days are in Asia/Kolkata, and a gap across 
-midnight is credited to no day.
+Gaps are measured inside each group, so the groups do not add up to the total. Days are in
+Asia/Kolkata, and a gap across midnight is credited to no day.
 ```
 
 `heartline durations --group-by day --tz Asia/Kolkata` prints exactly the same (a test compares the two for every command that reports).
@@ -143,7 +144,7 @@ $ heartline inspect head --limit 2 --json
 
 ## Tables and the width of the window
 
-A table is drawn at the width of the window: 80 columns when the output goes to a file or a pipe, or whatever `COLUMNS` says. heartline never cuts a value to make a table fit. Text wraps at its spaces, and a table in which some value is still wider than the room left for it (a time, a number or a path) is printed one block per row instead: each line is a column's name and the whole value, a blank line between rows. A table that fits is drawn as a table, so the same command prints a table in a wide window and blocks in a narrow one, with the same values (`--json` has the same again). The decision is made by `Listing` in `commands/render.py`, which every command's table goes through: it draws the table once at the window's width and once at a width nothing can be cut at, and uses blocks when the two differ in anything but spaces and the box. The guide's examples are captured at 130 columns, [the guide's tour](guide/index.md) says which of them are blocks.
+A table is drawn at the width of the window: 80 columns when the output goes to a file or a pipe, or whatever `COLUMNS` says. heartline never cuts a value to make a table fit. Text wraps at its spaces, and a table in which some value is still wider than the room left for it (a time, a number or a path) is printed one block per row instead: each line is a column's name and the whole value, a blank line between rows. A table that fits is drawn as a table, so the same command prints a table in a wide window and blocks in a narrow one, with the same values (`--json` has the same again). The decision is made by `Listing` in `commands/render.py`, which every command's table goes through: it draws the table once at the window's width and once at a width nothing can be cut at, and uses blocks when the two differ in anything but spaces and the box. The sentences printed under a table are wrapped by `note()` in the same module, to the window and at most 100 columns wide, one sentence to a line where they are short, so none breaks in the middle of a sentence at a width the source chose and none ends with the space that Rich leaves at the end of a line it wraps. The guide's examples are captured at 130 columns, [the guide's tour](guide/index.md) says which of them are blocks.
 
 ## Errors and exit status
 
