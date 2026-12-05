@@ -30,6 +30,10 @@ checklist and says what is still undecided.
   table for `--since 2023-11-15` on data that ended on the 14th, and `flags` said `none with evidence`.
   They now print `warning: subject demo has 11 heartbeats (...) and none is in the window since ...` on
   stderr first, and the output as before.
+- **A database that cannot be opened says why and what to do.** A path in a folder that does not
+  exist is `its folder does not exist, create it first` (it printed the path twice and DuckDB's
+  `IO Error`), and a file that another process holds (`import` while `serve` runs on it) adds that
+  another process has it open and that stopping it is the way out.
 - **`heartline serve` says when its port is taken**: `error: port 8000 is in use on 127.0.0.1, pass
   --port with another number`, exit status 1. It printed `serving ...` and then uvicorn's
   `[Errno 10048] error while attempting to bind`, exit status 3.

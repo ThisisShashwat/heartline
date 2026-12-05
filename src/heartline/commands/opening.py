@@ -15,10 +15,12 @@ from heartline.store.migrate import SchemaTooNew, has_schema_version, migrate
 def open_connection(db: Path, read_only: bool = False) -> Iterator[duckdb.DuckDBPyConnection]:
     """A connection to `db`. A file that is not DuckDB, a folder, a path that cannot be written or
     a database another process has open is an error line, not a traceback."""
+    if not db.parent.exists():
+        fail(f"cannot open {db}: its folder does not exist, create it first")
     try:
         con = connect(db, read_only=read_only)
     except duckdb.IOException as error:
-        fail(f"cannot open {db}: {_first_line(error)}")
+        fail(f"cannot open {db}: {_why(error)}")
     with closing(con):
         yield con
 
@@ -45,5 +47,19 @@ def open_readonly(db: Path) -> Iterator[duckdb.DuckDBPyConnection]:
         yield con
 
 
-def _first_line(error: Exception) -> str:
-    return str(error).strip().splitlines()[0]
+# What DuckDB says when another process holds the file: Windows' own words, and the message of
+# the lock it could not take on Linux and macOS.
+_HELD = ("being used by another process", "could not set lock")
+
+
+def _why(error: Exception) -> str:
+    """DuckDB's first line and, for a file another process holds, what to do about it, which that
+    line does not say: an `import` that is still running locks the file for every command, and
+    `heartline serve` keeps it open for reading, which only a command that writes cannot share."""
+    line = str(error).strip().splitlines()[0].rstrip(".")
+    if not any(words in line.lower() for words in _HELD):
+        return line
+    return (
+        f"{line}. Another process has it open: an import that is still running, or `heartline "
+        "serve` when this command writes. Stop it and run the command again"
+    )

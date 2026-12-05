@@ -4,6 +4,8 @@ A traceback shows up here as `result.exception` being something other than `Syst
 CliRunner keeps the exception a command did not handle.
 """
 
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -63,7 +65,46 @@ class TestADatabaseThatCannotBeOpened:
 
     def test_a_path_that_cannot_be_created(self, tmp_path):
         missing = tmp_path / "no" / "such" / "folder" / "x.duckdb"
-        fails_with(runner.invoke(app, ["db", "init", "--db", str(missing)]), "error: cannot open")
+        result = runner.invoke(app, ["db", "init", "--db", str(missing)])
+        fails_with(result, "error: cannot open", str(missing), "its folder does not exist")
+        assert "create it first" in result.output
+        assert not missing.parent.exists()
+
+    def test_a_relative_path_is_named_as_it_was_typed(self, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        typed = Path("data") / "hl.duckdb"
+        result = runner.invoke(app, ["import", str(DAY), "--db", str(typed)])
+        fails_with(result, f"error: cannot open {typed}: its folder does not exist")
+        assert not (tmp_path / "data").exists()
+
+    @pytest.fixture
+    def held(self, tmp_path):
+        """A database that another process has open for writing, as `import` leaves it while it
+        runs. It is a process of its own: DuckDB lets one process open a file more than once."""
+        path = tmp_path / "held.duckdb"
+        script = (
+            "import duckdb, sys, time\n"
+            "con = duckdb.connect(sys.argv[1])\n"
+            "print('ready', flush=True)\n"
+            "time.sleep(120)\n"
+        )
+        holder = subprocess.Popen(
+            [sys.executable, "-c", script, str(path)], stdout=subprocess.PIPE, text=True
+        )
+        try:
+            assert holder.stdout.readline().strip() == "ready"
+            yield path
+        finally:
+            holder.kill()
+            holder.wait()
+
+    @pytest.mark.parametrize("command", COMMANDS, ids=lambda command: " ".join(command[:2]))
+    def test_a_database_that_another_process_holds_says_what_to_do(self, held, command):
+        result = runner.invoke(app, [*command, "--db", str(held)])
+        fails_with(result, "error: cannot open", str(held))
+        assert "Another process has it open" in result.output
+        assert "heartline serve" in result.output
+        assert len(result.output.strip().splitlines()) == 1
 
     def test_the_message_is_one_line(self, tmp_path):
         result = runner.invoke(app, ["inspect", "stats", "--db", str(tmp_path)])
