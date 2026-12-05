@@ -4,14 +4,27 @@ The Markdown and the HTML both call these, so a figure is spelled the same in ea
 pulls the numbers out of both compares like with like.
 """
 
+import re
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+# The C0 and C1 controls and DEL, a tab included (Rich draws it as the next tab stop and the cell
+# loses what follows it) but not a line break, which a sentence of the code has.
+_CONTROL = re.compile("[\x00-\x09\x0b-\x1f\x7f-\x9f]")
+
+
+def visible(value: str) -> str:
+    """`value` with each control character written as its escape (`\\x1b`). A terminal obeys such
+    a character, so a project called `\\x1b[2J` clears the screen of the person who reads the
+    table, and one with `\\x1b[5A` writes over the rows above it: names come from other people's
+    data and are shown as text, never as instructions."""
+    return _CONTROL.sub(lambda found: found.group().encode("unicode_escape").decode("ascii"), value)
+
 
 def text(value: object) -> str:
-    """Text from the data on one line: None is empty and runs of white space (a newline in a
-    project name) become one space."""
-    return "" if value is None else " ".join(str(value).split())
+    """Text from the data on one line: None is empty, runs of white space (a newline in a project
+    name) become one space and a control character is shown as its escape."""
+    return "" if value is None else visible(" ".join(str(value).split()))
 
 
 def duration(seconds: float) -> str:

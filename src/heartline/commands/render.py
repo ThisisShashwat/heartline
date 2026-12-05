@@ -17,6 +17,8 @@ from rich.segment import Segment
 from rich.table import Table
 from rich.text import Text
 
+from heartline.report.format import visible
+
 
 def utc(seconds: float | None, milliseconds: bool = False) -> str:
     """Epoch seconds as `2023-11-14 22:13:20Z`, or an empty string for None."""
@@ -37,8 +39,9 @@ def span(low: float | None, high: float | None) -> str:
 
 
 def plain(value: object) -> Text:
-    """Text that is shown as it is. Rich would read `[x]` in a file name as markup otherwise."""
-    return Text("" if value is None else str(value))
+    """Text that is shown as it is. Rich would read `[x]` in a file name as markup otherwise, and a
+    control character of a name (`\\x1b[2J` clears the screen) is shown as its escape."""
+    return Text("" if value is None else visible(str(value)))
 
 
 # Wider than any cell: a table drawn this wide is cut nowhere.
