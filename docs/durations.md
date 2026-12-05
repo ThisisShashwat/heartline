@@ -186,7 +186,7 @@ DIFFERENT: heartline is larger by 2700 s.
 window 2023-11-14 09:00:00Z to 2023-11-14 12:47:30Z (both ends included)
 11 heartbeats counted
 engine hackatime (reference-sql), timeout 900 s
-  - The server computes the rows and the total from one query, so look at the window, whether the file was cut short, and the 
+  - The server computes the rows and the total from one query, so look at the window, whether the file was cut short, and the
 timeout (try --timeout).
 ```
 

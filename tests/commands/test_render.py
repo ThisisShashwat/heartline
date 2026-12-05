@@ -15,8 +15,9 @@ import pytest
 from rich import box
 from rich.console import Console
 from rich.table import Table
+from rich.text import Text
 
-from heartline.commands.render import plain, table
+from heartline.commands.render import console, plain, table
 
 
 def drawn(legacy: bool) -> list[str]:
@@ -70,7 +71,8 @@ def test_a_table_that_fits_is_drawn_as_rich_draws_it():
         theirs.add_column(column.header)
     for row in zip(*(column.cells for column in ours.columns), strict=True):
         theirs.add_row(*row)
-    assert draw(ours, 120) == draw(theirs, 120)
+    theirs_trimmed = "".join(line.rstrip() + "\n" for line in draw(theirs, 120).splitlines())
+    assert draw(ours, 120) == theirs_trimmed  # but for the spaces Rich pads the title with
     assert draw(ours, 120).count("┌") == 1
 
 
@@ -166,6 +168,58 @@ def test_a_column_that_does_not_wrap_leaves_the_wrapping_to_the_ones_that_do():
     assert drawn_.count("┌") == 1
     assert "2024-01-12 15:56:16" in drawn_
     assert "…" not in drawn_
+
+
+def test_the_title_of_a_table_is_not_padded_to_the_width_of_the_table():
+    """Rich pads the title to the table's width, a run of spaces after a word."""
+    result = table("Imported", "file", "read")
+    result.add_row("demo.json", "1883")
+    lines = draw(result, 60).splitlines()
+    assert lines[0] == "Imported"
+    assert all(line == line.rstrip() for line in lines)
+
+
+HEADING = (
+    "hackatime (reference-sql, timeout 120 s) against wakatime (documented, timeout 900 s), "
+    "subject demo"
+)
+
+
+def printed(capsys, monkeypatch, columns, value):
+    monkeypatch.setenv("COLUMNS", str(columns))
+    console().print(value)
+    return capsys.readouterr().out.splitlines()
+
+
+@pytest.mark.parametrize("columns", [30, 40, 80, 129])
+def test_a_sentence_is_wrapped_at_the_window_and_leaves_no_space_at_a_line_end(
+    capsys, monkeypatch, columns
+):
+    """Rich wrapped it at a space and kept the space: `... (documented, ⏎900 s)`."""
+    lines = printed(capsys, monkeypatch, columns, plain(HEADING))
+    assert " ".join(" ".join(lines).split()) == HEADING
+    assert all(line == line.rstrip() and len(line) <= columns for line in lines)
+    assert (len(lines) == 1) == (len(HEADING) <= columns)
+
+
+def test_a_sentence_keeps_its_own_line_breaks_and_blank_lines(capsys, monkeypatch):
+    assert printed(capsys, monkeypatch, 80, plain("one\n\ntwo")) == ["one", "", "two"]
+
+
+def test_a_sentence_keeps_a_word_longer_than_the_window_whole(capsys, monkeypatch):
+    lines = printed(capsys, monkeypatch, 30, plain(f"opened {LONG_WORD} first"))
+    assert LONG_WORD in lines
+    assert all(line == line.rstrip() for line in lines)
+
+
+def test_a_text_with_a_style_of_its_own_is_left_to_rich(capsys, monkeypatch):
+    lines = printed(capsys, monkeypatch, 30, Text("a " * 20, style="bold"))
+    assert len(lines) > 1  # wrapped by Rich, which still leaves its space
+
+
+def test_a_table_printed_through_the_console_is_still_a_table(capsys, monkeypatch):
+    lines = printed(capsys, monkeypatch, 80, sessions_table())
+    assert lines[1].startswith("┌")
 
 
 def test_a_cut_is_found_when_the_data_has_an_ellipsis_too():

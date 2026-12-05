@@ -115,6 +115,61 @@ def test_an_error_of_import_is_one_line_in_a_window_of_40_columns(db, tmp_path):
     )
 
 
+PROFILES = ("human", "autonomous", "prompted")
+
+
+@pytest.fixture(scope="module")
+def mixed(tmp_path_factory):
+    """Three subjects of the three profiles: the autonomous ones have evidence for the flags."""
+    folder = tmp_path_factory.mktemp("mixed")
+    for profile in PROFILES:
+        made = ["synth", "--out", str(folder / f"{profile}.json"), "--profile", profile]
+        assert NARROW.invoke(app, [*made, "--days", "14"]).exit_code == 0
+        imported = ["import", str(folder / f"{profile}.json"), "--subject", profile]
+        assert NARROW.invoke(app, [*imported, "--db", str(folder / "mixed.duckdb")]).exit_code == 0
+    return folder
+
+
+SPOKEN = {
+    "compare": ["durations", "compare", "hackatime", "wakatime", "--subject", "autonomous"],
+    "durations": ["durations", "--group-by", "project", "--subject", "human"],
+    "sessions": ["sessions", "--limit", "3", "--subject", "human"],
+    "gaps": ["gaps", "--top", "3", "--subject", "human"],
+    "days": ["days", "--subject", "human"],
+    "breakdown": ["breakdown", "--by", "project", "--subject", "human"],
+    "flags with evidence": ["flags", "--subject", "autonomous"],
+    "flags of a prompted subject": ["flags", "--subject", "prompted"],
+    "inspect stats": ["inspect", "stats", "--subject", "human"],
+    "inspect head": ["inspect", "head", "--limit", "3", "--subject", "human"],
+    "cohort table": ["cohort", "table"],
+    "cohort outliers": ["cohort", "outliers"],
+    "cohort flags": ["cohort", "flags"],
+}
+
+
+@pytest.mark.parametrize("columns", [40, 80, 129])
+@pytest.mark.parametrize("command", SPOKEN)
+def test_no_line_of_a_command_ends_in_a_space(mixed, command, columns):
+    """Rich wrapped a heading at a space and kept the space, and padded a table's title to the
+    table's width (T136): somebody who copies the output carries the spaces along."""
+    runner = CliRunner(env={"COLUMNS": str(columns)})
+    result = runner.invoke(app, [*SPOKEN[command], "--db", str(mixed / "mixed.duckdb")])
+    assert result.exit_code == 0, result.output
+    spaced = [line for line in result.output.splitlines() if line != line.rstrip()]
+    assert spaced == []
+
+
+@pytest.mark.parametrize("columns", [40, 80, 129])
+def test_no_line_of_import_or_verify_ends_in_a_space(mixed, columns):
+    runner = CliRunner(env={"COLUMNS": str(columns)})
+    export = str(mixed / "human.json")
+    imported = runner.invoke(app, ["import", export, "--db", str(mixed / "again.duckdb")])
+    assert imported.exit_code == 0, imported.output
+    verified = runner.invoke(app, ["verify", export])
+    for output in (imported.output, verified.output):
+        assert [line for line in output.splitlines() if line != line.rstrip()] == []
+
+
 RANGE = re.compile(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\dZ to \d{4}-\d\d-\d\d \d\d:\d\d:\d\dZ")
 
 

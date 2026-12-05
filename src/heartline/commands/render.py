@@ -3,8 +3,9 @@
 import json
 import textwrap
 from collections import Counter
+from collections.abc import Iterable
 from datetime import UTC, datetime
-from typing import NoReturn
+from typing import Any, NoReturn
 from zoneinfo import ZoneInfo
 
 import typer
@@ -62,7 +63,7 @@ class Listing(Table):
         if self.row_count and self._was_cut(console, options, drawn):
             yield from self._records(console, options)
         else:
-            yield from drawn
+            yield from _trimmed(Segment.split_lines(drawn))
 
     def _was_cut(self, console: Console, options: ConsoleOptions, drawn: list[Segment]) -> bool:
         """Rich ends a cell it cut with an ellipsis, so a drawing with none was not cut, and only
@@ -86,9 +87,7 @@ class Listing(Table):
             for name, value in zip(names, values, strict=True):
                 records.add_row(name, value)
             records.add_row("", "")
-        for line in console.render_lines(records, options.update(height=None), pad=False):
-            yield from _without_trailing_space(line)
-            yield Segment.line()
+        yield from _trimmed(console.render_lines(records, options.update(height=None), pad=False))
 
 
 def _text(segments: list[Segment]) -> str:
@@ -101,13 +100,21 @@ def _ink(segments: list[Segment], box_lines: set[str]) -> Counter:
 
 
 def _without_trailing_space(line: list[Segment]) -> list[Segment]:
-    """Rich pads each cell of a grid to its column's width, which is a run of spaces at the end of
-    every line that somebody who copies the output carries along."""
+    """Rich pads each cell of a grid to its column's width, and a table's title to the table's: a
+    run of spaces at the end of every such line, which somebody who copies the output carries
+    along."""
     while line and not line[-1].text.strip():
         line.pop()
     if line:
         line[-1] = Segment(line[-1].text.rstrip(), line[-1].style)
     return line
+
+
+def _trimmed(lines: Iterable[list[Segment]]) -> RenderResult:
+    """`lines` as segments, each line without the spaces at its end and ended with a line break."""
+    for line in lines:
+        yield from _without_trailing_space(line)
+        yield Segment.line()
 
 
 def table(title: str | None, *columns: str, nowrap: tuple[str, ...] = ()) -> Listing:
@@ -124,9 +131,39 @@ def table(title: str | None, *columns: str, nowrap: tuple[str, ...] = ()) -> Lis
     return result
 
 
+class Terminal(Console):
+    """The console of every command. Rich wraps a sentence at a space and leaves the space at the
+    end of the line it broke (`... against wakatime (documented, ⏎900 s)`), which somebody who
+    copies the output, or a script that compares lines, carries along. A `plain()` sentence is
+    wrapped here, by `textwrap`, which drops the space; anything else (a table, a status) is
+    Rich's."""
+
+    def print(self, *objects: Any, **options: Any) -> None:
+        if len(objects) == 1 and not options and _is_sentence(objects[0]):
+            for line in _wrapped(objects[0].plain, self.width):
+                super().print(Text(line), soft_wrap=True)
+        else:
+            super().print(*objects, **options)
+
+
+def _is_sentence(value: object) -> bool:
+    """A `plain()` text: Rich's `Text` with no style of its own, so that nothing is lost by
+    wrapping its characters."""
+    return isinstance(value, Text) and not value.spans and not value.style
+
+
+def _wrapped(text: str, width: int) -> list[str]:
+    """`text` wrapped at spaces to `width`: a line of its own for each line break in it, and none
+    broken inside a word (a path longer than the window stays whole, the terminal wraps it)."""
+    lines: list[str] = []
+    for line in text.split("\n"):
+        lines += textwrap.wrap(line, width, break_long_words=False, break_on_hyphens=False) or [""]
+    return lines
+
+
 def console(stderr: bool = False) -> Console:
     """Built on each call, so it writes to whatever stdout or stderr is current."""
-    return Console(stderr=stderr)
+    return Terminal(stderr=stderr)
 
 
 def alert(text: str, err: bool = False, style: str | None = None) -> None:

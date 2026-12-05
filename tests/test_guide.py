@@ -245,6 +245,18 @@ def test_no_command_cuts_a_value_at_80_columns(item, workdirs, monkeypatch):
     assert "…" not in result.output
 
 
+@pytest.mark.parametrize("columns", [40, 80, 129])
+@pytest.mark.parametrize("item", [i for i in ITEMS if prints(i)], ids=lambda i: i.id)
+def test_no_command_leaves_a_space_at_the_end_of_a_line(item, columns, workdirs, monkeypatch):
+    """A heading Rich wrapped kept its space, and a table's title was padded (T136): somebody who
+    copies the output carries the spaces along."""
+    monkeypatch.chdir(workdirs(item.document))
+    runner = CliRunner(env={"COLUMNS": str(columns)})
+    result = runner.invoke(app, shlex.split(item.command.removeprefix("heartline ")))
+    assert result.exit_code == STATUS.get(item.command, 0), result.output
+    assert [line for line in result.output.splitlines() if line != line.rstrip()] == []
+
+
 @pytest.mark.parametrize("item", [i for i in ITEMS if i.kind == "curl"], ids=lambda i: i.id)
 def test_the_request_is_answered_by_the_api(item, workdirs, monkeypatch):
     monkeypatch.chdir(workdirs(item.document))
