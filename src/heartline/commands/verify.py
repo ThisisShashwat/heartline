@@ -6,7 +6,7 @@ from typing import Annotated
 import typer
 
 from heartline.commands import outputs
-from heartline.commands.render import console, emit_json, fail, plain, reason, span, table
+from heartline.commands.render import alert, console, emit_json, fail, plain, reason, span, table
 from heartline.durations.verify import EXPORT, Verification, verify_file
 from heartline.ingest.runner import IMPORT_ERRORS
 
@@ -64,7 +64,7 @@ def _print(result: Verification) -> None:
     console().print(plain(_rows_line(result)))
     console().print(plain(f"engine hackatime ({result.fidelity}), timeout {result.timeout_s:g} s"))
     for warning in result.warnings:
-        console().print(plain(f"warning: {warning}"))
+        alert(f"warning: {warning}")
     if export:
         console().print(plain(_bound_line(result)))
     if not result.matches:

@@ -97,6 +97,39 @@ def test_a_line_of_a_note_that_does_not_end_a_sentence_is_full(db, command):
             assert len(line) + 1 + len(after.split()[0]) > LINE_LIMIT, (line, after)
 
 
+TINY = CliRunner(env={"COLUMNS": "40"})
+FORMATS = (
+    "hackatime-api, hackatime-export, heartline-export, synthetic, wakatime-cli-json, wakatime-dump"
+)
+
+
+def test_an_error_of_import_is_one_line_in_a_window_of_40_columns(db, tmp_path):
+    """Rich wrapped it at the window and left a space at the end of the line (T130), so a script
+    that reads stderr saw two lines for one error."""
+    unreadable = tmp_path / "notes.txt"
+    unreadable.write_text("not heartbeats\n")
+    result = TINY.invoke(app, ["import", str(unreadable), "--subject", "x", "--db", str(db)])
+    assert result.exit_code == 1
+    assert result.stderr == (
+        f"error: notes.txt: cannot tell the format of notes.txt, pass one of: {FORMATS}\n"
+    )
+
+
+def test_a_warning_of_import_is_one_line_in_a_window_of_40_columns(tmp_path):
+    export = tmp_path / "short.json"
+    export.write_text(
+        '{"export_info": {"total_heartbeats": 5}, "heartbeats": ['
+        '{"time": "2024-01-01T00:00:00+00:00", "entity": "a.py", "type": "file",'
+        ' "category": "coding", "project": "p"}]}'
+    )
+    db = str(tmp_path / "x.duckdb")
+    result = TINY.invoke(app, ["import", str(export), "--subject", "x", "--db", db])
+    warnings = [line for line in result.stderr.splitlines() if line.startswith("warning:")]
+    assert len(warnings) == 1
+    assert result.stderr.splitlines() == warnings
+    assert all(line == line.rstrip() for line in warnings)
+
+
 SENTENCE = (
     "short of full: gaps it credits less than all of the gaps in a session, and lost s is what "
     "those gaps are short by (see --limit or --json for the rest of them) before the end."

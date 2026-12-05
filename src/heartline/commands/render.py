@@ -111,6 +111,13 @@ def console(stderr: bool = False) -> Console:
     return Console(stderr=stderr)
 
 
+def alert(text: str, err: bool = False, style: str | None = None) -> None:
+    """A warning or an error as one line: the terminal wraps it, not Rich, so a script that reads it
+    gets one line and the message, with none of the space that Rich leaves at the end of a line it
+    wraps (`... pass one of: ⏎hackatime-api, ...`). `fail` prints its line the same way."""
+    console(stderr=err).print(plain(text), style=style, soft_wrap=True)
+
+
 def note(text: str) -> None:
     """A sentence under a table, wrapped here to the window and at most `NOTE_WIDTH` wide, not by
     Rich, which leaves a space at the end of a wrapped line. A note that the source broke into

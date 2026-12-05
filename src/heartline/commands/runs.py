@@ -9,7 +9,7 @@ from heartline.commands import outputs
 from heartline.commands.group import make_app
 from heartline.commands.opening import open_readonly, open_writable
 from heartline.commands.options import DEFAULT_DB, DbOption, ScopeOption
-from heartline.commands.render import console, emit_json, local, plain, table
+from heartline.commands.render import alert, console, emit_json, local, plain, table
 from heartline.durations.base import EngineParams, check_zone
 from heartline.durations.registry import ENGINES
 from heartline.transcripts.runends import Resolution, resolve_ends
@@ -107,11 +107,9 @@ def load(
         )
     )
     for repeat in found.repeats:
-        console().print(
-            plain(
-                f"warning: run {repeat.run_id} has a later {repeat.event} event (line "
-                f"{repeat.line}), ignored: {KEEPS_THE_FIRST}."
-            )
+        alert(
+            f"warning: run {repeat.run_id} has a later {repeat.event} event (line "
+            f"{repeat.line}), ignored: {KEEPS_THE_FIRST}."
         )
     for line in _load_notes(runs, resolutions):
         console().print(plain(line))
@@ -187,8 +185,12 @@ def _print_validation(found: list[RunValidation], tz: str) -> None:
         listing.add_row(*(plain(cell) for cell in cells))
     console().print(listing)
     runs = [v.run for v in found]
-    for note in [*_notes(found), *_repeat_warnings(runs), *_incomplete_notes(runs, tz)]:
-        console().print(plain(note))
+    for text in _notes(found):
+        console().print(plain(text))
+    for text in _repeat_warnings(runs):
+        alert(text)
+    for text in _incomplete_notes(runs, tz):
+        console().print(plain(text))
 
 
 def _matching_cells(v: RunValidation) -> list[str]:

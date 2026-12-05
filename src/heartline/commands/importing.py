@@ -8,7 +8,7 @@ import typer
 from heartline.commands import outputs
 from heartline.commands.opening import open_writable
 from heartline.commands.options import DEFAULT_DB, DbOption, JsonOption
-from heartline.commands.render import console, emit_json, fail, plain, reason, span, table
+from heartline.commands.render import alert, console, emit_json, fail, plain, reason, span, table
 from heartline.ingest.formats.wakatime_dump import UserAgentFileError, load_user_agents
 from heartline.ingest.runner import IMPORT_ERRORS, READERS, ImportSummary, import_file
 
@@ -131,9 +131,8 @@ def _show_summaries(outcomes: list[Outcome]) -> None:
 
 
 def _show_problems(outcomes: list[Outcome]) -> None:
-    errors = console(stderr=True)
     for path, summary, error in outcomes:
         for warning in summary.warnings if summary else []:
-            errors.print(plain(f"warning: {path.name}: {warning}"), style="yellow")
+            alert(f"warning: {path.name}: {warning}", err=True, style="yellow")
         if error:
-            errors.print(plain(f"error: {path.name}: {error}"), style="red")
+            alert(f"error: {path.name}: {error}", err=True, style="red")
