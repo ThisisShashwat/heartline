@@ -179,7 +179,14 @@ A `--since` after the data, or a `--scope` that none of the heartbeats is in, is
 warning: subject demo has 11 heartbeats (2023-11-14 09:00:00Z to 2023-11-14 12:47:30Z) and none is in the window since 2023-11-15 00:00:00Z, so there is nothing to show.
 ```
 
-The line gives the window and the scope as they were read (times in UTC, so `--since 2023-11-15 --tz Asia/Kolkata` is `2023-11-14 18:30:00Z`) and what the subject does have. The count is made with the narrowing the engines use (`durations/scoped.py`), so the two cannot disagree. A run with no `--since`, `--until` or `--scope` does not look. `--json` keeps stdout to the JSON document; the warning is on stderr. `days` has no window, `cohort` and `report --all` read many subjects and say nothing about one of them, and an unknown scope is the engines' own error (status 1).
+The line gives the window and the scope as they were read (times in UTC, so `--since 2023-11-15 --tz Asia/Kolkata` is `2023-11-14 18:30:00Z`) and what the subject does have. The count is made with the narrowing the engines use (`durations/scoped.py`), so the two cannot disagree. A run with no `--since`, `--until` or `--scope` does not look. `--json` keeps stdout to the JSON document; the warning is on stderr. `days` has no window, and an unknown scope is the engines' own error (status 1).
+
+The commands that read every subject, `cohort table`, `cohort outliers`, `cohort flags` and `report --all`, put a row or a report in front of the reader for each subject whatever the window leaves of it (zeros that read as no time, and in `cohort flags` as "no evidence"), so they say it for the cohort. When no subject has a heartbeat in the window the line is the one above with the cohort for its subject (`the 2 subjects have 39725 heartbeats (2024-01-01 00:32:52Z to 2024-01-07 23:59:54Z) and none is in the window since 2025-01-01 00:00:00Z, so there is nothing to show.`; a database with one subject is worded as above), and when only some have none it names them, five at most:
+
+```text
+warning: 1 of 2 subjects has no heartbeat in the window since 2024-01-05 00:00:00Z: human.
+warning: 7 of 8 subjects have no heartbeat in the window since 2023-11-21 00:00:00Z: s0, s1, s2, s3, s4 and 2 more.
+```
 
 ## Adding a command
 

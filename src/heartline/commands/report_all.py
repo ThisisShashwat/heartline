@@ -29,6 +29,7 @@ from heartline.commands.report_files import (
     SUFFIXES,
     folder_destinations,
 )
+from heartline.commands.selection import warn_if_cohort_selects_nothing
 from heartline.durations.base import EngineParams
 from heartline.flags.registry import Flag
 from heartline.flags.rules import all_flags
@@ -88,6 +89,7 @@ def write_all(
         raise ValueError("no subject has heartbeats in this database")
     stems = file_stems(written_names(names, redaction).values())
     targets = folder_destinations(out, fmt, stems, overwrite)
+    warn_if_cohort_selects_nothing(con, asked.params)
     built = redacted_set(con, names, asked, redaction) if redaction else raw_set(con, names, asked)
     table = ordered(built.table, sort, flags)
     files = rendered(built, table, stems, targets, sort, flags)

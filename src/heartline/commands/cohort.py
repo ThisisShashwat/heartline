@@ -39,6 +39,7 @@ from heartline.commands.options import (
     window,
 )
 from heartline.commands.render import console, emit_json, note, plain, table
+from heartline.commands.selection import warn_if_cohort_selects_nothing
 from heartline.durations.base import EngineParams, check_zone
 from heartline.durations.registry import ENGINES
 from heartline.features.subject_labels import subject_labels
@@ -160,6 +161,7 @@ def table_command(
         check_target(out, overwrite)
     setup = _setup(tz, scope, since, until, threshold, config)
     with open_readonly(db) as con:
+        warn_if_cohort_selects_nothing(con, setup.params)
         result = build_cohort_table(
             con,
             setup.params,
@@ -269,6 +271,7 @@ def outliers_command(
     setup = _setup(tz, scope, since, until, threshold, config)
     with open_readonly(db) as con:
         refuse_a_cohort_of_fewer_than_two(subjects(con))
+        warn_if_cohort_selects_nothing(con, setup.params)
         result = build_cohort_table(
             con,
             setup.params,
@@ -377,6 +380,7 @@ def flags_command(
     """
     setup = _setup(tz, scope, since, until, threshold, config)
     with open_readonly(db) as con:
+        warn_if_cohort_selects_nothing(con, setup.params)
         result = build_evidence_table(
             con,
             setup.params,

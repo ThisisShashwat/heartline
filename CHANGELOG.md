@@ -30,6 +30,12 @@ checklist and says what is still undecided.
   table for `--since 2023-11-15` on data that ended on the 14th, and `flags` said `none with evidence`.
   They now print `warning: subject demo has 11 heartbeats (...) and none is in the window since ...` on
   stderr first, and the output as before.
+- **`cohort table`, `cohort outliers`, `cohort flags` and `report --all` say when a window or a scope
+  leaves a subject nothing.** They printed a row of zeros for each subject (and `cohort flags` said
+  `2 subjects have no evidence`) for `--since 2025-01-01` on data of 2024. They now print one stderr
+  line first: `warning: the 2 subjects have 39725 heartbeats (...) and none is in the window since ...`
+  when no subject has a heartbeat in it, and `warning: 1 of 2 subjects has no heartbeat in the window
+  since ...: human.` (five names at most) when only some have none. The output is as before.
 - **A database that cannot be opened says why and what to do.** A path in a folder that does not
   exist is `its folder does not exist, create it first` (it printed the path twice and DuckDB's
   `IO Error`), and a file that another process holds (`import` while `serve` runs on it) adds that

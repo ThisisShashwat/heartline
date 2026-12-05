@@ -152,14 +152,123 @@ def test_report_says_it_and_still_writes_its_files(db, tmp_path):
     assert out.exists()
 
 
-def test_the_report_of_every_subject_has_no_one_subject_to_warn_about(db, tmp_path):
-    result = run(db, "report", "--all", "--format", "md", "--out", str(tmp_path / "all"), *AFTER)
-    assert result.exit_code == 0, result.output
-    assert "warning: subject" not in result.stderr
-
-
 def test_features_export_says_it(db, tmp_path):
     out = tmp_path / "features.parquet"
     result = run(db, "features", "export", str(out), "--raw", *AFTER)
     assert WARNING in result.stderr
     assert result.exit_code == 0, result.output
+
+
+def import_subjects(folder, name, starts):
+    """One database with a subject of five heartbeats for each of `starts`: {subject: seconds}."""
+    path = folder / f"{name}.duckdb"
+    for number, (subject, start) in enumerate(starts.items()):
+        source = folder / f"{name}-{number}.json"
+        later = [dict(row, time=row["time"] + start) for row in rows(5)]
+        source.write_text(json.dumps(later), encoding="utf-8")
+        result = runner.invoke(
+            app, ["import", str(source), "--subject", subject, "--db", str(path)]
+        )
+        assert result.exit_code == 0, result.output
+    return path
+
+
+DAY = 86_400
+# `demo` ends 2023-11-14 09:02 and `later` is two days after it: LATER's window keeps only `later`.
+LATER = ["--since", "2023-11-16"]
+COHORT_WARNING = (
+    "warning: the 2 subjects have 10 heartbeats (2023-11-14 09:00:00Z to 2023-11-16 09:02:00Z) "
+    "and none is in the window since 2023-11-17 00:00:00Z, so there is nothing to show."
+)
+SOME_WARNING = (
+    "warning: 1 of 2 subjects has no heartbeat in the window since 2023-11-16 00:00:00Z: demo."
+)
+COHORT = [
+    ["cohort", "table"],
+    ["cohort", "outliers"],
+    ["cohort", "flags"],
+    ["report", "--all", "--format", "md"],
+]
+
+
+@pytest.fixture(scope="module")
+def pair(tmp_path_factory):
+    return import_subjects(tmp_path_factory.mktemp("pair"), "pair", {"demo": 0, "later": 2 * DAY})
+
+
+def run_cohort(db, command, tmp_path, *options):
+    out = ["--out", str(tmp_path / "all")] if command[0] == "report" else []
+    return run(db, *command, *out, *options)
+
+
+@pytest.mark.parametrize("command", COHORT, ids=lambda command: " ".join(command))
+class TestEveryCommandThatReadsAllSubjects:
+    def test_a_window_after_every_subject_is_one_warning_and_the_output_still_comes(
+        self, pair, command, tmp_path
+    ):
+        result = run_cohort(pair, command, tmp_path, "--since", "2023-11-17")
+        assert result.exit_code == 0, result.output
+        assert result.stderr == COHORT_WARNING + "\n"
+        assert result.stdout.strip() != ""
+
+    def test_a_window_that_leaves_one_subject_names_it(self, pair, command, tmp_path):
+        result = run_cohort(pair, command, tmp_path, *LATER)
+        assert result.exit_code == 0, result.output
+        assert result.stderr == SOME_WARNING + "\n"
+
+    def test_a_window_with_heartbeats_of_everyone_is_quiet(self, pair, command, tmp_path):
+        both = ["--since", "2023-11-14", "--until", "2023-11-17"]
+        result = run_cohort(pair, command, tmp_path, *both)
+        assert result.exit_code == 0, result.output
+        assert result.stderr == ""
+
+    def test_no_window_and_no_scope_is_quiet(self, pair, command, tmp_path):
+        assert run_cohort(pair, command, tmp_path).stderr == ""
+
+
+@pytest.mark.parametrize("command", [["cohort", "table"], ["cohort", "flags"]])
+def test_json_of_a_cohort_stays_json_on_stdout_with_the_warning_beside_it(pair, command):
+    result = run(pair, *command, "--since", "2023-11-17", "--json")
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout)["schema"]
+    assert result.stderr == COHORT_WARNING + "\n"
+
+
+def test_a_cohort_of_one_subject_is_worded_the_way_one_subject_is(db):
+    result = run(db, "cohort", "table", *AFTER)
+    assert result.exit_code == 0, result.output
+    assert result.stderr == WARNING + "\n"
+
+
+def test_a_scope_that_leaves_every_subject_nothing_is_said(browsing_db):
+    result = run(browsing_db, "cohort", "table", "--scope", "coding_only")
+    assert result.exit_code == 0, result.output
+    assert "and none is in the scope coding_only, so there is nothing to show." in result.stderr
+
+
+def test_many_subjects_without_heartbeats_are_five_names_and_a_count(tmp_path):
+    path = import_subjects(tmp_path, "many", {f"s{n}": n * DAY for n in range(8)})
+    result = run(path, "cohort", "flags", "--since", "2023-11-21")
+    assert result.exit_code == 0, result.output
+    assert result.stderr == (
+        "warning: 7 of 8 subjects have no heartbeat in the window since 2023-11-21 00:00:00Z: "
+        "s0, s1, s2, s3, s4 and 2 more.\n"
+    )
+
+
+def test_a_subject_name_with_a_control_character_is_shown_as_text(tmp_path):
+    path = import_subjects(tmp_path, "esc", {"\x1b[2J": 0, "later": 2 * DAY})
+    result = run(path, "cohort", "table", *LATER)
+    assert "\x1b" not in result.stderr
+    assert r"\x1b[2J." in result.stderr
+
+
+def test_outliers_of_one_subject_is_still_that_refusal_and_no_warning(db):
+    result = run(db, "cohort", "outliers", *AFTER)
+    assert result.exit_code == 1
+    assert "warning" not in result.stderr
+
+
+def test_a_database_without_subjects_has_nothing_to_warn_about(tmp_path):
+    result = run(tmp_path / "none.duckdb", "cohort", "table", *AFTER)
+    assert "warning" not in result.stderr
