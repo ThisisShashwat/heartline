@@ -25,6 +25,9 @@ checklist and says what is still undecided.
   whole is now printed as blocks, with the range on one line.
 - **`heartline serve` without a built dashboard names both steps**: `npm --prefix web ci`, then
   `npm --prefix web run build` (the second alone fails on a fresh checkout).
+- **`heartline serve` says when its port is taken**: `error: port 8000 is in use on 127.0.0.1, pass
+  --port with another number`, exit status 1. It printed `serving ...` and then uvicorn's
+  `[Errno 10048] error while attempting to bind`, exit status 3.
 - **`heartline flags` says how many flags have evidence** in its heading (`14 flags checked, none with
   evidence`), and `1 flag checked` where it read `1 flags checked`.
 - **No line of a command's output ends in a space**, at any width: a heading that wrapped kept the

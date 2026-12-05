@@ -12,7 +12,9 @@ $ heartline serve
 ```
 
 It prints `serving heartline.duckdb at http://127.0.0.1:8000` and runs until you press Ctrl+C. Open that
-address in a browser. `--port N` picks another port and `--db FILE` another database.
+address in a browser. `--port N` picks another port and `--db FILE` another database. When something
+else already listens on the port (8000 is the default of many other development servers), `serve`
+says `error: port 8000 is in use on 127.0.0.1, pass --port with another number` and does not start.
 
 **It listens on this machine only.** `--host 0.0.0.0`, or any address other machines can reach, works
 but prints a warning, because the server has no login and shows the raw heartbeats: project names, file

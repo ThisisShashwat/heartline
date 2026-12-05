@@ -1,5 +1,6 @@
 """`heartline serve`, with uvicorn replaced by a function that records what it was asked to run."""
 
+import socket
 from pathlib import Path
 
 import duckdb
@@ -8,7 +9,7 @@ from fastapi.testclient import TestClient
 from typer.testing import CliRunner
 
 from heartline.cli import app
-from heartline.commands.serve import BUILD_STEPS, is_loopback
+from heartline.commands.serve import BUILD_STEPS, is_loopback, port_is_taken
 
 DAY = Path(__file__).parents[2] / "docs" / "examples" / "synthetic-day.json"
 
@@ -27,7 +28,8 @@ def db(tmp_path_factory):
 def uvicorn_run(monkeypatch, tmp_path):
     """The calls the command makes to `uvicorn.run`, as (app, options). The dashboard counts as
     built, so that what a test finds on stderr does not depend on whether this checkout has run
-    `npm run build`."""
+    `npm run build`. Nothing is listening on a port as far as the command can tell, so that a
+    server of the developer's on 8000 does not fail the tests; `real_probe` undoes that."""
     calls = []
 
     def record(asgi, **options):
@@ -38,7 +40,28 @@ def uvicorn_run(monkeypatch, tmp_path):
     (built / "index.html").write_text("<!doctype html>")
     monkeypatch.setattr("heartline.commands.serve.BUNDLED", built)
     monkeypatch.setattr("heartline.commands.serve.uvicorn.run", record)
+    monkeypatch.setattr("heartline.commands.serve.port_is_taken", lambda host, port: False)
     return calls
+
+
+@pytest.fixture
+def real_probe(monkeypatch, uvicorn_run):
+    monkeypatch.setattr("heartline.commands.serve.port_is_taken", port_is_taken)
+    return uvicorn_run
+
+
+def listening(host="127.0.0.1"):
+    """A socket that holds a free port of `host`, as another dev server would."""
+    family = socket.AF_INET6 if ":" in host else socket.AF_INET
+    try:
+        return socket.create_server((host, 0), family=family)
+    except OSError:
+        pytest.skip(f"this machine cannot listen on {host}")
+
+
+def free_port():
+    with listening() as holder:
+        return holder.getsockname()[1]
 
 
 class TestWhatItRuns:
@@ -147,3 +170,39 @@ class TestWhatItRefuses:
         result = runner.invoke(app, ["serve", "--port", port, "--db", str(db)])
         assert result.exit_code == 2
         assert uvicorn_run == []
+
+
+class TestAPortThatIsTaken:
+    @pytest.mark.parametrize("host", ["127.0.0.1", "localhost", "::1"])
+    def test_it_is_one_line_that_says_what_to_pass_and_nothing_starts(self, db, real_probe, host):
+        with listening("::1" if host == "::1" else "127.0.0.1") as holder:
+            port = holder.getsockname()[1]
+            args = ["serve", "--host", host, "--port", str(port), "--db", str(db)]
+            result = runner.invoke(app, args)
+        assert result.exit_code == 1
+        assert result.stderr == (
+            f"error: port {port} is in use on {host}, pass --port with another number\n"
+        )
+        assert result.stdout == ""
+        assert real_probe == []
+
+    def test_a_free_port_starts_and_the_probe_does_not_keep_it(self, db, real_probe):
+        port = free_port()
+        result = runner.invoke(app, ["serve", "--port", str(port), "--db", str(db)])
+        assert result.exit_code == 0, result.output
+        assert len(real_probe) == 1
+        socket.create_server(("127.0.0.1", port)).close()
+
+    @pytest.mark.parametrize("host", ["192.0.2.1", "not a host name"])
+    def test_any_other_failure_to_bind_is_left_to_uvicorn(self, db, real_probe, host):
+        result = runner.invoke(app, ["serve", "--host", host, "--port", "8000", "--db", str(db)])
+        assert result.exit_code == 0, result.output
+        assert len(real_probe) == 1
+
+    def test_a_missing_database_is_reported_before_a_taken_port(self, tmp_path, real_probe):
+        with listening() as holder:
+            port = holder.getsockname()[1]
+            result = runner.invoke(
+                app, ["serve", "--port", str(port), "--db", str(tmp_path / "none.duckdb")]
+            )
+        assert "error: no database at" in result.stderr
