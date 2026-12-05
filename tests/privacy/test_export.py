@@ -12,6 +12,7 @@ import duckdb
 import pytest
 
 from factories import heartbeat
+from heartline.privacy import scan as scanner
 from heartline.privacy.export import TREATMENTS, Redaction, export_heartbeats
 from heartline.privacy.fields import CLASSES, FieldClass
 from heartline.privacy.pseudonymize import Pseudonymizer
@@ -246,6 +247,14 @@ class TestTheGolden:
     """The whole redacted file and its report, for a fixed salt. Reviewed by hand when written:
     each identifying value is `tag-<16 hex>`, the path keeps its depth and `.py`, the URL is its
     host alone, the user agent has lost its kernel and runtime, and nothing else changed."""
+
+    @pytest.fixture(autouse=True)
+    def one_user_name_and_one_host_name(self, monkeypatch):
+        """The report counts this computer's user name and host names among the literals it looked
+        for. A Mac's host name has two forms (`Mac-1.local` and `Mac-1`) where the golden, written
+        on a machine with one, has one, so it said 14 literals on a GitHub macOS runner."""
+        monkeypatch.setattr(scanner.getpass, "getuser", lambda: "tester")
+        monkeypatch.setattr(scanner.socket, "gethostname", lambda: "testbox")
 
     def test_the_rows(self, con, stored, tmp_path, snapshot):
         export_heartbeats(con, "me", tmp_path / "out.parquet", redaction())
