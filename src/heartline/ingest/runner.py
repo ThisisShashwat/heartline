@@ -135,7 +135,7 @@ def import_file(
         finish_import(con, import_id, *counts, meta)
         raise
     finish_import(con, import_id, *counts, meta or None)
-    warnings += _count_warnings(meta, sum(counts))
+    warnings += _count_warnings(meta, sum(counts)) or _no_rows_warning(sum(counts))
     return ImportSummary(import_id, source_format, *counts, _time_range(con, import_id), warnings)
 
 
@@ -270,6 +270,12 @@ def _count_warnings(meta: dict, rows_read: int) -> list[str]:
     if isinstance(expected, int) and not isinstance(expected, bool) and expected != rows_read:
         return [f"the export's report says {expected} heartbeats but the file has {rows_read} rows"]
     return []
+
+
+def _no_rows_warning(rows_read: int) -> list[str]:
+    """A file with no row at all is usually an export of a range with nothing in it, or a `--format`
+    the file is not in, and its summary is otherwise a row of zeros that says `Imported`."""
+    return [] if rows_read else ["the file holds no heartbeats"]
 
 
 def _time_range(con: duckdb.DuckDBPyConnection, import_id: int) -> tuple[float, float] | None:

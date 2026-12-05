@@ -303,9 +303,15 @@ class TestOverlap:
 
     def test_another_format_outside_the_time_range_is_fine(self, con, tmp_path):
         import_file(con, CLI, "me")
-        early = cli_file(tmp_path, 1_600_000_000.5)
-        summary = import_file(con, early, "me", format="hackatime-api")
-        assert summary.warnings == []
+        early = tmp_path / "early.json"
+        rows = [{"time": 1_600_000_000.5}, {"time": 1_600_000_001.5}]
+        early.write_text(json.dumps({"total_seconds": 1, "heartbeats": rows}), encoding="utf-8")
+        summary = import_file(con, early, "me")
+        assert (summary.source_format, summary.inserted, summary.warnings) == (
+            "hackatime-api",
+            2,
+            [],
+        )
 
     def test_only_rows_inside_the_range_are_counted(self, con, tmp_path):
         import_file(con, cli_file(tmp_path, 1_700_000_000.5, rows=10, name="a.json"), "me")
@@ -350,3 +356,26 @@ class TestCountWarning:
     @pytest.mark.parametrize("total", [None, "ten", True])
     def test_a_missing_or_odd_count_is_not_a_warning(self, con, tmp_path, total):
         assert import_file(con, self.export_with(tmp_path, total), "me").warnings == []
+
+
+class TestAFileWithNoRows:
+    def empty(self, tmp_path, text="[]"):
+        path = tmp_path / "empty.json"
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def test_it_is_a_warning_and_the_import_is_recorded(self, con, tmp_path):
+        summary = import_file(con, self.empty(tmp_path), "me")
+        assert summary.warnings == ["the file holds no heartbeats"]
+        assert (summary.inserted, summary.duplicate, summary.rejected) == (0, 0, 0)
+        assert count(con, "imports") == 1
+
+    def test_a_file_of_duplicates_is_not_empty(self, con):
+        import_file(con, CLI, "me")
+        assert import_file(con, CLI, "me").warnings == []
+
+    def test_an_export_that_says_it_holds_rows_has_the_count_warning_only(self, con, tmp_path):
+        document = {"export_info": {"total_heartbeats": 3}, "heartbeats": []}
+        path = self.empty(tmp_path, json.dumps(document))
+        summary = import_file(con, path, "me", format="hackatime-export")
+        assert summary.warnings == ["export_info says 3 heartbeats but the file has 0 rows"]

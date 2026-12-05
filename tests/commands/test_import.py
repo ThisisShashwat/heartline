@@ -150,6 +150,14 @@ class TestJson:
         assert unwrap(result.stdout, "files")[0]["rejected"] == 2
         assert "every one of the 2 rows was rejected" in result.stderr
 
+    def test_a_file_with_no_heartbeats_is_a_warning_and_not_an_error(self, db, tmp_path):
+        empty = tmp_path / "empty.json"
+        empty.write_text("[]", encoding="utf-8")
+        result = run_import(db, empty, "--json")
+        assert result.exit_code == 0
+        assert unwrap(result.stdout, "files")[0]["warnings"] == ["the file holds no heartbeats"]
+        assert "warning: empty.json: the file holds no heartbeats" in result.stderr
+
 
 class TestUserErrors:
     def test_every_row_rejected_exits_non_zero_and_points_at_the_rejects(self, db, tmp_path):

@@ -132,7 +132,9 @@ $ heartline inspect rejects --db formats.duckdb
 ```
 
 An import where every row is rejected exits with a non-zero status, so a script notices a file of the
-wrong shape.
+wrong shape. A file with no rows at all imports as a line of zeros and a warning, `the file holds no
+heartbeats`, with exit status 0: the export may cover a range with nothing in it, or `--format` may
+name a format that the file is not in.
 
 ## Claude Code transcripts
 

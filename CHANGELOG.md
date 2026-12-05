@@ -45,6 +45,11 @@ checklist and says what is still undecided.
   `days --help` printed `--exclude-browse…`. Both are plain flags now; a test fails a flag with a
   twin and a help screen with a cut name.
 
+- **`heartline import` of a file with no heartbeats says so.** It printed `Imported` and a row of
+  zeros; it now adds `warning: empty.json: the file holds no heartbeats` (exit status 0, and the
+  warning is in `--json`'s `warnings`). The same line shows up when `--format` names a format that
+  the file is not in, which also reads no row.
+
 ### Fixed
 
 - **A project, file or subject name that the output's encoding cannot hold is not a crash.** On
