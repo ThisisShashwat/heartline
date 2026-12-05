@@ -6,6 +6,18 @@ checklist and says what is still undecided.
 
 ## [Unreleased]
 
+### Changed
+
+- **A table never cuts a value to fit the window.** At 80 columns, the default of macOS Terminal and
+  most Linux terminals and what is used when output goes to a file, `sessions`, `durations compare`,
+  `gaps`, `inspect head` and `cohort table` printed `2024…` for a time and `(0.8…` for a ratio. A table
+  that would not fit is now printed as a block for each row, each line a column's name and the whole
+  value; a table that fits is drawn as before (`docs/cli.md`, "Tables and the width of the window").
+- **The sentences under a table wrap to the window**, at most 100 columns and without a space left at
+  the end of a line. `gaps` and `sessions` broke theirs in the middle of a sentence at 80 columns.
+- **An error or a warning of `import`, `verify` and `runs` is one line**, as `docs/cli.md` says of
+  errors. `import` wrapped them at the window and left a space at the end of the first line.
+
 ## [1.0.0] - 2026-12-01
 
 The first release. heartline imports Hackatime, WakaTime and wakatime-cli data, reproduces how
