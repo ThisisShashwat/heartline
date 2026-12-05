@@ -43,6 +43,9 @@ def plain(value: object) -> Text:
 # Wider than any cell: a table drawn this wide is cut nowhere.
 WIDE = 1 << 20
 
+# What Rich ends a cell with when it cuts one to fit the window.
+ELLIPSIS = "…"
+
 # The widest line of a note, so a wide window and the pages agree on where a sentence breaks.
 NOTE_WIDTH = 100
 
@@ -55,35 +58,46 @@ class Listing(Table):
     fits, or only wraps at spaces, is drawn as Rich draws it."""
 
     def __rich_console__(self, console: Console, options: ConsoleOptions) -> RenderResult:
-        if self.row_count and self._ink(console, options) != self._ink(console, options, WIDE):
+        drawn = list(super().__rich_console__(console, options))
+        if self.row_count and self._was_cut(console, options, drawn):
             yield from self._records(console, options)
         else:
-            yield from super().__rich_console__(console, options)
+            yield from drawn
 
-    def _ink(self, console: Console, options: ConsoleOptions, width: int | None = None) -> Counter:
-        """The characters the table draws other than spaces and its box, drawn `width` wide.
-        Wrapping a cell moves them and cutting one loses them (and adds an ellipsis), so a table
-        that was cut has a different count at the window's width than at one no cell can be cut
-        at."""
-        options = options if width is None else options.update_width(width)
-        drawn = "".join(part.text for part in super().__rich_console__(console, options))
-        lines = set(str(self.box.substitute(options, safe=False)))
-        return Counter(c for c in drawn if not c.isspace() and c not in lines)
+    def _was_cut(self, console: Console, options: ConsoleOptions, drawn: list[Segment]) -> bool:
+        """Rich ends a cell it cut with an ellipsis, so a drawing with none was not cut, and only
+        one with an ellipsis (a cut, or a value that has one) is compared with the table drawn at a
+        width nothing can be cut at: wrapping a cell at a space moves characters, cutting one loses
+        them."""
+        if ELLIPSIS not in _text(drawn):
+            return False
+        wide = list(super().__rich_console__(console, options.update_width(WIDE)))
+        box_lines = set(str(self.box.substitute(options, safe=False)))
+        return _ink(drawn, box_lines) != _ink(wide, box_lines)
 
     def _records(self, console: Console, options: ConsoleOptions) -> RenderResult:
         if self.title:
             yield console.render_str(self.title)
         names = [column.header for column in self.columns]
+        records = Table.grid(padding=(0, 2))
+        records.add_column(no_wrap=True)
+        records.add_column(overflow="fold")
         for values in zip(*(column.cells for column in self.columns), strict=True):
-            record = Table.grid(padding=(0, 2))
-            record.add_column(no_wrap=True)
-            record.add_column(overflow="fold")
             for name, value in zip(names, values, strict=True):
-                record.add_row(name, value)
-            for line in console.render_lines(record, options.update(height=None), pad=False):
-                yield from _without_trailing_space(line)
-                yield Segment.line()
+                records.add_row(name, value)
+            records.add_row("", "")
+        for line in console.render_lines(records, options.update(height=None), pad=False):
+            yield from _without_trailing_space(line)
             yield Segment.line()
+
+
+def _text(segments: list[Segment]) -> str:
+    return "".join(segment.text for segment in segments)
+
+
+def _ink(segments: list[Segment], box_lines: set[str]) -> Counter:
+    """The characters of a drawing other than spaces and the lines of its box."""
+    return Counter(c for c in _text(segments) if not c.isspace() and c not in box_lines)
 
 
 def _without_trailing_space(line: list[Segment]) -> list[Segment]:

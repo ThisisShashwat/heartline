@@ -125,5 +125,23 @@ def test_a_cell_that_holds_brackets_is_shown_as_it_is_in_a_block():
     assert "[x] notes.md" in drawn_
 
 
+def test_a_value_with_an_ellipsis_of_its_own_is_not_taken_for_a_cut():
+    result = table(None, "note", "other")
+    result.add_row(plain("a…b"), "x")
+    drawn_ = draw(result, 40)
+    assert drawn_.count("┌") == 1
+    assert "a…b" in drawn_
+
+
+def test_a_cut_is_found_when_the_data_has_an_ellipsis_too():
+    result = table(None, "note", "entity", "other column that is wide")
+    result.add_row(plain("a…b"), plain(LONG_WORD), "a value that is long enough to cut the table")
+    drawn_ = draw(result, 50)
+    assert not set(BOX_CHARS) & set(drawn_)
+    assert "a…b" in drawn_
+    assert drawn_.count("…") == 1
+    assert LONG_WORD in "".join(drawn_.split())
+
+
 def test_a_table_without_rows_is_a_table():
     assert draw(table(None, "a", "b"), 3).count("┌") == 1
