@@ -40,6 +40,14 @@ checklist and says what is still undecided.
   and 9 patterns`. `heartline privacy scan` says the same on a clean file (`--json`'s `literals` still
   counts every name looked for).
 
+### Fixed
+
+- **A project, file or subject name that the output's encoding cannot hold is not a crash.** On
+  Windows, a command whose output went to a pipe or a file (`heartline breakdown > out.txt`) wrote in
+  the ANSI code page, and a project called `🚀 launch` stopped it halfway through a table with `error:
+  'charmap' codec can't encode character`. The character is now printed as `\U0001f680` and the rest
+  as it is (`docs/cli.md`, "Characters the output cannot hold").
+
 ## [1.0.0] - 2026-12-01
 
 The first release. heartline imports Hackatime, WakaTime and wakatime-cli data, reproduces how
