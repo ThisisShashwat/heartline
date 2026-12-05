@@ -122,7 +122,9 @@ def test_every_test_in_a_row_exists_and_the_kind_is_true(row):
         assert found
     if kind in {"example", "gap"}:
         assert row["Follow-up"] != "-"
-        assert row["Follow-up"] in BACKLOG.read_text(encoding="utf-8")
+        # The backlog is a working note of the repository's own history, not in a public copy.
+        if BACKLOG.is_file():
+            assert row["Follow-up"] in BACKLOG.read_text(encoding="utf-8")
 
 
 def test_every_function_of_the_source_that_reads_a_file_is_in_a_row():

@@ -3,8 +3,9 @@
 The files in src/heartline/schemas are generated from the models by scripts/dump_schemas.py and
 committed, so a model that changes without its file changing fails here. A second test holds a
 change to the rule: a key that is gone or retyped, or one that was always there and may now be
-missing, needs a new major version in the schema string, and a new major needs a line in
-decisions.md and the changelog. The documents the docs show are validated against their schemas.
+missing, needs a new major version in the schema string, and a new major needs a line in the
+changelog (and in decisions.md, where the repository has that page). The documents the docs show
+are validated against their schemas.
 """
 
 import json
@@ -153,7 +154,7 @@ def test_a_schema_that_lost_or_retyped_a_key_has_a_new_major_version(entry):
     broken = breaking_changes(before, after)
     assert not broken or schema_string(before) != schema_string(after), (
         f"{entry.name}: {'; '.join(broken)}; bump the major version in the registry "
-        "(docs/schemas.md) and write the line decisions.md and the changelog need"
+        "(docs/schemas.md) and write the line the changelog needs"
     )
 
 
@@ -212,14 +213,29 @@ def test_freezing_writes_every_schema_into_a_folder_that_need_not_exist(tmp_path
     assert (folder / "report.json").read_bytes() == (SCHEMAS / "report.json").read_bytes()
 
 
-def test_a_major_above_one_has_its_line_in_decisions_and_the_changelog():
-    decisions = (DOCS / "decisions.md").read_text(encoding="utf-8")
+def majors_above_one() -> list[str]:
+    """`heartline.<name>/<major>` for every major of every name above 1."""
+    return [
+        f"heartline.{entry.name}/{major}"
+        for entry in ENTRIES
+        for major in range(2, entry.major + 1)
+    ]
+
+
+def test_a_major_above_one_has_its_line_in_the_changelog():
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    for entry in ENTRIES:
-        for major in range(2, entry.major + 1):
-            text = f"heartline.{entry.name}/{major}"
-            assert text in decisions, f"decisions.md has no line for {text}"
-            assert text in changelog, f"CHANGELOG.md has no line for {text}"
+    for text in majors_above_one():
+        assert text in changelog, f"CHANGELOG.md has no line for {text}"
+
+
+@pytest.mark.skipif(
+    not (DOCS / "decisions.md").is_file(),
+    reason="decisions.md is a working note of the repository's own history, not in a public copy",
+)
+def test_a_major_above_one_has_its_line_in_decisions():
+    decisions = (DOCS / "decisions.md").read_text(encoding="utf-8")
+    for text in majors_above_one():
+        assert text in decisions, f"decisions.md has no line for {text}"
 
 
 # --- the docs ----------------------------------------------------------------------------------
@@ -280,7 +296,6 @@ def test_the_compatibility_rule_is_stated_in_docs_schemas():
     text = (DOCS / "schemas.md").read_text(encoding="utf-8")
     rule = "a new optional key keeps the major version; a removed, renamed or retyped key bumps it"
     assert rule in text.lower()
-    assert "decisions.md" in text
     assert "CHANGELOG" in text
 
 
