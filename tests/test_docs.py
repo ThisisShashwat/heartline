@@ -13,8 +13,10 @@ ROOT = Path(__file__).parents[1]
 DOCS = ROOT / "docs"
 BLOCK = re.compile(r"```text\n(\$ heartline [^\n]*)\n(.*?)```", re.DOTALL)
 
-# The width the example output in the docs was captured at.
-runner = CliRunner(env={"COLUMNS": "130"})
+# The width the example output in the docs was captured at: 130 columns on a legacy Windows console,
+# where Rich takes one off, so 129 for the text. `plain_terminal` (conftest.py) makes every platform
+# draw at the width it is given, hence 129 here.
+runner = CliRunner(env={"COLUMNS": "129"})
 
 # The cohort page's commands run against three synthetic subjects (`tests/synthetic_cohort.py`),
 # the others' against one imported example file under docs/examples/.

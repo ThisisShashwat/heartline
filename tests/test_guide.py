@@ -101,8 +101,10 @@ STATUS = {
     "heartline verify export.json": 1,
 }
 
-# The width the output on the pages was captured at.
-runner = CliRunner(env={"COLUMNS": "130"})
+# The width the output on the pages was captured at: 130 columns on a legacy Windows console, where
+# Rich takes one off, so 129 for the text. `plain_terminal` (conftest.py) makes every platform draw
+# at the width it is given, hence 129 here.
+runner = CliRunner(env={"COLUMNS": "129"})
 
 
 class Item(NamedTuple):

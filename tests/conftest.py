@@ -136,10 +136,17 @@ def plain_terminal():
     ANSI codes of help text on GitHub's runners, the second made a table wrap differently on a wide
     terminal. A test that needs another width says so in `CliRunner(env={"COLUMNS": ...})`, which
     wins over this default. Session scoped, so the fixtures that import files see it too.
+
+    Rich treats the console of a Windows process whose output is not a terminal as a legacy one:
+    it draws one column narrower and swaps some boxes for others. That is the only reason the
+    suite drew differently on Windows than on Linux and macOS, so the detection is off for every
+    platform and a test sees the width it asked for.
     """
+    import rich.console
     from typer import rich_utils
 
     with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(rich.console, "detect_legacy_windows", lambda: False)
         for name in (
             "FORCE_COLOR",
             "GITHUB_ACTIONS",
