@@ -286,9 +286,18 @@ def _breakdown(title: str, b: Breakdown) -> tuple[Block, ...]:
     )
     more = len(b.rows) - ROWS_SHOWN
     note = [Paragraph((f"and {more} more rows",))] if more > 0 else []
-    split = f"The split lost {duration(b.lost_s)} of {duration(b.total_s)}. {' '.join(b.rule)}"
     table = Table(title, (b.by, "heartbeats", "credited", "share"), rows)
-    return (table, *note, Paragraph((split,)))
+    return (table, *note, Paragraph((f"{_split(b)} {' '.join(b.rule)}",)))
+
+
+def _split(b: Breakdown) -> str:
+    """What the rows add up to against the total: `lost` is negative when they add up to more, and
+    a reader should not have to read "lost -1h 36m 28s" as a gain."""
+    if b.lost_s >= 0:
+        return f"The split lost {duration(b.lost_s)} of {duration(b.total_s)}."
+    return (
+        f"The rows add up to {duration(-b.lost_s)} more than the {duration(b.total_s)} ungrouped."
+    )
 
 
 def _sessions(report: Report) -> Section:

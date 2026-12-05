@@ -43,6 +43,11 @@ checklist and says what is still undecided.
   with `--subject` left out the rows went under `default` and nothing said so. It is a column of the
   table now, and `subject` is a key of each file in `--json` (a new key: `heartline.import/1` keeps its
   major version).
+- **The report says `The rows add up to 1h 36m 28s more than the 18h 37m 48s ungrouped` where it said
+  `The split lost -1h 36m 28s of 18h 37m 48s`.** Under the group attribution gaps are measured inside
+  each group, so the rows can add up to more than the total; a negative loss read as a typing
+  mistake. A split that loses time still says `The split lost 30s of 3m 30s`. (`lost_s` in the JSON is
+  unchanged, negative when the rows add up to more.)
 - **A database that cannot be opened says why and what to do.** A path in a folder that does not
   exist is `its folder does not exist, create it first` (it printed the path twice and DuckDB's
   `IO Error`), and a file that another process holds (`import` while `serve` runs on it) adds that
