@@ -7,6 +7,7 @@ owned, a earns the gaps into its heartbeats at 20 and 40 (20 s) and b those at 1
 """
 
 import json
+import re
 
 import pytest
 from typer.testing import CliRunner
@@ -173,5 +174,13 @@ def test_a_wrong_choice_is_a_plain_error_with_status_one(db, args, message):
     assert f"error: {message}" in result.output
 
 
-def test_by_is_required(db):
-    assert breakdown(db).exit_code == 2
+def test_without_by_it_splits_by_project(db):
+    plain = breakdown(db)
+    assert plain.exit_code == 0, plain.output
+    assert plain.output == breakdown(db, "--by", "project").output
+    assert "credited time by project" in plain.output
+
+
+def test_the_help_says_project_is_the_default_of_by():
+    result = runner.invoke(app, ["breakdown", "--help"])
+    assert re.search(r"--by\b.*?\[default: project\]", result.output, re.DOTALL)

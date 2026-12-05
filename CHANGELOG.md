@@ -29,6 +29,13 @@ checklist and says what is still undecided.
   evidence`), and `1 flag checked` where it read `1 flags checked`.
 - **No line of a command's output ends in a space**, at any width: a heading that wrapped kept the
   space where it broke, and a table's title was padded to the table's width.
+- **`heartline breakdown` without `--by` splits by project**; it was a usage error (exit status 2).
+  `--by` still takes `language`, `category`, `editor`, `operating_system` and `machine`.
+- **The leak scan line of `report --all --redact` is the same on every machine.** It counted this
+  computer's user name and host name among "names", and a Mac's host name has two forms, so the same
+  data printed a different number there. It now counts the stored names and says that this computer's
+  own are looked for as well: `22 strings against 217 stored names, this computer's user and host names
+  and 9 patterns`.
 
 ## [1.0.0] - 2026-12-01
 

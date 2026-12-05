@@ -1,6 +1,6 @@
 # Breakdowns
 
-`heartline breakdown --by project` splits the time an engine credits by project, language, category, editor, operating system or machine. A total made of gaps has no single split: a gap between two heartbeats of different projects belongs to neither project in any natural way. Two splits exist, they give different numbers on the same heartbeats, and the output always says which one it is. The engines are in [durations.md](durations.md), the design in [architecture.md](architecture.md) section 7.2.
+`heartline breakdown` splits the time an engine credits by project, language, category, editor, operating system or machine (`--by`, `project` when it is left out). A total made of gaps has no single split: a gap between two heartbeats of different projects belongs to neither project in any natural way. Two splits exist, they give different numbers on the same heartbeats, and the output always says which one it is. The engines are in [durations.md](durations.md), the design in [architecture.md](architecture.md) section 7.2.
 
 ## Two attributions
 
@@ -24,7 +24,7 @@ Which heartbeat is given a gap depends on the engine. Hackatime credits the late
 The gaps are 30, 30, 30, 310, 30 and 30 s. Hackatime caps the 310 s gap at 120 s, so it credits 30 + 30 + 30 + 120 + 30 + 30 = 270 s in all.
 
 ```text
-$ heartline breakdown --by project
+$ heartline breakdown
 hackatime (reference-sql), timeout 120 s, subject demo
 credited time by project, attribution group
 Gaps are measured inside each group, so the groups do not add up to the total.

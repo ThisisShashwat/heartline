@@ -176,7 +176,7 @@ class TestACommandLineThatCannotBeRead:
             ["import"],
             ["verify", "missing.json"],
             ["nosuchcommand"],
-            ["breakdown"],
+            ["breakdown", "--limit", "0"],
         ],
         ids=lambda args: " ".join(args),
     )

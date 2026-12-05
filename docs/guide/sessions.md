@@ -75,7 +75,7 @@ curious about is a number in the first column: the dashboard opens it with its f
 ## Breakdowns
 
 ```text
-$ heartline breakdown --subject demo --by project
+$ heartline breakdown --subject demo
 hackatime (reference-sql), timeout 120 s, subject demo
 credited time by project, attribution group
 Gaps are measured inside each group, so the groups do not add up to the total.
@@ -90,8 +90,8 @@ The rows add up to 185489.000 s against 180397.000 s ungrouped: 5092.000 s more.
 A group's gap can span the heartbeats of another group.
 ```
 
-splits the credited time by project. `--by` takes `project`, `language`, `category`, `editor`,
-`operating_system` or `machine`.
+splits the credited time by project, which is what `--by` is when you leave it out. `--by` takes
+`project`, `language`, `category`, `editor`, `operating_system` or `machine`.
 
 **Read the lines around the table.** A gap between two heartbeats of different projects does not
 belong to either project in any natural way, so there are two splits and they give different numbers.

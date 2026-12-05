@@ -28,12 +28,15 @@ from heartline.sessions.breakdown import (
 )
 
 ENGINE_NAMES = ", ".join(ENGINES)
+DEFAULT_BY = "project"  # the first thing most people ask of their hours
 # What `lost_s` is below this is rounding, not a loss: gaps are summed in different orders.
 NOISE_S = 0.0005
 
 
 def breakdown(
-    by: Annotated[str, typer.Option(help=f"What to split by: {', '.join(BREAKDOWN_COLUMNS)}.")],
+    by: Annotated[
+        str, typer.Option(help=f"What to split by: {', '.join(BREAKDOWN_COLUMNS)}.")
+    ] = DEFAULT_BY,
     attribution: Annotated[
         str,
         typer.Option(
