@@ -60,9 +60,10 @@ def import_files(
             _import_one(con, path, subject, format, allow_overlap, agents) for path in files
         ]
     if as_json:
-        emit_json(outputs.Import, [_outcome_dict(outcome) for outcome in outcomes], rows="files")
+        files = [_outcome_dict(outcome, subject) for outcome in outcomes]
+        emit_json(outputs.Import, files, rows="files")
     else:
-        _show_summaries(outcomes)
+        _show_summaries(outcomes, subject)
     _show_problems(outcomes)
     if any(outcome.error for outcome in outcomes):
         raise typer.Exit(1)
@@ -95,10 +96,11 @@ def _import_one(con, path: Path, subject: str, format, allow_overlap: bool, agen
     return Outcome(path, summary, None)
 
 
-def _outcome_dict(outcome: Outcome) -> dict:
+def _outcome_dict(outcome: Outcome, subject: str) -> dict:
     summary = outcome.summary
     return {
         "file": str(outcome.path),
+        "subject": subject,
         "error": outcome.error,
         "import_id": summary and summary.import_id,
         "format": summary and summary.source_format,
@@ -111,12 +113,13 @@ def _outcome_dict(outcome: Outcome) -> dict:
     }
 
 
-def _show_summaries(outcomes: list[Outcome]) -> None:
+def _show_summaries(outcomes: list[Outcome], subject: str) -> None:
     done = [outcome for outcome in outcomes if outcome.summary]
     if done:
         listing = table(
             "Imported",
             "file",
+            "subject",
             "format",
             "read",
             "inserted",
@@ -128,6 +131,7 @@ def _show_summaries(outcomes: list[Outcome]) -> None:
         for path, summary, _ in done:
             listing.add_row(
                 plain(path.name),
+                plain(subject),
                 summary.source_format,
                 str(summary.rows_read),
                 str(summary.inserted),

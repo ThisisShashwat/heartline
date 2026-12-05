@@ -21,8 +21,10 @@ the same file (add `--seed N` for a different one). Import it under a subject of
 $ heartline import demo.json --subject demo
 ```
 
-The table says how many rows were read, inserted, skipped as duplicates and rejected, and the span of
-time the inserted ones cover. Importing the same file again inserts nothing: a heartbeat the database
+The table names the subject the rows went to (`default` when `--subject` is left out, and `--json` has it
+too, as `subject`), and says how many rows were read, inserted, skipped as duplicates and rejected, and the
+span of time the inserted ones cover. Give each person's export a subject of its own: two people's files
+imported under one subject are one person's hours to every command that reads it. Importing the same file again inserts nothing: a heartbeat the database
 has already seen is a duplicate, not an error, and the span is `-` because no row was inserted.
 
 ## Look at what is stored

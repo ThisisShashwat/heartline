@@ -125,6 +125,7 @@ class _InspectRejects(Output):
 
 class _Imported(Output):
     file: str
+    subject: str
     error: str | None
     import_id: int | None
     format: str | None

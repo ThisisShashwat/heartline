@@ -39,6 +39,10 @@ checklist and says what is still undecided.
 - **`--timeout 0` says `the timeout must be a positive number of seconds, got 0.0`.** It named the
   internal field, `error: timeout_s must be a positive number`, where `--threshold` already said
   `the session threshold must be ...`.
+- **`heartline import` names the subject its rows went to.** The table had a `subject` nowhere:
+  with `--subject` left out the rows went under `default` and nothing said so. It is a column of the
+  table now, and `subject` is a key of each file in `--json` (a new key: `heartline.import/1` keeps its
+  major version).
 - **A database that cannot be opened says why and what to do.** A path in a folder that does not
   exist is `its folder does not exist, create it first` (it printed the path twice and DuckDB's
   `IO Error`), and a file that another process holds (`import` while `serve` runs on it) adds that

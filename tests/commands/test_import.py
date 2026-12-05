@@ -28,10 +28,16 @@ def run_import(db, *args):
     return runner.invoke(app, ["import", *map(str, args), "--db", str(db)])
 
 
-def rows_of(output: str, name: str) -> list[str]:
-    """The cells of the table row for file `name`."""
-    line = next(line for line in output.splitlines() if name in line)
+def cells_of(line: str) -> list[str]:
     return [cell.strip() for cell in line.strip("│| ").replace("│", "|").split("|")]
+
+
+def rows_of(output: str, name: str) -> dict[str, str]:
+    """The cells of the table row for file `name`, by the heading of their column."""
+    lines = output.splitlines()
+    heading = next(line for line in lines if "format" in line and "inserted" in line)
+    row = cells_of(next(line for line in lines if name in line))
+    return dict(zip(cells_of(heading), row, strict=True))
 
 
 def count(db, table, where="true"):
@@ -54,7 +60,16 @@ def test_each_fixture_imports_and_the_summary_shows_the_counts(
     result = run_import(db, path)
     assert result.exit_code == 0, result.output
     cells = rows_of(result.output, path.name)
-    assert cells[:6] == [path.name, source_format, str(read), str(inserted), "0", str(rejected)]
+    assert cells | {"time range (UTC)": ""} == {
+        "file": path.name,
+        "subject": "default",
+        "format": source_format,
+        "read": str(read),
+        "inserted": str(inserted),
+        "duplicate": "0",
+        "rejected": str(rejected),
+        "time range (UTC)": "",
+    }
     assert count(db, "heartbeats") == inserted
     assert count(db, "rejects") == rejected
 
@@ -73,16 +88,18 @@ def test_the_database_is_created_and_migrated_when_it_is_missing(db):
 def test_the_same_file_twice_reports_duplicates(db):
     run_import(db, CLI)
     cells = rows_of(run_import(db, CLI).output, CLI.name)
-    assert cells[3:6] == ["0", "5", "5"]
-    assert cells[6:] == ["-"]  # nothing was inserted, so there is no span of inserted rows
+    assert [cells[name] for name in ("inserted", "duplicate", "rejected")] == ["0", "5", "5"]
+    assert (
+        cells["time range (UTC)"] == "-"
+    )  # nothing inserted, so there is no span of inserted rows
 
 
 def test_several_files_in_one_call_each_get_a_row(db):
     # The two fixtures cover the same period in different formats, which is an overlap.
     result = run_import(db, API, CLI, "--subject", "me", "--allow-overlap")
     assert result.exit_code == 0, result.output
-    assert rows_of(result.output, API.name)[1] == "hackatime-api"
-    assert rows_of(result.output, CLI.name)[1] == "wakatime-cli-json"
+    assert rows_of(result.output, API.name)["format"] == "hackatime-api"
+    assert rows_of(result.output, CLI.name)["format"] == "wakatime-cli-json"
     # 4 + 5 rows. The README row that both fixtures have, with the same key fields and time, is two
     # heartbeats: the listing's has an id and the queue's none (a source row id is in the key).
     assert count(db, "heartbeats", "subject = 'me'") == 9
@@ -93,12 +110,35 @@ def test_the_default_subject_is_default(db):
     assert count(db, "heartbeats", "subject = 'default'") == 5
 
 
+def test_the_summary_names_the_subject_the_rows_went_to(db):
+    asked = run_import(db, CLI, "--subject", "alice")
+    assert rows_of(asked.output, CLI.name)["subject"] == "alice"
+    left_out = run_import(db, CLI)
+    assert rows_of(left_out.output, CLI.name)["subject"] == "default"
+
+
+def test_a_subject_with_a_control_character_is_shown_as_text(db):
+    result = run_import(db, CLI, "--subject", "\x1b[2J")
+    assert "\x1b" not in result.output
+    assert r"\x1b[2J" in result.output
+
+
+def test_the_json_names_the_subject_of_a_file_that_failed_too(db, tmp_path):
+    what = tmp_path / "what.json"
+    what.write_text('{"heartbeats": []}', encoding="utf-8")
+    result = run_import(db, what, "--subject", "alice", "--json")
+    assert result.exit_code == 1
+    [outcome] = unwrap(result.stdout, "files")
+    assert outcome["subject"] == "alice"
+    assert outcome["error"]
+
+
 def test_a_zipped_or_gzipped_file_is_read(db, tmp_path):
     packed = tmp_path / "queue.bin"
     packed.write_bytes(gzip.compress(CLI.read_bytes()))
     result = run_import(db, packed)
     assert result.exit_code == 0, result.output
-    assert rows_of(result.output, "queue.bin")[1] == "wakatime-cli-json"
+    assert rows_of(result.output, "queue.bin")["format"] == "wakatime-cli-json"
 
 
 def test_a_format_can_be_given(db):
@@ -113,6 +153,7 @@ class TestJson:
         [outcome] = unwrap(result.stdout, "files")
         assert outcome == {
             "file": str(CLI),
+            "subject": "default",
             "error": None,
             "import_id": 1,
             "format": "wakatime-cli-json",
@@ -220,7 +261,7 @@ class TestUserErrors:
         result = run_import(db, cut, CLI)
         assert result.exit_code == 1
         assert f"error: {cut.name}" in result.output
-        assert rows_of(result.output, CLI.name)[3] == "5"
+        assert rows_of(result.output, CLI.name)["inserted"] == "5"
 
     def test_a_missing_file_is_a_usage_error(self, db, tmp_path):
         result = run_import(db, tmp_path / "nope.json")
