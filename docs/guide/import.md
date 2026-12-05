@@ -63,14 +63,33 @@ shows the row count and time range and the rows per category, type, source forma
 
 ```text
 $ heartline inspect head --subject demo --limit 3
-┌──────────────────────────┬──────────┬──────┬─────────────────────────────────────────┬───────────────┬────────┬───────────────┐
-│ time                     │ category │ type │ entity                                  │ project       │ editor │ source_format │
-├──────────────────────────┼──────────┼──────┼─────────────────────────────────────────┼───────────────┼────────┼───────────────┤
-│ 2024-01-01 08:36:33.000Z │ coding   │ file │ /home/synthetic/synthetic-web/src/bill… │ synthetic-web │ vscode │ synthetic     │
-│ 2024-01-01 08:38:38.000Z │ coding   │ file │ /home/synthetic/synthetic-web/src/bill… │ synthetic-web │ vscode │ synthetic     │
-│ 2024-01-01 08:40:48.000Z │ coding   │ file │ /home/synthetic/synthetic-web/src/bill… │ synthetic-web │ vscode │ synthetic     │
-└──────────────────────────┴──────────┴──────┴─────────────────────────────────────────┴───────────────┴────────┴───────────────┘
+time           2024-01-01 08:36:33.000Z
+category       coding
+type           file
+entity         /home/synthetic/synthetic-web/src/billing1.ts
+project        synthetic-web
+editor         vscode
+source_format  synthetic
+
+time           2024-01-01 08:38:38.000Z
+category       coding
+type           file
+entity         /home/synthetic/synthetic-web/src/billing1.ts
+project        synthetic-web
+editor         vscode
+source_format  synthetic
+
+time           2024-01-01 08:40:48.000Z
+category       coding
+type           file
+entity         /home/synthetic/synthetic-web/src/billing1.ts
+project        synthetic-web
+editor         vscode
+source_format  synthetic
 ```
+
+The page's output was captured at 130 columns, where the table would cut the file name, so each row is
+printed as a block with every value whole. In a window of about 140 columns it is a table.
 
 ## The formats heartline reads
 

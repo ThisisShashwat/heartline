@@ -1,6 +1,7 @@
 """Output helpers shared by the commands: UTC times, Rich tables, JSON and user-facing errors."""
 
 import json
+from collections import Counter
 from datetime import UTC, datetime
 from typing import NoReturn
 from zoneinfo import ZoneInfo
@@ -9,7 +10,8 @@ import typer
 from pydantic import BaseModel
 from pydantic_core import to_jsonable_python
 from rich import box
-from rich.console import Console
+from rich.console import Console, ConsoleOptions, RenderResult
+from rich.segment import Segment
 from rich.table import Table
 from rich.text import Text
 
@@ -37,11 +39,64 @@ def plain(value: object) -> Text:
     return Text("" if value is None else str(value))
 
 
-def table(title: str | None, *columns: str) -> Table:
+# Wider than any cell: a table drawn this wide is cut nowhere.
+WIDE = 1 << 20
+
+
+class Listing(Table):
+    """A table that never cuts a cell. Rich fits a table to the window by narrowing its widest
+    columns, past the longest word in them, and ends the word with an ellipsis: at 80 columns
+    `sessions` printed `2024…` for a time and `(0.8…` for a ratio. Here a table Rich would cut
+    prints one block per row instead, each line a column's name and the whole value, and one that
+    fits, or only wraps at spaces, is drawn as Rich draws it."""
+
+    def __rich_console__(self, console: Console, options: ConsoleOptions) -> RenderResult:
+        if self.row_count and self._ink(console, options) != self._ink(console, options, WIDE):
+            yield from self._records(console, options)
+        else:
+            yield from super().__rich_console__(console, options)
+
+    def _ink(self, console: Console, options: ConsoleOptions, width: int | None = None) -> Counter:
+        """The characters the table draws other than spaces and its box, drawn `width` wide.
+        Wrapping a cell moves them and cutting one loses them (and adds an ellipsis), so a table
+        that was cut has a different count at the window's width than at one no cell can be cut
+        at."""
+        options = options if width is None else options.update_width(width)
+        drawn = "".join(part.text for part in super().__rich_console__(console, options))
+        lines = set(str(self.box.substitute(options, safe=False)))
+        return Counter(c for c in drawn if not c.isspace() and c not in lines)
+
+    def _records(self, console: Console, options: ConsoleOptions) -> RenderResult:
+        if self.title:
+            yield console.render_str(self.title)
+        names = [column.header for column in self.columns]
+        for values in zip(*(column.cells for column in self.columns), strict=True):
+            record = Table.grid(padding=(0, 2))
+            record.add_column(no_wrap=True)
+            record.add_column(overflow="fold")
+            for name, value in zip(names, values, strict=True):
+                record.add_row(name, value)
+            for line in console.render_lines(record, options.update(height=None), pad=False):
+                yield from _without_trailing_space(line)
+                yield Segment.line()
+            yield Segment.line()
+
+
+def _without_trailing_space(line: list[Segment]) -> list[Segment]:
+    """Rich pads each cell of a grid to its column's width, which is a run of spaces at the end of
+    every line that somebody who copies the output carries along."""
+    while line and not line[-1].text.strip():
+        line.pop()
+    if line:
+        line[-1] = Segment(line[-1].text.rstrip(), line[-1].style)
+    return line
+
+
+def table(title: str | None, *columns: str) -> Listing:
     """A table with square corners on every platform. Rich's default heavy-headed box is swapped for
     a square one on a legacy Windows console, so without `box.SQUARE` the same command drew
     different lines on Windows and on Linux or macOS, and the documentation showed only one."""
-    result = Table(title=title, title_justify="left", box=box.SQUARE)
+    result = Listing(title=title, title_justify="left", box=box.SQUARE)
     for name in columns:
         result.add_column(name)
     return result

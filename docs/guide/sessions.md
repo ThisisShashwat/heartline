@@ -12,17 +12,39 @@ A **session** is a run of heartbeats with no gap longer than a threshold between
 ```text
 $ heartline sessions --subject demo --limit 3
 subject demo, a session ends after 900 s without a heartbeat
-┌────┬──────────────┬──────────┬────────────┬──────────────┬──────────────┬──────────────┬────────┬──────────────┬──────────────┐
-│    │              │          │            │ hackatime s  │ wakatime s   │ wakapi s     │        │              │              │
-│ #  │ start (UTC)  │ wall s   │ heartbeats │ (ratio)      │ (ratio)      │ (ratio)      │ writes │ project      │ language     │
-├────┼──────────────┼──────────┼────────────┼──────────────┼──────────────┼──────────────┼────────┼──────────────┼──────────────┤
-│ 30 │ 2024-01-12   │ 3761.000 │ 33         │ 3019.000     │ 3761.000     │ 3761.000     │ 0.18   │ synthetic-t… │ Python 91%   │
-│    │ 15:56:16     │          │            │ (0.80)       │ (1.00)       │ (1.00)       │        │ 70% +1       │ +2           │
-│ 29 │ 2024-01-12   │ 7407.000 │ 57         │ 5506.000     │ 7407.000     │ 6122.000     │ 0.16   │ synthetic-t… │ Python 96%   │
-│    │ 13:37:43     │          │            │ (0.74)       │ (1.00)       │ (0.83)       │        │ 86% +1       │ +1           │
-│ 28 │ 2024-01-12   │ 9442.000 │ 81         │ 7688.000     │ 9442.000     │ 9442.000     │ 0.21   │ synthetic-t… │ Python 47%   │
-│    │ 09:22:29     │          │            │ (0.81)       │ (1.00)       │ (1.00)       │        │ 59% +2       │ +3           │
-└────┴──────────────┴──────────┴────────────┴──────────────┴──────────────┴──────────────┴────────┴──────────────┴──────────────┘
+#                    30
+start (UTC)          2024-01-12 15:56:16
+wall s               3761.000
+heartbeats           33
+hackatime s (ratio)  3019.000 (0.80)
+wakatime s (ratio)   3761.000 (1.00)
+wakapi s (ratio)     3761.000 (1.00)
+writes               0.18
+project              synthetic-tools 70% +1
+language             Python 91% +2
+
+#                    29
+start (UTC)          2024-01-12 13:37:43
+wall s               7407.000
+heartbeats           57
+hackatime s (ratio)  5506.000 (0.74)
+wakatime s (ratio)   7407.000 (1.00)
+wakapi s (ratio)     6122.000 (0.83)
+writes               0.16
+project              synthetic-tools 86% +1
+language             Python 96% +1
+
+#                    28
+start (UTC)          2024-01-12 09:22:29
+wall s               9442.000
+heartbeats           81
+hackatime s (ratio)  7688.000 (0.81)
+wakatime s (ratio)   9442.000 (1.00)
+wakapi s (ratio)     9442.000 (1.00)
+writes               0.21
+project              synthetic-tools 59% +2
+language             Python 47% +3
+
 ┌───────────────────────────┬───────────┬───────────────────┬────────────────────┬────────────┐
 │ engine                    │ timeout s │ inside sessions s │ between sessions s │ total s    │
 ├───────────────────────────┼───────────┼───────────────────┼────────────────────┼────────────┤
@@ -37,10 +59,12 @@ among those that say. project and language: the most common value, and how many 
 28 older sessions, see --limit or --json.
 ```
 
-Each row is one session, newest first: when it started, its wall time, its heartbeats, the credit of
+Each block is one session, newest first: when it started, its wall time, its heartbeats, the credit of
 the gaps inside it under each engine with that credit's ratio to the wall time, the share of
-heartbeats that write, and the most common project and language. The second table is what each engine
-credits inside sessions, between them and in total. A session of one heartbeat has a ratio of `-`.
+heartbeats that write, and the most common project and language. The first table does not fit 130
+columns without cutting a value, so it is printed as a block for each row; in a window of about 160
+columns it is one table with a row for each session. The second table is what each engine credits
+inside sessions, between them and in total. A session of one heartbeat has a ratio of `-`.
 
 `--threshold S` changes what ends a session, `--min-seconds S` hides short sessions, `--engine NAME`
 (repeatable) picks the engines shown, and `--tz` sets the zone of the start times. A session you are

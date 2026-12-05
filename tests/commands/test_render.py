@@ -3,14 +3,20 @@
 Rich's default box has a heavy header (`┏━┓`, `┃`) and Rich swaps it for a square one on a legacy
 Windows console, so the docs, which were captured on Windows, differed from what Linux and macOS
 printed, and the tests' `table_rows` helpers, which look for `│`, found no header row there.
+
+A table never cuts a cell either: where Rich would, each row is a block of its own. At 80 columns
+`sessions` printed `2024…` for a time and `(0.8…` for a ratio, and `compare` cut the numbers of its
+columns, which a reader cannot tell from the whole value.
 """
 
 import io
 
 import pytest
+from rich import box
 from rich.console import Console
+from rich.table import Table
 
-from heartline.commands.render import table
+from heartline.commands.render import plain, table
 
 
 def drawn(legacy: bool) -> list[str]:
@@ -29,3 +35,95 @@ def test_the_table_has_square_corners_and_the_same_bars_in_its_header_as_in_its_
 
 def test_a_console_that_is_legacy_and_one_that_is_not_draw_the_same_table():
     assert drawn(legacy=False) == drawn(legacy=True)
+
+
+BOX_CHARS = "┌┐└┘├┤┬┴┼│─"
+START = "2024-01-12 15:56:16"
+RATIO = "3019.000 (0.80)"
+TOOLS = "synthetic-tools 70% +1"
+LONG_WORD = "/home/synthetic/synthetic-web/src/billing/a_file_name_longer_than_the_window.py"
+WORDS = "hackatime credited the timeout instead of the longer gap, wakatime credited the whole gap"
+
+
+def draw(result, width):
+    out = io.StringIO()
+    Console(file=out, width=width, legacy_windows=False, color_system=None).print(result)
+    return out.getvalue()
+
+
+def words(drawn_):
+    """What a drawing says: its box taken away, its line breaks and runs of spaces made one."""
+    return " ".join(drawn_.translate(str.maketrans(BOX_CHARS, " " * len(BOX_CHARS))).split())
+
+
+def sessions_table():
+    result = table("subject demo", "#", "start (UTC)", "hackatime s (ratio)", "project")
+    result.add_row("30", START, RATIO, TOOLS)
+    result.add_row("29", "2024-01-12 13:37:43", "5506.000 (0.74)", "synthetic-tools 86% +1")
+    return result
+
+
+def test_a_table_that_fits_is_drawn_as_rich_draws_it():
+    ours = sessions_table()
+    theirs = Table(title="subject demo", title_justify="left", box=box.SQUARE)
+    for column in ours.columns:
+        theirs.add_column(column.header)
+    for row in zip(*(column.cells for column in ours.columns), strict=True):
+        theirs.add_row(*row)
+    assert draw(ours, 120) == draw(theirs, 120)
+    assert draw(ours, 120).count("┌") == 1
+
+
+def test_a_table_that_only_wraps_at_spaces_stays_a_table():
+    result = table(None, "what happened")
+    result.add_row(WORDS)
+    drawn_ = draw(result, 40)
+    assert drawn_.count("┌") == 1
+    assert words(drawn_) == f"what happened {WORDS}"
+
+
+def test_a_table_that_would_cut_a_cell_is_one_block_per_row_with_every_cell_whole():
+    drawn_ = draw(sessions_table(), 50)
+    assert "…" not in drawn_
+    assert not set(BOX_CHARS) & set(drawn_)
+    blocks = drawn_.split("\n\n")
+    assert blocks[0].splitlines() == [
+        "subject demo",
+        "#                    30",
+        f"start (UTC)          {START}",
+        f"hackatime s (ratio)  {RATIO}",
+        f"project              {TOOLS}",
+    ]
+    assert "2024-01-12 13:37:43" in blocks[1]
+    assert "5506.000 (0.74)" in blocks[1]
+
+
+def test_a_block_has_no_space_at_the_end_of_a_line():
+    lines = draw(sessions_table(), 50).splitlines()
+    assert all(line == line.rstrip() for line in lines)
+
+
+def test_the_same_table_is_a_table_in_a_window_wide_enough():
+    assert draw(sessions_table(), 50).count("┌") == 0
+    assert draw(sessions_table(), 120).count("┌") == 1
+
+
+def test_a_value_longer_than_the_window_is_folded_and_not_cut():
+    result = table(None, "entity", "time")
+    result.add_row(plain(LONG_WORD), "1")
+    drawn_ = draw(result, 40)
+    assert "…" not in drawn_
+    folded = "".join(line[len("entity  ") :] for line in drawn_.splitlines() if line)
+    assert LONG_WORD in folded.replace("time  1", "")
+
+
+def test_a_cell_that_holds_brackets_is_shown_as_it_is_in_a_block():
+    result = table(None, "file", "other column that is wide")
+    result.add_row(plain("[x] notes.md"), "a value that is long enough to cut the table")
+    drawn_ = draw(result, 30)
+    assert "…" not in drawn_
+    assert "[x] notes.md" in drawn_
+
+
+def test_a_table_without_rows_is_a_table():
+    assert draw(table(None, "a", "b"), 3).count("┌") == 1

@@ -28,9 +28,11 @@ $ heartline sessions --subject demo --limit 3
 $ heartline gaps --subject demo --top 3
 ```
 
-The tables are wide: the output on these pages was captured at 130 columns, and in a narrower terminal
-a column is cut short with `…`. Widen the window, or add `--json` to any command that prints a report to
-get the whole thing as JSON.
+The tables are wide: the output on these pages was captured at 130 columns. heartline never cuts a
+value to fit the window: a table that would not fit is printed as a block for each row, each line
+a column's name and the whole value (`sessions` and `inspect head` do so at 130 columns), and a long
+text wraps at its spaces. A window of about 160 columns shows them as tables; or add `--json` to any
+command that prints a report to get the whole thing as JSON.
 
 Every command in this guide is run by a test against generated data, and where a page shows output,
 the test checks that it is what the command prints. The one exception is the pages' `bash` blocks
