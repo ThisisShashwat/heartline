@@ -160,7 +160,9 @@ class TestFormat:
     ):
         path = tmp_path / "what.json"
         path.write_text('{"heartbeats": [{"time": 1700000000.5}]}', encoding="utf-8")
-        with pytest.raises(UnknownFormat, match=r"cannot tell the format of what\.json.*hackatime"):
+        with pytest.raises(
+            UnknownFormat, match=r"cannot tell the format, pass --format.*hackatime"
+        ):
             import_file(con, path, "me")
         assert count(con, "imports") == 0
 

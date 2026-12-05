@@ -111,7 +111,7 @@ def test_an_error_of_import_is_one_line_in_a_window_of_40_columns(db, tmp_path):
     result = TINY.invoke(app, ["import", str(unreadable), "--subject", "x", "--db", str(db)])
     assert result.exit_code == 1
     assert result.stderr == (
-        f"error: notes.txt: cannot tell the format of notes.txt, pass one of: {FORMATS}\n"
+        f"error: notes.txt: cannot tell the format, pass --format with one of: {FORMATS}\n"
     )
 
 

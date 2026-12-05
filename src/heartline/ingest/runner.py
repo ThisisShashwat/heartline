@@ -146,7 +146,7 @@ def _detect(path: Path) -> str:
         found = detect_format(stream)
     if found is None:
         raise UnknownFormat(
-            f"cannot tell the format of {path.name}, pass one of: {', '.join(sorted(READERS))}"
+            f"cannot tell the format, pass --format with one of: {', '.join(sorted(READERS))}"
         )
     return found
 

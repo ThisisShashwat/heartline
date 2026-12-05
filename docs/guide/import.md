@@ -22,8 +22,8 @@ $ heartline import demo.json --subject demo
 ```
 
 The table says how many rows were read, inserted, skipped as duplicates and rejected, and the span of
-time they cover. Importing the same file again inserts nothing: a heartbeat the database has already
-seen is a duplicate, not an error.
+time the inserted ones cover. Importing the same file again inserts nothing: a heartbeat the database
+has already seen is a duplicate, not an error, and the span is `-` because no row was inserted.
 
 ## Look at what is stored
 

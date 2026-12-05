@@ -74,6 +74,7 @@ def test_the_same_file_twice_reports_duplicates(db):
     run_import(db, CLI)
     cells = rows_of(run_import(db, CLI).output, CLI.name)
     assert cells[3:6] == ["0", "5", "5"]
+    assert cells[6:] == ["-"]  # nothing was inserted, so there is no span of inserted rows
 
 
 def test_several_files_in_one_call_each_get_a_row(db):
@@ -184,7 +185,10 @@ class TestUserErrors:
         path.write_text('{"heartbeats": []}', encoding="utf-8")
         result = run_import(db, path)
         assert result.exit_code == 1
-        assert "cannot tell the format of what.json" in result.output
+        assert (
+            "error: what.json: cannot tell the format, pass --format with one of" in result.output
+        )
+        assert result.output.count("what.json") == 1  # the command names the file, the message not
 
     def test_a_truncated_file_is_a_message_and_the_other_files_still_import(self, db, tmp_path):
         cut = tmp_path / "cut.json"

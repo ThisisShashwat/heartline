@@ -129,7 +129,7 @@ def _show_summaries(outcomes: list[Outcome]) -> None:
                 str(summary.inserted),
                 str(summary.duplicate),
                 str(summary.rejected),
-                span(*summary.time_range) if summary.time_range else "",
+                span(*summary.time_range) if summary.time_range else "-",
             )
         console().print(listing)
 
