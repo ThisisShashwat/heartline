@@ -98,6 +98,20 @@ item. The tests above hold them.
    name once), a nesting too deep for the JSON decoder is a `ValueError` and so are cells that are
    not numbers, each naming the file.
 
+## Names are shown as text
+
+A name from the data (a project, a file, a language, a machine) reaches a person's terminal in a
+table and a page or a Markdown file in the report, and a terminal obeys the control characters in
+it: a project called `\x1b[2J` cleared the screen of whoever read the table, and one with `\x1b[5A`
+could write over the rows above it, in a tool whose job is to show somebody else's hours to a reviewer
+(found by importing such names; `--json` was always safe, JSON escapes them). Every name is
+now shown with each control character, a tab included, as its escape (`\x1b`, `\t`) in the tables of
+the commands (`plain()` in `commands/render.py`) and in the report's two renderings (`text()` in
+`report/format.py`), and `tests/commands/test_control_characters.py` runs seven commands and both
+report files over such names. **Not covered:** a character that reorders or hides text without being a
+control (a right-to-left override, a zero-width space) is shown as it is, and a name in a place that
+does not go through those two functions would not be escaped: the test is the guard for a new command.
+
 ## Known limits
 
 - **ijson refuses an integer beyond plus or minus 2^63 - 1** ("integer overflow"), a lower limit of

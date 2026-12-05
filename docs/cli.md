@@ -150,6 +150,10 @@ A table is drawn at the width of the window: 80 columns when the output goes to 
 
 Output that goes to a pipe or a file is written in the machine's encoding, and on Windows that is the ANSI code page (cp1252 in the United States and western Europe), which has no byte for a project called `🚀 launch` or a file in a folder named in Japanese. heartline prints `\U0001f680` for a character the encoding cannot hold and everything else as it is, so such a name is never a crash halfway through a table (`UserErrorGroup.main` in `commands/group.py`, `tests/commands/test_output_encoding.py`). A table is laid out before the escape, so its columns can be out of line on a row where a name was escaped. The files that `report` writes are UTF-8 whatever the console is, and `--json` is ASCII; to print the names themselves, set `PYTHONUTF8=1` (or `PYTHONIOENCODING=utf-8`) before the command.
 
+## Names with control characters
+
+A name from the data is shown as text and never as instructions to the terminal: a project called `\x1b[2J` would clear the screen of whoever reads the table, so each control character of a name (the C0 and C1 ranges and DEL, a tab included) is printed as its escape, `\x1b` or `\t`, and a line break is kept ([robustness.md](robustness.md), "Names are shown as text"). The report's Markdown and HTML files do the same, and `--json` escapes them as JSON does. Every name a command prints goes through `plain()` in `commands/render.py`; `tests/commands/test_control_characters.py` fails when a command prints one raw.
+
 ## Errors and exit status
 
 | status | meaning |

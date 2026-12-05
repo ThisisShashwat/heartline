@@ -55,6 +55,11 @@ checklist and says what is still undecided.
 
 ### Fixed
 
+- **A name with control characters cannot drive the terminal of the person who reads it.** A project,
+  file or language called `\x1b[2J` cleared the screen of whoever ran `breakdown`, `sessions`, `gaps`,
+  `inspect head` or `flags` on the data, and the Markdown and HTML reports held the raw character. Each
+  control character of a name is now shown as its escape (`\x1b`, `\t`; a tab also made Rich drop the
+  text after it). `--json` was never affected (`docs/cli.md`, "Names with control characters").
 - **A project, file or subject name that the output's encoding cannot hold is not a crash.** On
   Windows, a command whose output went to a pipe or a file (`heartline breakdown > out.txt`) wrote in
   the ANSI code page, and a project called `🚀 launch` stopped it halfway through a table with `error:
