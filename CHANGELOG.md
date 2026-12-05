@@ -37,7 +37,8 @@ checklist and says what is still undecided.
   computer's user name and host name among "names", and a Mac's host name has two forms, so the same
   data printed a different number there. It now counts the stored names and says that this computer's
   own are looked for as well: `22 strings against 217 stored names, this computer's user and host names
-  and 9 patterns`.
+  and 9 patterns`. `heartline privacy scan` says the same on a clean file (`--json`'s `literals` still
+  counts every name looked for).
 
 ## [1.0.0] - 2026-12-01
 

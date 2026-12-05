@@ -182,10 +182,17 @@ def scan_as_dict(file: Path, result: Scan) -> dict:
     return {"file": file, "clean": result.clean, **counts, "hits": hits}
 
 
+def _names_looked_for(result: Scan, note: str | None) -> str:
+    """The stored names counted, and this computer's said in words: how many it has depends on the
+    machine (`report --all` does the same). A note means no database, so no stored name."""
+    computer = "this computer's user and host names"
+    return computer if note is not None else f"{result.stored} stored names, {computer}"
+
+
 def print_scan(result: Scan, note: str | None) -> None:
     if result.clean:
         typer.echo(
-            f"clean: checked {result.values} values against {result.needles} names "
+            f"clean: checked {result.values} values against {_names_looked_for(result, note)} "
             f"and {result.patterns} patterns"
         )
     else:

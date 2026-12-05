@@ -13,6 +13,7 @@ from typer.testing import CliRunner
 
 from factories import heartbeat
 from heartline.cli import app
+from heartline.privacy import scan as scanner
 from heartline.store.connect import connect
 from heartline.store.imports import create_import
 from heartline.store.insert import insert_batch
@@ -99,6 +100,30 @@ class TestScan:
         assert result.exit_code == 0, result.output
         assert "clean:" in result.output
         assert "stored names were not checked" in result.output
+
+    def test_the_clean_line_is_the_same_whatever_this_computers_names_are(
+        self, workspace, tmp_path, monkeypatch
+    ):
+        """A Mac's host name has two forms and a short user name is not looked for: the line counts
+        the stored names and says that the computer's were looked for, so it is the same on both."""
+        out = tmp_path / "out.parquet"
+        assert invoke("export", str(out), "--db", str(workspace)).exit_code == 0
+        lines = []
+        for user, host in [("tester", "testbox"), ("me", "Mac-1234.local")]:
+            monkeypatch.setattr(scanner.getpass, "getuser", lambda user=user: user)
+            monkeypatch.setattr(scanner.socket, "gethostname", lambda host=host: host)
+            result = invoke("scan", str(out), "--db", str(workspace))
+            assert result.exit_code == 0, result.output
+            lines.append(result.output)
+        assert lines[0] == lines[1]
+        assert "stored names, this computer's user and host names and 9 patterns" in lines[0]
+
+    def test_without_a_database_the_clean_line_names_only_this_computer(self, tmp_path):
+        path = tmp_path / "foreign.json"
+        path.write_text(json.dumps([{"editor": "vscode"}]), encoding="utf-8")
+        result = invoke("scan", str(path), "--db", str(tmp_path / "none.duckdb"))
+        assert "against this computer's user and host names and 9 patterns" in result.output
+        assert "stored names," not in result.output
 
     def test_a_name_that_is_not_parquet_or_json(self, tmp_path):
         path = tmp_path / "x.csv"
