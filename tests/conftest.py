@@ -40,7 +40,13 @@ tempfile.tempdir = None  # drop a cached value so that gettempdir reads the vari
 # 028 (the suite took 28 to 54 minutes, and the properties were a large part of it). `ci` is what CI
 # and the release checklist run (docs/releasing.md): 200 examples, derandomised, twice the old
 # default. A property that names its own count (tests/budget.py) keeps it under `ci`.
-settings.register_profile("default", max_examples=20, deadline=None)
+#
+# `derandomize=False` is stated and not inherited: Hypothesis derandomises (and drops its example
+# database) for the built-in profile whenever it sees a CI environment (`CI` or `GITHUB_ACTIONS` is
+# set), and a profile registered without a parent takes that setting from the one running. So on
+# GitHub's runners "default" came out derandomised, and so did a developer's with `CI=1` set. The
+# everyday profile looks for new examples each run, and CI says `HYPOTHESIS_PROFILE: ci` instead.
+settings.register_profile("default", max_examples=20, deadline=None, derandomize=False)
 settings.register_profile("ci", max_examples=200, derandomize=True, deadline=None)
 settings.load_profile(os.environ.get("HYPOTHESIS_PROFILE", "default"))
 
