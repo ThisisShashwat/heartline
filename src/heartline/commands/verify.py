@@ -14,6 +14,14 @@ LARGER = {True: "heartline", False: "the server"}
 SERVER_TOTAL = {True: "server total_duration_seconds", False: "server total_seconds"}
 
 
+def _refuse_db(value: Path | None) -> None:
+    """`--db` is the option of every other command, so it is the first one tried here: say that
+    this command reads a file and opens no database, where Click would say `No such option`. It is
+    not named `db` in the signature, so that docs/cli.md's table of who takes `--db` stays true."""
+    if value is not None:
+        raise typer.BadParameter("verify reads the FILE it is given and opens no database")
+
+
 def verify(
     source: Annotated[
         Path,
@@ -29,6 +37,7 @@ def verify(
         typer.Option(help="Timeout in seconds to try. The engine's own when left out."),
     ] = None,
     as_json: Annotated[bool, typer.Option("--json", help="Print JSON.")] = False,
+    no_db: Annotated[Path | None, typer.Option("--db", hidden=True, callback=_refuse_db)] = None,
 ) -> None:
     """Does heartline reach the server's own total for the file? Exit status 1 if not.
 

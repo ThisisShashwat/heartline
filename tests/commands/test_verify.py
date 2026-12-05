@@ -122,6 +122,16 @@ def test_a_missing_file_is_a_usage_error(tmp_path):
     assert verify(tmp_path / "missing.json").exit_code == 2
 
 
+def test_db_is_a_usage_error_that_says_verify_opens_no_database(tmp_path):
+    result = verify(write_listing(tmp_path, 190), "--db", tmp_path / "demo.duckdb")
+    assert result.exit_code == 2
+    words = " ".join(result.output.replace("│", " ").split())
+    assert "'--db'" in words
+    assert "verify reads the FILE it is given and opens no database" in words
+    assert "No such option" not in words
+    assert "--db" not in runner.invoke(app, ["verify", "--help"]).output
+
+
 def test_nothing_is_written_next_to_the_listing(tmp_path):
     path = write_listing(tmp_path, 190)
     verify(path)

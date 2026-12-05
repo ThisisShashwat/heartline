@@ -31,6 +31,8 @@ checklist and says what is still undecided.
   space where it broke, and a table's title was padded to the table's width.
 - **`heartline breakdown` without `--by` splits by project**; it was a usage error (exit status 2).
   `--by` still takes `language`, `category`, `editor`, `operating_system` and `machine`.
+- **`heartline verify FILE --db X` says what `verify` reads.** It was Click's `No such option: --db`;
+  it is now a usage error, `verify reads the FILE it is given and opens no database` (exit status 2).
 - **The leak scan line of `report --all --redact` is the same on every machine.** It counted this
   computer's user name and host name among "names", and a Mac's host name has two forms, so the same
   data printed a different number there. It now counts the stored names and says that this computer's
