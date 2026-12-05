@@ -17,6 +17,18 @@ checklist and says what is still undecided.
   the end of a line. `gaps` and `sessions` broke theirs in the middle of a sentence at 80 columns.
 - **An error or a warning of `import`, `verify` and `runs` is one line**, as `docs/cli.md` says of
   errors. `import` wrapped them at the window and left a space at the end of the first line.
+- **`heartline --help` lists the commands in boxes**, the way in first: *Start here* (`synth`,
+  `import`), *Read the hours*, *Report, serve and compare*, *Data, privacy and schemas* and *AI agents
+  and detection*. It was one box of 23 commands with `days` first and `import` the eighth.
+- **A time is never split at its space.** At 80 columns the time range in the table `import` prints
+  was five lines in a cell (`2024-01-01`, `08:36:33Z`, `to`, ...); a table that cannot hold a time
+  whole is now printed as blocks, with the range on one line.
+- **`heartline serve` without a built dashboard names both steps**: `npm --prefix web ci`, then
+  `npm --prefix web run build` (the second alone fails on a fresh checkout).
+- **`heartline flags` says how many flags have evidence** in its heading (`14 flags checked, none with
+  evidence`), and `1 flag checked` where it read `1 flags checked`.
+- **No line of a command's output ends in a space**, at any width: a heading that wrapped kept the
+  space where it broke, and a table's title was padded to the table's width.
 
 ## [1.0.0] - 2026-12-01
 
