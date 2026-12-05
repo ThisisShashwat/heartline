@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from typer.testing import CliRunner
 
 from heartline.cli import app
-from heartline.commands.serve import is_loopback
+from heartline.commands.serve import BUILD_STEPS, is_loopback
 
 DAY = Path(__file__).parents[2] / "docs" / "examples" / "synthetic-day.json"
 
@@ -111,8 +111,20 @@ class TestTheDashboard:
         result = runner.invoke(app, ["serve", "--db", str(db)])
         assert result.exit_code == 0, result.output
         assert "note: the dashboard is not built here" in result.stderr
-        assert "npm --prefix web run build" in result.stderr
         assert len(uvicorn_run) == 1
+
+    def test_the_note_names_both_steps_in_the_order_the_readme_gives_them(
+        self, db, uvicorn_run, monkeypatch, tmp_path
+    ):
+        """`npm --prefix web run build` alone fails on a fresh checkout: there is no `tsc` until
+        `npm ci` has installed the packages."""
+        monkeypatch.setattr("heartline.commands.serve.BUNDLED", tmp_path / "not-built")
+        note = runner.invoke(app, ["serve", "--db", str(db)]).stderr
+        readme = (Path(__file__).parents[2] / "README.md").read_text(encoding="utf-8")
+        assert [step in note for step in BUILD_STEPS] == [True, True]
+        assert note.index(BUILD_STEPS[0]) < note.index(BUILD_STEPS[1])
+        assert all(f"`{step}`" in readme for step in BUILD_STEPS)
+        assert readme.index(BUILD_STEPS[0]) < readme.index(BUILD_STEPS[1])
 
 
 class TestWhatItRefuses:

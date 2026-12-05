@@ -13,6 +13,10 @@ from heartline.web.frontend import BUNDLED, has_frontend
 
 LOCAL_HOST = "127.0.0.1"
 
+# What a checkout runs, in this order, to get the dashboard (the README and the install guide say
+# the same): the second fails on a fresh checkout without the first.
+BUILD_STEPS = ("npm --prefix web ci", "npm --prefix web run build")
+
 
 def serve(
     host: Annotated[
@@ -44,7 +48,7 @@ def serve(
     if not has_frontend(BUNDLED):
         typer.echo(
             "note: the dashboard is not built here, so only the API is served. "
-            "Build it with `npm --prefix web run build`.",
+            f"From a checkout, build it once with `{BUILD_STEPS[0]}` and then `{BUILD_STEPS[1]}`.",
             err=True,
         )
     uvicorn.run(create_app(db), host=host, port=port, log_level="warning")
