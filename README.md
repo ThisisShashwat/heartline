@@ -98,8 +98,10 @@ npm --prefix web test
 uv run sphinx-build -W --keep-going -b html docs site
 ```
 
-The last command builds the documentation site into `site/` (open `site/index.html`). It fails on any
-warning, including a broken link. [docs/releasing.md](docs/releasing.md) is the release checklist.
+The whole suite runs in parallel and takes 15 to 25 minutes (more on a machine with few cores), so
+while you work run the part you changed, such as `uv run pytest tests/commands`. The last command
+builds the documentation site into `site/` (open `site/index.html`). It fails on any warning, including
+a broken link. [docs/releasing.md](docs/releasing.md) is the release checklist.
 
 ## Built with Claude Code
 
