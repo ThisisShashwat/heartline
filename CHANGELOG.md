@@ -36,6 +36,9 @@ checklist and says what is still undecided.
   line first: `warning: the 2 subjects have 39725 heartbeats (...) and none is in the window since ...`
   when no subject has a heartbeat in it, and `warning: 1 of 2 subjects has no heartbeat in the window
   since ...: human.` (five names at most) when only some have none. The output is as before.
+- **`--timeout 0` says `the timeout must be a positive number of seconds, got 0.0`.** It named the
+  internal field, `error: timeout_s must be a positive number`, where `--threshold` already said
+  `the session threshold must be ...`.
 - **A database that cannot be opened says why and what to do.** A path in a folder that does not
   exist is `its folder does not exist, create it first` (it printed the path twice and DuckDB's
   `IO Error`), and a file that another process holds (`import` while `serve` runs on it) adds that

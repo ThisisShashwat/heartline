@@ -47,7 +47,9 @@ class EngineParams:
 
     def __post_init__(self):
         if self.timeout_s is not None and not (0 < self.timeout_s < math.inf):
-            raise ValueError(f"timeout_s must be a positive number, got {self.timeout_s!r}")
+            raise ValueError(
+                f"the timeout must be a positive number of seconds, got {self.timeout_s!r}"
+            )
         unknown = [column for column in self.group_by if column not in (*GROUPABLE, DAY)]
         if unknown or len(set(self.group_by)) != len(self.group_by):
             available = ", ".join((*GROUPABLE, DAY))

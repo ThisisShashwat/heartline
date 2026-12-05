@@ -25,7 +25,7 @@ def test_params_are_immutable():
 
 @pytest.mark.parametrize("bad", [0, -1, -0.5, math.nan, math.inf])
 def test_a_timeout_must_be_a_positive_number(bad):
-    with pytest.raises(ValueError, match="timeout_s"):
+    with pytest.raises(ValueError, match="the timeout must be a positive number of seconds"):
         EngineParams(timeout_s=bad)
 
 

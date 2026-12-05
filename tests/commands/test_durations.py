@@ -324,7 +324,7 @@ class TestCompare:
     def test_a_timeout_that_is_not_positive(self, db):
         result = compared(db, "hackatime", "wakatime", "--timeout", "-5")
         assert result.exit_code == 1
-        assert "timeout_s must be a positive number" in result.output
+        assert "error: the timeout must be a positive number of seconds, got -5.0" in result.output
 
     def test_several_subjects_need_a_choice(self, tmp_path):
         path = tmp_path / "two.duckdb"
@@ -487,7 +487,7 @@ class TestErrors:
     def test_a_timeout_that_is_not_positive(self, db):
         result = durations(db, "--timeout", "0")
         assert result.exit_code == 1
-        assert "timeout_s must be a positive number" in result.output
+        assert "error: the timeout must be a positive number of seconds, got 0.0" in result.output
 
     def test_a_group_column_that_does_not_exist(self, db):
         result = durations(db, "--group-by", "nope")
