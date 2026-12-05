@@ -120,6 +120,36 @@ def pytest_sessionstart(session):
         pytest.exit(f"`npm run build` failed:\n{failure}", returncode=3)
 
 
+@pytest.fixture(scope="session", autouse=True)
+def plain_terminal():
+    """Every CLI output a test reads is plain text at 80 columns, wherever the suite runs.
+
+    Typer turns colour on when `GITHUB_ACTIONS`, `FORCE_COLOR` or `PY_COLORS` is set (it reads them
+    once, when it is imported, into `typer.rich_utils.FORCE_TERMINAL`), and Rich takes its width
+    from `COLUMNS` or, failing that, from the terminal the tests were started in. The first made
+    ANSI codes of help text on GitHub's runners, the second made a table wrap differently on a wide
+    terminal. A test that needs another width says so in `CliRunner(env={"COLUMNS": ...})`, which
+    wins over this default. Session scoped, so the fixtures that import files see it too.
+    """
+    from typer import rich_utils
+
+    with pytest.MonkeyPatch.context() as patch:
+        for name in (
+            "FORCE_COLOR",
+            "GITHUB_ACTIONS",
+            "PY_COLORS",
+            "TTY_COMPATIBLE",
+            "TERMINAL_WIDTH",
+        ):
+            patch.delenv(name, raising=False)
+        patch.setenv("NO_COLOR", "1")
+        patch.setenv("TERM", "dumb")
+        patch.setenv("COLUMNS", "80")
+        patch.setattr(rich_utils, "FORCE_TERMINAL", None)
+        patch.setattr(rich_utils, "MAX_WIDTH", None)
+        yield
+
+
 LOOPBACK = ("127.0.0.1", "::1", "localhost")
 
 

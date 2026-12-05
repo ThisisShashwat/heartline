@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 import typer
 from pydantic import BaseModel
 from pydantic_core import to_jsonable_python
+from rich import box
 from rich.console import Console
 from rich.table import Table
 from rich.text import Text
@@ -37,7 +38,10 @@ def plain(value: object) -> Text:
 
 
 def table(title: str | None, *columns: str) -> Table:
-    result = Table(title=title, title_justify="left")
+    """A table with square corners on every platform. Rich's default heavy-headed box is swapped for
+    a square one on a legacy Windows console, so without `box.SQUARE` the same command drew
+    different lines on Windows and on Linux or macOS, and the documentation showed only one."""
+    result = Table(title=title, title_justify="left", box=box.SQUARE)
     for name in columns:
         result.add_column(name)
     return result
