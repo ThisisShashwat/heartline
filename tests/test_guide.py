@@ -223,6 +223,28 @@ def test_the_command_runs_and_prints_what_the_page_shows(item, workdirs, monkeyp
         assert result.output.rstrip() == item.shown.rstrip()
 
 
+# The commands that read and print, which run once more at 80 columns, the window of a macOS or a
+# Linux terminal and of a pipe, where a table has to give way to what it holds. The others write a
+# file or change the database and run once, above.
+PRINTS = {"sessions", "gaps", "breakdown", "days", "durations", "flags", "inspect", "cohort"}
+narrow = CliRunner(env={"COLUMNS": "80"})
+
+
+def prints(item: Item) -> bool:
+    words = item.command.split()
+    return item.kind == "heartline" and words[1] in PRINTS and "--out" not in words
+
+
+@pytest.mark.parametrize("item", [i for i in ITEMS if prints(i)], ids=lambda i: i.id)
+def test_no_command_cuts_a_value_at_80_columns(item, workdirs, monkeypatch):
+    """The ellipsis that Rich ends a cut cell with is nowhere in the output (T128, T131). The
+    guide's data has no `…` of its own, so one in the output is a cell that was cut."""
+    monkeypatch.chdir(workdirs(item.document))
+    result = narrow.invoke(app, shlex.split(item.command.removeprefix("heartline ")))
+    assert result.exit_code == STATUS.get(item.command, 0), result.output
+    assert "…" not in result.output
+
+
 @pytest.mark.parametrize("item", [i for i in ITEMS if i.kind == "curl"], ids=lambda i: i.id)
 def test_the_request_is_answered_by_the_api(item, workdirs, monkeypatch):
     monkeypatch.chdir(workdirs(item.document))
