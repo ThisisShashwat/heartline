@@ -11,7 +11,7 @@ On the `demo` subject from [Import data](import.md), the person who codes in the
 
 ```text
 $ heartline flags --subject demo --flag metronomic_cadence --flag ai_coding_only_time
-subject demo, 2 flags checked
+subject demo, 2 flags checked, none with evidence
 Flags are evidence for a human reviewer, not verdicts.
 ┌─────────────────────┬──────────┬──────────────────────────────────────────────────────────────────────────────────────────────┐
 │ flag                │ evidence │ what the evidence shows                                                                      │
@@ -34,7 +34,7 @@ $ heartline import auto.json --subject bot
 
 ```text
 $ heartline flags --subject bot --flag ai_coding_only_time
-subject bot, 1 flags checked
+subject bot, 1 flag checked, 1 with evidence
 Flags are evidence for a human reviewer, not verdicts.
 ┌─────────────────────┬──────────┬──────────────────────────────────────────────────────────────────────────────────────────────┐
 │ flag                │ evidence │ what the evidence shows                                                                      │

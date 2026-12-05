@@ -116,7 +116,7 @@ Six made-up heartbeats in the shape of a Hackatime export (`docs/examples/synthe
 
 ```text
 $ heartline flags --flag future_time --flag late_arrival --flag whole_second_times
-subject demo, 3 flags checked
+subject demo, 3 flags checked, 2 with evidence
 Flags are evidence for a human reviewer, not verdicts.
 ┌────────────────────┬──────────┬───────────────────────────────────────────────────────────────────────────────────────────────┐
 │ flag               │ evidence │ what the evidence shows                                                                       │

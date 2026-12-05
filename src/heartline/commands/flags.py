@@ -86,8 +86,19 @@ def flags(
         _print(report, tz)
 
 
+def _heading(report: FlagReport) -> str:
+    """How many flags were checked and how many of them have evidence: on a clean subject the
+    table is a column of zeros, and this says so before the reader has to scan it."""
+    checked = len(report.results)
+    found = sum(1 for result in report.results if result.count)
+    return (
+        f"subject {report.subject}, {checked} {'flag' if checked == 1 else 'flags'} checked, "
+        f"{found or 'none'} with evidence"
+    )
+
+
 def _print(report: FlagReport, tz: str) -> None:
-    console().print(plain(f"subject {report.subject}, {len(report.results)} flags checked"))
+    console().print(plain(_heading(report)))
     console().print(plain(NOT_A_VERDICT))
     summary = table(None, "flag", "evidence", "what the evidence shows")
     for result in report.results:

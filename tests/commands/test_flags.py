@@ -54,7 +54,7 @@ def test_the_summary_says_how_much_evidence_each_flag_has_and_that_it_is_not_a_v
     result = flags(db)
     assert result.exit_code == 0, result.output
     lines = result.output.splitlines()
-    assert lines[0] == f"subject me, {len(all_flags())} flags checked"
+    assert lines[0] == f"subject me, {len(all_flags())} flags checked, 2 with evidence"
     assert lines[1] == "Flags are evidence for a human reviewer, not verdicts."
     named = {"flag", *(flag.id for flag in all_flags())}
     summary = [row for row in table_rows(result.output) if row[0] in named]  # not wrapped lines
@@ -63,6 +63,16 @@ def test_the_summary_says_how_much_evidence_each_flag_has_and_that_it_is_not_a_v
         ["flag", "evidence"],
         *([flag.id, found.get(flag.id, "0")] for flag in all_flags()),
     ]
+
+
+def test_the_heading_says_how_many_flags_have_evidence(db):
+    """On a subject with none the table is a column of zeros, and a reader had to scan it."""
+    checked = flags(db, "--flag", "whole_second_times", "--flag", "sparse_prompts")
+    assert checked.output.splitlines()[0] == "subject me, 2 flags checked, none with evidence"
+    one = flags(db, "--flag", "future_time")
+    assert one.output.splitlines()[0] == "subject me, 1 flag checked, 1 with evidence"
+    both = flags(db, "--flag", "future_time", "--flag", "late_arrival", "--flag", "sparse_prompts")
+    assert both.output.splitlines()[0] == "subject me, 3 flags checked, 2 with evidence"
 
 
 def test_a_flag_with_evidence_shows_its_caveat_and_the_first_rows(db):
