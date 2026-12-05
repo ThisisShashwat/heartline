@@ -1,6 +1,5 @@
-# Not run yet: nothing here has executed on GitHub (the repository has no remote). tests/test_ci.py
-# checks that this file parses and follows the GitHub workflow schema, and that every command and
-# option it names exists. docs/releasing.md has the first-run checklist.
+# tests/test_ci.py checks that this file parses and follows the GitHub workflow schema, and that
+# every command and option it names exists. docs/releasing.md has the release checklist.
 name: CI
 
 on:
