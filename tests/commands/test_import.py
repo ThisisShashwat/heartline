@@ -121,7 +121,9 @@ class TestJson:
             "duplicate": 0,
             "rejected": 5,
             "time_range": [1_700_000_000.5, 1_700_000_140.5],
-            "warnings": [],
+            "warnings": [
+                "5 of 10 rows were rejected, see `heartline inspect rejects --import-id 1`"
+            ],
         }
         assert "Imported" not in result.output  # no table beside it
 
@@ -158,6 +160,28 @@ class TestJson:
         assert result.exit_code == 0
         assert unwrap(result.stdout, "files")[0]["warnings"] == ["the file holds no heartbeats"]
         assert "warning: empty.json: the file holds no heartbeats" in result.stderr
+
+
+class TestSomeRowsRejected:
+    """Half the rows of a real export may be refused; the table says how many but not where to
+    look, so the line after it does (it did only when every row was refused)."""
+
+    def test_it_is_a_warning_that_points_at_the_rejects_and_the_exit_status_is_0(self, db):
+        result = run_import(db, CLI)
+        assert result.exit_code == 0, result.output
+        assert result.stderr.strip() == (
+            "warning: heartbeats.json: 5 of 10 rows were rejected, "
+            "see `heartline inspect rejects --import-id 1`"
+        )
+
+    def test_the_json_has_it_in_warnings_and_stdout_stays_json(self, db):
+        result = run_import(db, CLI, "--json")
+        [warning] = unwrap(result.stdout, "files")[0]["warnings"]
+        assert warning.startswith("5 of 10 rows were rejected, see `heartline inspect rejects")
+
+    def test_a_file_with_no_rejected_row_has_none(self, db):
+        day = Path(__file__).parents[2] / "docs" / "examples" / "synthetic-day.json"
+        assert run_import(db, day).stderr == ""
 
 
 class TestUserErrors:

@@ -34,6 +34,9 @@ checklist and says what is still undecided.
   exist is `its folder does not exist, create it first` (it printed the path twice and DuckDB's
   `IO Error`), and a file that another process holds (`import` while `serve` runs on it) adds that
   another process has it open and that stopping it is the way out.
+- **`heartline import` says where the rejected rows are when only some are rejected**: a warning
+  line, `5 of 10 rows were rejected`, with the command that lists them (`heartline inspect rejects
+  --import-id N`). The pointer was printed only when every row of a file was refused.
 - **`heartline sessions` with no session to list says `no sessions`**, where it drew a table of
   headers cut to fit the window (`hear…`, `pro…`) over no row.
 - **`heartline import` is clearer about two things.** A second import of the same file shows `-` for

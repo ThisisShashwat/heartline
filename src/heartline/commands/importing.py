@@ -83,10 +83,14 @@ def _import_one(con, path: Path, subject: str, format, allow_overlap: bool, agen
             summary = import_file(con, path, subject, format, allow_overlap, agents)
     except IMPORT_ERRORS as error:
         return Outcome(path, None, reason(error))
+    hint = f"see `heartline inspect rejects --import-id {summary.import_id}`"
     if summary.rows_read and summary.rejected == summary.rows_read:
-        hint = f"see `heartline inspect rejects --import-id {summary.import_id}`"
         return Outcome(
             path, summary, f"every one of the {summary.rows_read} rows was rejected, {hint}"
+        )
+    if summary.rejected:
+        summary.warnings.append(
+            f"{summary.rejected} of {summary.rows_read} rows were rejected, {hint}"
         )
     return Outcome(path, summary, None)
 

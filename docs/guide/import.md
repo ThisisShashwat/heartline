@@ -131,6 +131,13 @@ and never silently dropped. It is stored with its position in the file and every
 $ heartline inspect rejects --db formats.duckdb
 ```
 
+When some rows are rejected, a warning line after the table says how many of the file's rows and which
+command lists them, with exit status 0 (`--json` has it in the file's `warnings`):
+
+```text
+warning: export.json: 5 of 10 rows were rejected, see `heartline inspect rejects --import-id 1`
+```
+
 An import where every row is rejected exits with a non-zero status, so a script notices a file of the
 wrong shape. A file with no rows at all imports as a line of zeros and a warning, `the file holds no
 heartbeats`, with exit status 0: the export may cover a range with nothing in it, or `--format` may
