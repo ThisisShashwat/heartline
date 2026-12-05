@@ -296,7 +296,9 @@ def _print_scores(report: ScoreReport, tz: str, limit: int | None) -> None:
     )
     console().print(plain(report.status))
     console().print(plain(report.note))
-    rows = table(None, "start", "heartbeats", f"P({report.positive})", "what moved it")
+    rows = table(
+        None, "start", "heartbeats", f"P({report.positive})", "what moved it", nowrap=("start",)
+    )
     for session in shown:
         moved = "\n".join(
             textwrap.wrap("; ".join(c.text for c in session.contributors), LINE_WIDTH)

@@ -30,7 +30,7 @@ def stats(
     if as_json:
         emit_json(outputs.InspectStats, queries.stats_dict(result))
         return
-    overview = table(None, "rows", "time range (UTC)")
+    overview = table(None, "rows", "time range (UTC)", nowrap=("time range (UTC)",))
     overview.add_row(str(result.rows), span(result.first, result.last))
     console().print(overview)
     for column, counts in result.counts.items():
@@ -58,7 +58,7 @@ def head(
             rows="rows",
         )
         return
-    listing = table(None, *queries.HEAD_COLUMNS)
+    listing = table(None, *queries.HEAD_COLUMNS, nowrap=("time",))
     for time, *rest in rows:
         listing.add_row(utc(time, milliseconds=True), *(plain(value) for value in rest))
     console().print(listing)

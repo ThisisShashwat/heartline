@@ -133,6 +133,41 @@ def test_a_value_with_an_ellipsis_of_its_own_is_not_taken_for_a_cut():
     assert "a…b" in drawn_
 
 
+def range_table(nowrap):
+    """The table `import` prints, a row of seven columns."""
+    names = ("file", "format", "read", "inserted", "duplicate", "rejected", "time range (UTC)")
+    result = table("Imported", *names, nowrap=nowrap)
+    result.add_row("demo.json", "synthetic", "1883", "1883", "0", "0", RANGE)
+    return result
+
+
+RANGE = "2024-01-01 08:36:33Z to 2024-01-12 16:58:57Z"
+
+
+def test_a_column_that_does_not_wrap_is_never_split_at_a_space():
+    """Without it the time range of `import` was five lines in a cell at 80 columns."""
+    narrow = draw(range_table(()), 80)
+    assert RANGE not in narrow
+    assert "…" not in narrow  # wrapped, which Rich does at a space, and not cut
+    kept = draw(range_table(("time range (UTC)",)), 80)
+    assert "┌" not in kept
+    assert f"time range (UTC)  {RANGE}" in kept.splitlines()
+
+
+def test_a_column_that_does_not_wrap_is_a_column_where_the_window_is_wide_enough():
+    assert draw(range_table(("time range (UTC)",)), 160) == draw(range_table(()), 160)
+    assert draw(range_table(("time range (UTC)",)), 160).count("┌") == 1
+
+
+def test_a_column_that_does_not_wrap_leaves_the_wrapping_to_the_ones_that_do():
+    result = table(None, "time", "detail", nowrap=("time",))
+    result.add_row("2024-01-12 15:56:16", "a detail that is a sentence and wraps at its spaces")
+    drawn_ = draw(result, 50)
+    assert drawn_.count("┌") == 1
+    assert "2024-01-12 15:56:16" in drawn_
+    assert "…" not in drawn_
+
+
 def test_a_cut_is_found_when_the_data_has_an_ellipsis_too():
     result = table(None, "note", "entity", "other column that is wide")
     result.add_row(plain("a…b"), plain(LONG_WORD), "a value that is long enough to cut the table")

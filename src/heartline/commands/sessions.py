@@ -83,7 +83,7 @@ def _print(
         plain(f"subject {report.subject}, a session ends after {gap} without a heartbeat")
     )
     names = [engine.name for engine in report.engines]
-    listing = table(None, "#", f"start ({tz})", "wall s", "heartbeats")
+    listing = table(None, "#", f"start ({tz})", "wall s", "heartbeats", nowrap=(f"start ({tz})",))
     for name in names:
         listing.add_column(f"{name} s (ratio)")
     for column in ("writes", "project", "language"):

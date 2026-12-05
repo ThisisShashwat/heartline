@@ -76,7 +76,7 @@ def _print(report: GapReport, tz: str) -> None:
         )
     console().print(histogram)
     console().print(plain(f"longest gaps, times in {tz}"))
-    longest = table(None, "#", "start", "end", "gap s")
+    longest = table(None, "#", "start", "end", "gap s", nowrap=("start", "end"))
     longest.add_column("project before")
     longest.add_column("project after")
     for rank, gap in enumerate(report.longest, 1):

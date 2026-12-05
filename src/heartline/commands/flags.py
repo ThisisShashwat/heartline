@@ -105,7 +105,7 @@ def _print_evidence(result: FlagResult, tz: str) -> None:
     console().print(plain(f"{flag.id}: {result.count} evidence {rows_word} ({settings})"))
     note(f"could also be: {flag.caveat}")
     if result.evidence:
-        rows = table(None, "time", "value", "detail")
+        rows = table(None, "time", "value", "detail", nowrap=("time",))
         for row in result.evidence:
             rows.add_row(plain(local(row.start_time, tz)), f"{row.value:g}", plain(row.detail))
         console().print(rows)

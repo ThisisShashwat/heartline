@@ -115,6 +115,20 @@ def test_an_error_of_import_is_one_line_in_a_window_of_40_columns(db, tmp_path):
     )
 
 
+RANGE = re.compile(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\dZ to \d{4}-\d\d-\d\d \d\d:\d\d:\d\dZ")
+
+
+def test_the_time_range_of_import_is_one_line_at_80_columns(tmp_path):
+    """It was a column of five lines (`2024-01-01`, `08:36:33Z`, `to`, ...) at 80 columns (T133)."""
+    export = tmp_path / "demo.json"
+    assert NARROW.invoke(app, ["synth", "--out", str(export), "--days", "3"]).exit_code == 0
+    db = str(tmp_path / "demo.duckdb")
+    result = NARROW.invoke(app, ["import", str(export), "--subject", "demo", "--db", db])
+    assert result.exit_code == 0, result.output
+    assert RANGE.search(result.output)
+    assert "time range (UTC)  2024-" in result.output  # the table gave way to a block
+
+
 def test_a_warning_of_import_is_one_line_in_a_window_of_40_columns(tmp_path):
     export = tmp_path / "short.json"
     export.write_text(

@@ -116,6 +116,7 @@ def _show_summaries(outcomes: list[Outcome]) -> None:
             "duplicate",
             "rejected",
             "time range (UTC)",
+            nowrap=("time range (UTC)",),
         )
         for path, summary, _ in done:
             listing.add_row(

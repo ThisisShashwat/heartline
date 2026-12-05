@@ -110,13 +110,17 @@ def _without_trailing_space(line: list[Segment]) -> list[Segment]:
     return line
 
 
-def table(title: str | None, *columns: str) -> Listing:
+def table(title: str | None, *columns: str, nowrap: tuple[str, ...] = ()) -> Listing:
     """A table with square corners on every platform. Rich's default heavy-headed box is swapped for
     a square one on a legacy Windows console, so without `box.SQUARE` the same command drew
-    different lines on Windows and on Linux or macOS, and the documentation showed only one."""
+    different lines on Windows and on Linux or macOS, and the documentation showed only one.
+
+    A column in `nowrap` is never wrapped at a space, so a time stays one piece (`2024-01-01` and
+    `08:36:33Z` on two lines read as two things): when the window is too narrow for it, the table
+    prints as blocks, as it does for a cell it would cut."""
     result = Listing(title=title, title_justify="left", box=box.SQUARE)
     for name in columns:
-        result.add_column(name)
+        result.add_column(name, no_wrap=name in nowrap)
     return result
 
 

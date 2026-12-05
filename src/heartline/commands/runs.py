@@ -178,7 +178,7 @@ def _print_validation(found: list[RunValidation], tz: str) -> None:
     headers += ["precision", "recall", "session same/other/none", "unattributed", "key holds"]
     for side in ("observed", "predicted"):
         headers += [f"{side} {name} s" for name in engines]
-    listing = table(None, *headers)
+    listing = table(None, *headers, nowrap=(f"start ({tz})",))
     for v in found:
         cells = [v.run.run_id, v.run.task or "", local(v.start, tz), *_matching_cells(v)]
         cells += [*_session_cells(v), *_credit_cells(v, engines)]
@@ -240,7 +240,7 @@ def _print(rows: list[RunRow], tz: str) -> None:
     headers = ["run", "task", "label", f"start ({tz})", f"end ({tz})", "status"]
     for kind in kinds:
         headers += [f"{kind} n", *(f"{kind} {name} s" for name in engines)]
-    listing = table(None, *headers)
+    listing = table(None, *headers, nowrap=(f"start ({tz})", f"end ({tz})"))
     for row in rows:
         cells = [
             row.run.run_id,
