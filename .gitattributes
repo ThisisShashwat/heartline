@@ -1,2 +1,6 @@
-* text=auto
-*.sh text eol=lf
+# Text files are LF in the repository and in every checkout, Windows included. Without `eol=lf`
+# git's autocrlf (on by default on GitHub's Windows runners) checks the sources out with CRLF, and
+# what is built or generated from them then differs from what the tests compare it with byte for
+# byte: the dashboard's page (Vite keeps the line endings of web/index.html), the schema files and
+# the OpenAPI file.
+* text=auto eol=lf

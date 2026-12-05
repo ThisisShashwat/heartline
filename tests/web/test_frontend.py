@@ -112,11 +112,11 @@ class TestTheWheel:
         with TestClient(create_app(db_file, frontend=unpacked)) as client:
             response = client.get("/")
             assert response.status_code == 200
-            assert response.text == (unpacked / "index.html").read_text()
+            assert response.content == (unpacked / "index.html").read_bytes()
             assert "<title>heartline</title>" in response.text
             for asset in assets_of(response.text):
                 assert client.get(f"/{asset}").status_code == 200
 
     def test_the_default_app_serves_the_bundled_build(self, built_frontend, db_file):
         with TestClient(create_app(db_file)) as client:
-            assert client.get("/").text == (built_frontend / "index.html").read_text()
+            assert client.get("/").content == (built_frontend / "index.html").read_bytes()
