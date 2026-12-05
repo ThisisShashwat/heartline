@@ -21,7 +21,10 @@ def days(
     tz: Annotated[str, typer.Option(help="Time zone of the days, such as Asia/Kolkata.")] = "UTC",
     exclude_browser_time: Annotated[
         bool,
-        typer.Option(help="Leave out browser editors (Chrome, Firefox, ...), as a leaderboard."),
+        typer.Option(
+            "--exclude-browser-time",
+            help="Leave out browser editors (Chrome, Firefox, ...), as a leaderboard.",
+        ),
     ] = False,
     as_of: Annotated[
         str | None,

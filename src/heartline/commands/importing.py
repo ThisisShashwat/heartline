@@ -33,7 +33,10 @@ def import_files(
     ] = None,
     allow_overlap: Annotated[
         bool,
-        typer.Option(help="Import even if rows of another format already cover the time range."),
+        typer.Option(
+            "--allow-overlap",
+            help="Import even if rows of another format already cover the time range.",
+        ),
     ] = False,
     user_agents: Annotated[
         Path | None,

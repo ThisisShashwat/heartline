@@ -79,3 +79,23 @@ def test_help_prints_the_boxes_in_that_order_with_the_way_in_before_the_reading_
         "import",
         "days",
     ]
+
+
+def test_no_option_has_a_negative_twin():
+    """`--flag/--no-flag` prints two names in the options box and the first one is cut at 80
+    columns (`--exclude-browse…`). A flag that is off by default is just `--flag`."""
+    found = []
+
+    def walk(command, words):
+        found.extend((*words, option.name) for option in command.params if option.secondary_opts)
+        for name, sub in getattr(command, "commands", {}).items():
+            walk(sub, (*words, name))
+
+    walk(get_command(app), ())
+    assert not found
+
+
+@pytest.mark.parametrize("words", helps())
+def test_no_option_or_default_is_cut_in_the_help_at_80_columns(words):
+    output = CliRunner(env={"COLUMNS": "80"}).invoke(app, [*words.split(), "--help"]).output
+    assert "…" not in output

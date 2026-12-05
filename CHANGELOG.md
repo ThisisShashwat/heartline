@@ -39,6 +39,11 @@ checklist and says what is still undecided.
   own are looked for as well: `22 strings against 217 stored names, this computer's user and host names
   and 9 patterns`. `heartline privacy scan` says the same on a clean file (`--json`'s `literals` still
   counts every name looked for).
+- **`heartline days --help` and `heartline import --help` print their options at 80 columns without
+  cutting a name.** `--exclude-browser-time` and `--allow-overlap` had a `--no-...` twin that
+  changed nothing (both are off unless given), and the second name made the options box so wide that
+  `days --help` printed `--exclude-browse…`. Both are plain flags now; a test fails a flag with a
+  twin and a help screen with a cut name.
 
 ### Fixed
 
