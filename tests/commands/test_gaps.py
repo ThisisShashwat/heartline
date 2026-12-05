@@ -75,6 +75,21 @@ def test_the_longest_gaps_and_the_engines(db):
     ]
 
 
+def test_one_heartbeat_has_no_gaps_and_no_table_of_the_longest(tmp_path):
+    source = tmp_path / "one.json"
+    source.write_text(json.dumps([{"time": 1_700_000_000.5, "entity": "/a.py"}]), encoding="utf-8")
+    path = tmp_path / "one.duckdb"
+    assert runner.invoke(app, ["import", str(source), "--db", str(path)]).exit_code == 0
+    result = gaps(path)
+    assert result.exit_code == 0, result.output
+    assert "0 gaps between heartbeats" in result.output
+    assert "longest gaps" not in result.output
+    assert ["#", "start", "end", "gap s", "project before", "project after"] not in table_rows(
+        result.output
+    )
+    assert json.loads(gaps(path, "--json").output)["longest"] == []
+
+
 def test_json(db):
     data = json.loads(gaps(db, "--top", "1", "--json").output)
     assert (data["subject"], data["gaps"]) == ("demo", 10)

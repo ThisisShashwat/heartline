@@ -50,6 +50,9 @@ checklist and says what is still undecided.
   warning is in `--json`'s `warnings`). The same line shows up when `--format` names a format that
   the file is not in, which also reads no row.
 
+- **`heartline gaps` on a subject with no gap prints no empty table.** One heartbeat made a
+  `longest gaps` heading over a header and no rows; the heading and the table are left out then.
+
 ### Fixed
 
 - **A project, file or subject name that the output's encoding cannot hold is not a crash.** On

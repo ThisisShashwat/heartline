@@ -75,6 +75,14 @@ def _print(report: GapReport, tz: str) -> None:
             plain(_range(bin_)), str(bin_.gaps), f"{bin_.share:.1%}", f"{bin_.seconds:.3f}"
         )
     console().print(histogram)
+    if report.longest:
+        _print_longest(report, tz)
+    console().print(_engines_table(report.engines))
+    for text in _NOTES:
+        note(text)
+
+
+def _print_longest(report: GapReport, tz: str) -> None:
     console().print(plain(f"longest gaps, times in {tz}"))
     longest = table(None, "#", "start", "end", "gap s", nowrap=("start", "end"))
     longest.add_column("project before")
@@ -89,9 +97,6 @@ def _print(report: GapReport, tz: str) -> None:
             plain(_project(gap.project_after)),
         )
     console().print(longest)
-    console().print(_engines_table(report.engines))
-    for text in _NOTES:
-        note(text)
 
 
 _NOTES = (
