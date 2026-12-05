@@ -25,5 +25,5 @@ def test_instant_reads_numbers_dates_and_times(text, seconds):
 
 @pytest.mark.parametrize("text", ["yesterday", "", "2023-13-45", "12:00"])
 def test_instant_refuses_anything_else(text):
-    with pytest.raises(typer.BadParameter, match="not epoch seconds"):
+    with pytest.raises(typer.BadParameter, match=r"not a date \(2024-01-05\).*or epoch seconds"):
         instant(text)
