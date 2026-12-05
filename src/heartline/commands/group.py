@@ -1,5 +1,7 @@
 """The root command group and the factory for every app: how errors and help text behave."""
 
+import sys
+
 import typer
 from typer.core import TyperGroup
 
@@ -12,6 +14,15 @@ class UserErrorGroup(TyperGroup):
 
     Anything else is a bug and keeps its traceback.
     """
+
+    def main(self, *args, **kwargs):
+        """Escapes what the output's encoding cannot hold. A pipe or a file on Windows is written in
+        the ANSI code page, which has no byte for a project called `🚀 launch`, and Python's strict
+        default made the first such cell an `error: 'charmap' codec ...` halfway through a table.
+        `\\U0001f680` says which character it was where a `?` would not."""
+        if hasattr(sys.stdout, "reconfigure"):
+            sys.stdout.reconfigure(errors="backslashreplace")
+        return super().main(*args, **kwargs)
 
     def invoke(self, ctx):
         try:
