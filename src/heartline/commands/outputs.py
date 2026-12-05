@@ -84,6 +84,7 @@ class _DatabaseInfo(Output):
     storage_version: str
     schema_version: int
     row_counts: dict[str, int]
+    subjects: list[str]  # every subject that has heartbeats, in name order
 
 
 class _Count(Output):

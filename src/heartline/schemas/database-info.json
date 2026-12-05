@@ -25,6 +25,13 @@
       "title": "Row Counts",
       "type": "object"
     },
+    "subjects": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Subjects",
+      "type": "array"
+    },
     "schema": {
       "const": "heartline.database-info/1",
       "title": "Schema",
@@ -37,7 +44,8 @@
     "duckdb_version",
     "storage_version",
     "schema_version",
-    "row_counts"
+    "row_counts",
+    "subjects"
   ],
   "title": "heartline.database-info/1",
   "type": "object"

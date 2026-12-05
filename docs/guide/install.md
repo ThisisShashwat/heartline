@@ -56,6 +56,7 @@ you pass `--db FILE` or set `HEARTLINE_DB`. `db init` makes it (running it again
 $ heartline db info
 ```
 
-It prints the DuckDB and schema versions and a row count per table. A fresh file has none.
+It prints the DuckDB and schema versions, a row count per table and the subjects (how many, and the
+names of the first ten): after several imports it is where to see what you have. A fresh file has none.
 
 Next: [import some data](import.md).

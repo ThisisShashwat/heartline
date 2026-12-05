@@ -3,6 +3,7 @@ from dataclasses import dataclass
 import duckdb
 
 from heartline.store.migrate import current_version
+from heartline.store.queries import subjects
 
 COUNTED_TABLES = ("heartbeats", "imports", "rejects")
 
@@ -13,6 +14,7 @@ class DatabaseInfo:
     storage_version: str
     schema_version: int
     row_counts: dict[str, int]
+    subjects: list[str]  # every subject that has heartbeats, in name order
 
 
 def database_info(con: duckdb.DuckDBPyConnection) -> DatabaseInfo:
@@ -21,6 +23,7 @@ def database_info(con: duckdb.DuckDBPyConnection) -> DatabaseInfo:
         storage_version=_storage_version(con),
         schema_version=current_version(con),
         row_counts={table: _row_count(con, table) for table in COUNTED_TABLES},
+        subjects=subjects(con),
     )
 
 

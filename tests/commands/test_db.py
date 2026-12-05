@@ -146,3 +146,44 @@ def test_info_sees_heartbeats_inserted_by_the_store(db):
             [beat.source_format, beat.time],
         )
     assert "heartbeats:      1" in run("info", "--db", str(db)).output
+
+
+def store_subjects(db, names):
+    """A database with one heartbeat for each of `names`."""
+    run("init", "--db", str(db))
+    beat = heartbeat()
+    with connect(db) as con:
+        for number, name in enumerate(names):
+            con.execute(
+                "INSERT INTO heartbeats (subject, import_id, dedupe_key, source_format, time) "
+                "VALUES (?, 1, ?, ?, ?)",
+                [name, f"k{number}", beat.source_format, beat.time],
+            )
+
+
+class TestSubjects:
+    def test_a_fresh_database_has_none(self, db):
+        run("init", "--db", str(db))
+        assert "subjects:        0\n" in run("info", "--db", str(db)).output
+        assert json.loads(run("info", "--json", "--db", str(db)).output)["subjects"] == []
+
+    def test_they_are_counted_and_named_in_name_order(self, db):
+        store_subjects(db, ["human", "auto"])
+        assert "subjects:        2: auto, human\n" in run("info", "--db", str(db)).output
+
+    def test_ten_are_named_and_the_rest_counted(self, db):
+        names = [f"s{number:02d}" for number in range(12)]
+        store_subjects(db, names)
+        shown = ", ".join(names[:10])
+        assert f"subjects:        12: {shown} and 2 more\n" in run("info", "--db", str(db)).output
+
+    def test_json_has_every_subject(self, db):
+        names = [f"s{number:02d}" for number in range(12)]
+        store_subjects(db, names)
+        assert json.loads(run("info", "--json", "--db", str(db)).output)["subjects"] == names
+
+    def test_a_name_with_a_control_character_is_shown_as_text(self, db):
+        store_subjects(db, ["\x1b[2J"])
+        output = run("info", "--db", str(db)).output
+        assert "\x1b" not in output
+        assert r"subjects:        1: \x1b[2J" in output

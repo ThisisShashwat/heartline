@@ -56,6 +56,9 @@ checklist and says what is still undecided.
 - **A `--since`, `--until` or `--as-of` that is not a time shows the forms it reads.** `05/01/2024`
   gave `is not epoch seconds, a date or an ISO 8601 time`, which does not say which date;
   it is now `is not a date (2024-01-05), an ISO 8601 time (2024-01-05T09:30) or epoch seconds`.
+- **`heartline db info` lists the subjects.** After several imports there was nowhere to ask which
+  subjects a database holds (`subjects: 2: auto, human`, ten names at most and then `and N more`);
+  `--json` has all of them under `subjects`, a new key (`heartline.database-info/1` keeps its major).
 - **A database that cannot be opened says why and what to do.** A path in a folder that does not
   exist is `its folder does not exist, create it first` (it printed the path twice and DuckDB's
   `IO Error`), and a file that another process holds (`import` while `serve` runs on it) adds that
