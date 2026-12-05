@@ -181,8 +181,14 @@ def index_page(
 
 def scan_summary(scans: Sequence[Scan]) -> str:
     """What the leak scans of redacted reports checked, in the line printed after the files: the
-    strings and the names are sums over the subjects, and every scan looks for the same patterns."""
+    strings and the stored names are sums over the subjects, and every scan looks for the same
+    patterns and for this computer's user and host names. Those are said in words and not counted:
+    how many there are depends on the machine (a Mac's host name has two forms), and the line is
+    the same for the same data wherever it runs."""
     values = sum(scan.values for scan in scans)
-    needles = sum(scan.needles for scan in scans)
+    stored = sum(scan.stored for scan in scans)
     patterns = max(scan.patterns for scan in scans)
-    return f"leak scan: clean, {values} strings against {needles} names and {patterns} patterns"
+    return (
+        f"leak scan: clean, {values} strings against {stored} stored names, "
+        f"this computer's user and host names and {patterns} patterns"
+    )

@@ -114,8 +114,12 @@ page opens with a notice that says not to forward it. To send it, with the salt 
 ```text
 $ heartline report --all --redact --shift-weeks 52 --out shared --db cohort.duckdb
 wrote 3 reports and the index to shared
-leak scan: clean, 22 strings against 223 names and 9 patterns
+leak scan: clean, 22 strings against 217 stored names, this computer's user and host names and 9 patterns
 ```
+
+The last line counts the strings checked and the stored names looked for, summed over the subjects. It
+does not count this computer's user name and host name, which every scan looks for as well: how many
+there are depends on the machine, and the line is the same for the same data wherever it runs.
 
 That one salt makes every pseudonym, so a subject has the same name in the index, in its own report and
 in an export made with that salt, and a project two subjects share is one pseudonym in both reports.

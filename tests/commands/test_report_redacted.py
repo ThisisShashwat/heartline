@@ -18,6 +18,7 @@ import pytest
 from typer.testing import CliRunner
 
 from heartline.cli import app
+from heartline.privacy import scan as scanner
 from heartline.privacy.salt import default_salt_file, read_salt, salt_id
 from heartline.store.connect import connect
 from heartline.store.imports import create_import
@@ -68,6 +69,24 @@ def test_it_says_what_its_own_scan_checked_after_the_files(db, tmp_path):
     lines = result.output.replace("\n", "").split("wrote ")
     assert "leak scan: clean, " in lines[-1]
     assert " strings against " in lines[-1]
+
+
+def test_the_scan_line_is_the_same_whatever_this_computers_names_are(db, tmp_path, monkeypatch):
+    """A Mac's host name has two forms (`Mac-1.local`, `Mac-1`) and a user name may be too short to
+    look for: the line says that this computer's names were looked for and counts the stored ones,
+    so that the guide's example is the output on every machine (it was not, on a GitHub macOS
+    runner)."""
+    lines = []
+    for user, host in [("tester", "testbox"), ("me", "Mac-1234.local")]:
+        monkeypatch.setattr(scanner.getpass, "getuser", lambda user=user: user)
+        monkeypatch.setattr(scanner.socket, "gethostname", lambda host=host: host)
+        folder = tmp_path / user
+        folder.mkdir()
+        result = report(db, "--redact", "--out", str(folder))
+        assert result.exit_code == 0, result.output
+        lines.append(result.output.replace("\n", "").split("leak scan: ")[-1])
+    assert lines[0] == lines[1]
+    assert "stored names, this computer's user and host names and 9 patterns" in lines[0]
 
 
 def test_someone_given_only_the_export_makes_the_same_report_less_its_notice(db, tmp_path):
