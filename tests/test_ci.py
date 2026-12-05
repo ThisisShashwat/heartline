@@ -51,7 +51,7 @@ def test_it_follows_the_github_workflow_schema():
 
 def test_the_jobs_are_the_ones_the_backlog_asks_for(workflow):
     assert set(workflow["jobs"]) == {
-        *("lint", "text-scan", "frontend", "test", "wheel", "oracle"),
+        *("lint", "text-scan", "frontend", "test", "newest-python", "wheel", "oracle"),
         *("detect", "schemas", "accessibility", "demo"),
     }
 
@@ -118,10 +118,35 @@ def test_the_lock_file_is_used_as_it_is_everywhere(workflow):
     assert all("--locked" in c for c in syncs)
 
 
-def test_the_python_it_uses_is_the_one_the_classifiers_claim(workflow):
-    wanted = workflow["env"]["UV_PYTHON"]
-    assert f"Programming Language :: Python :: {wanted}" in PYPROJECT["project"]["classifiers"]
-    assert PYPROJECT["project"]["requires-python"] == f">={wanted}"
+def pythons(workflow) -> set[str]:
+    """Every interpreter a job runs on: the workflow's, and the one a job sets for itself."""
+    own = {
+        job["env"]["UV_PYTHON"]
+        for job in workflow["jobs"].values()
+        if "UV_PYTHON" in job.get("env", {})
+    }
+    return {workflow["env"]["UV_PYTHON"], *own}
+
+
+def test_the_pythons_it_uses_are_the_ones_the_classifiers_claim(workflow):
+    claimed = {
+        classifier.rsplit(" :: ", 1)[1]
+        for classifier in PYPROJECT["project"]["classifiers"]
+        if re.fullmatch(r"Programming Language :: Python :: 3\.\d+", classifier)
+    }
+    assert pythons(workflow) == claimed
+    oldest = min(claimed, key=lambda version: int(version.split(".")[1]))
+    assert PYPROJECT["project"]["requires-python"] == f">={oldest}"
+
+
+def test_the_newest_python_is_the_one_a_stranger_gets(workflow):
+    """`uv tool install` takes the newest interpreter that `requires-python` allows, so the newest
+    one claimed has a job of its own that runs the whole suite."""
+    newest = max(pythons(workflow), key=lambda version: int(version.split(".")[1]))
+    (job,) = [
+        spec for spec in workflow["jobs"].values() if spec.get("env", {}).get("UV_PYTHON") == newest
+    ]
+    assert "uv run pytest" in [step.get("run") for step in job["steps"]]
 
 
 def test_the_frontend_lock_file_it_caches_on_exists(workflow):

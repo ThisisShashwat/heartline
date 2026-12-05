@@ -79,10 +79,11 @@ class TestTheMetadata:
         assert metadata.get_all("Classifier") == PYPROJECT["classifiers"]
 
     def test_the_classifiers_claim_only_what_is_tested(self):
-        # The suite runs on one interpreter family. Say each new one here when CI runs it.
-        versions = [c for c in PYPROJECT["classifiers"] if c.startswith("Programming Language")]
-        assert "Programming Language :: Python :: 3.12" in versions
-        assert not any(re.search(r":: 3\.(1[3-9]|[2-9]\d)$", c) for c in versions)
+        # An interpreter is claimed when a CI job runs the suite on it (tests/test_ci.py holds the
+        # jobs and the classifiers to each other). 3.13 has no job, so it is not claimed: say each
+        # new one here when CI runs it.
+        found = (re.search(r":: (3\.\d+)$", c) for c in PYPROJECT["classifiers"])
+        assert {match[1] for match in found if match} == {"3.12", "3.14"}
 
     def test_there_are_keywords(self, metadata):
         assert "hackatime" in metadata["Keywords"].split(",")

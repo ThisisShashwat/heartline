@@ -48,6 +48,11 @@ checklist and says what is still undecided.
   each group, so the rows can add up to more than the total; a negative loss read as a typing
   mistake. A split that loses time still says `The split lost 30s of 3m 30s`. (`lost_s` in the JSON is
   unchanged, negative when the rows add up to more.)
+- **The suite runs on Python 3.14 in CI as well as 3.12, and the package says so.** A `newest-python`
+  job runs the whole suite (the same lock file, Linux) because `uv tool install` and `uvx` take the
+  newest Python that `requires-python >=3.12` allows, which is what a stranger runs; the classifiers
+  now name 3.12 and 3.14 (3.13 has no job, so it is not claimed), and `tests/test_ci.py` fails when a
+  classifier has no job or a job's Python is not claimed.
 - **A database that cannot be opened says why and what to do.** A path in a folder that does not
   exist is `its folder does not exist, create it first` (it printed the path twice and DuckDB's
   `IO Error`), and a file that another process holds (`import` while `serve` runs on it) adds that

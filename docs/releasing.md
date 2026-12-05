@@ -33,8 +33,8 @@ These do not block the tag, but each is the maintainer's once the repository has
   placeholders: change them if the address differs (`grep -rn thisisshashwat .`). The repository has no
   remote yet, so the package has no project URLs and the CI workflow has never run. Once it has an
   address: add `[project.urls]` (source, issues, documentation, changelog), push, and **read the first
-  run of every CI job** (nine: `lint`, `frontend`, `test`, `wheel`, `oracle`, and since phase 2 `detect`,
-  `schemas`, `accessibility` and `demo`; `.github/workflows/ci.yml` was only parsed and checked against
+  run of every CI job** (`lint`, `text-scan`, `frontend`, `test`, `newest-python`, `wheel`, `oracle`,
+  `detect`, `schemas`, `accessibility` and `demo`; `.github/workflows/ci.yml` was only parsed and checked against
   GitHub's workflow schema, never executed; its action versions came from search results and should be
   checked against the actions' release pages). The `oracle` job also needs to pass once on
   `postgres:17`: it has only run on PostgreSQL 16.2, locally.
