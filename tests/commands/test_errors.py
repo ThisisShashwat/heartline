@@ -230,6 +230,17 @@ class TestACommandLineThatCannotBeRead:
         result = runner.invoke(app, ["sessions", "--since", "yesterday", "--db", str(db)])
         assert "--since" in result.output
 
+    def test_a_bad_date_shows_the_forms_that_are_read(self, db):
+        """`05/01/2024` is a day first or a month first, and heartline reads neither: the message
+        gives an example of each form it does read."""
+        result = runner.invoke(app, ["sessions", "--since", "05/01/2024", "--db", str(db)])
+        assert result.exit_code == 2
+        text = " ".join(result.output.replace("│", " ").split())
+        assert (
+            "'05/01/2024' is not a date (2024-01-05), an ISO 8601 time (2024-01-05T09:30)" in text
+        )
+        assert "or epoch seconds" in text
+
 
 class TestTheGroupThatCatchesThem:
     """`UserErrorGroup` on its own, with a command that raises what it is told to."""

@@ -125,7 +125,7 @@ def test_a_bad_as_of_names_the_option(db):
     result = days(db, "--as-of", "yesterday")
     assert result.exit_code == 2
     assert "--as-of" in result.output
-    assert "'yesterday' is not epoch seconds, a date or an ISO 8601 time" in result.output
+    assert "'yesterday' is not a date (2024-01-05)" in result.output
 
 
 def test_an_unknown_zone_is_refused_for_a_bare_as_of(db):

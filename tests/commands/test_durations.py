@@ -126,7 +126,7 @@ class TestWindow:
     def test_something_that_is_not_a_time_is_a_usage_error(self, db):
         result = durations(db, "--since", "yesterday")
         assert result.exit_code == 2
-        assert "not epoch seconds" in result.output
+        assert "or epoch seconds" in " ".join(result.output.replace("│", " ").split())
 
 
 class TestGroups:
@@ -415,7 +415,7 @@ class TestBoundsInTheZone:
         result = durations(kolkata_db, "--until", "tomorrow", "--tz", "Asia/Kolkata")
         assert result.exit_code == 2
         assert "--until" in result.output
-        assert "not epoch seconds" in result.output
+        assert "or epoch seconds" in " ".join(result.output.replace("│", " ").split())
 
 
 class TestWakapi:

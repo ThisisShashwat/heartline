@@ -53,6 +53,9 @@ checklist and says what is still undecided.
   newest Python that `requires-python >=3.12` allows, which is what a stranger runs; the classifiers
   now name 3.12 and 3.14 (3.13 has no job, so it is not claimed), and `tests/test_ci.py` fails when a
   classifier has no job or a job's Python is not claimed.
+- **A `--since`, `--until` or `--as-of` that is not a time shows the forms it reads.** `05/01/2024`
+  gave `is not epoch seconds, a date or an ISO 8601 time`, which does not say which date;
+  it is now `is not a date (2024-01-05), an ISO 8601 time (2024-01-05T09:30) or epoch seconds`.
 - **A database that cannot be opened says why and what to do.** A path in a folder that does not
   exist is `its folder does not exist, create it first` (it printed the path twice and DuckDB's
   `IO Error`), and a file that another process holds (`import` while `serve` runs on it) adds that

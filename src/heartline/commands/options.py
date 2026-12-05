@@ -91,7 +91,8 @@ def instant(text: str, tz: str = "UTC") -> float:
         moment = datetime.fromisoformat(text)
     except ValueError:
         raise typer.BadParameter(
-            f"{text!r} is not epoch seconds, a date or an ISO 8601 time"
+            f"{text!r} is not a date (2024-01-05), an ISO 8601 time (2024-01-05T09:30) "
+            "or epoch seconds"
         ) from None
     if moment.tzinfo is None:
         check_zone(tz)
