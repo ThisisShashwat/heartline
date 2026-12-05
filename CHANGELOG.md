@@ -34,6 +34,8 @@ checklist and says what is still undecided.
   exist is `its folder does not exist, create it first` (it printed the path twice and DuckDB's
   `IO Error`), and a file that another process holds (`import` while `serve` runs on it) adds that
   another process has it open and that stopping it is the way out.
+- **`heartline sessions` with no session to list says `no sessions`**, where it drew a table of
+  headers cut to fit the window (`hear…`, `pro…`) over no row.
 - **`heartline import` is clearer about two things.** A second import of the same file shows `-` for
   the time range of the rows it inserted (it was an empty cell), and a file in no known format says
   `error: notes.txt: cannot tell the format, pass --format with one of: ...` (it named the file twice

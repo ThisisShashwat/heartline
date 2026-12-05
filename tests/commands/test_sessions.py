@@ -202,6 +202,20 @@ def test_min_seconds_leaves_out_short_sessions_and_says_so(db):
     assert [s["session"] for s in data["sessions"]] == [0, 1]
 
 
+@pytest.mark.parametrize(
+    "args", [["--since", "2024-01-01"], ["--min-seconds", "100000"]], ids=["window", "min-seconds"]
+)
+def test_no_session_to_list_is_one_line_and_not_a_table_of_cut_headers(db, args):
+    """An empty `Listing` is drawn as Rich draws it, with a header cut to fit the window, which
+    says nothing; at 80 columns that was `hear…` and `pro…` over no row."""
+    result = sessions(db, *args)
+    assert result.exit_code == 0, result.output
+    lines = result.stdout.splitlines()
+    assert "no sessions" in lines
+    assert "…" not in result.stdout
+    assert not any("wall s" in line and "start" in line for line in lines)
+
+
 def test_times_are_shown_in_the_zone_and_a_date_is_read_in_it(db):
     # 15:00 in Kolkata is 09:30 UTC, so a window from there has the sessions at 09:31:40 and
     # 11:46:40 UTC, which Kolkata calls 15:01:40 and 17:16:40.

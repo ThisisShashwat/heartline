@@ -84,13 +84,23 @@ def _print(
     console().print(
         plain(f"subject {report.subject}, a session ends after {gap} without a heartbeat")
     )
-    names = [engine.name for engine in report.engines]
+    if kept:
+        names = [engine.name for engine in report.engines]
+        console().print(_sessions_table(names, kept[-limit:][::-1], tz))
+    else:
+        console().print(plain("no sessions"))  # a table of headers cut to fit has nothing to say
+    console().print(_engines_table(report.engines))
+    for text in _notes(report, kept, limit, min_seconds):
+        note(text)
+
+
+def _sessions_table(names: list[str], shown: list[SessionMetrics], tz: str):
     listing = table(None, "#", f"start ({tz})", "wall s", "heartbeats", nowrap=(f"start ({tz})",))
     for name in names:
         listing.add_column(f"{name} s (ratio)")
     for column in ("writes", "project", "language"):
         listing.add_column(column)
-    for session in kept[-limit:][::-1]:
+    for session in shown:
         listing.add_row(
             str(session.session),
             plain(local(session.start, tz)),
@@ -101,10 +111,7 @@ def _print(
             plain(_mix_cell(session.projects)),
             plain(_mix_cell(session.languages)),
         )
-    console().print(listing)
-    console().print(_engines_table(report.engines))
-    for text in _notes(report, kept, limit, min_seconds):
-        note(text)
+    return listing
 
 
 def _credit_cell(session: SessionMetrics, engine: str) -> str:
