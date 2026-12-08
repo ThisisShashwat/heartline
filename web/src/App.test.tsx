@@ -191,21 +191,20 @@ const DEMO = {
   requests: 0,
 };
 
-it("shows a banner above every view of the demo, with the way back to its home page", async () => {
+it("shows the way back to the demo's home page above every view of the demo, and no notice", async () => {
   render(<App api={cohortAppApi().api} tz="UTC" demo={DEMO} />);
-  const banner = screen.getByLabelText("About this demo");
-  expect(banner.textContent).toContain("Demo data, synthetic: this is not a real person's time.");
-  expect(banner.textContent).toContain("Made by heartline synth.");
+  const nav = screen.getByRole("navigation", { name: "Demo" });
+  expect(nav.textContent).toBe("Back to the demo's home page");
   const link = screen.getByRole("link", { name: "Back to the demo's home page" });
   expect(link.getAttribute("href")).toBe("../index.html");
   for (const view of ["Runs", "Cohort", "Overview"]) {
     fireEvent.click(screen.getByRole("button", { name: view }));
-    expect(screen.getByLabelText("About this demo")).toBe(banner);
+    expect(screen.getByRole("navigation", { name: "Demo" })).toBe(nav);
   }
   await screen.findByText(/timeline of alpha/);
 });
 
-it("has no banner when it is not the demo", () => {
+it("has no link to a demo home page when it is not the demo", () => {
   render(<App api={appApi().api} tz="UTC" />);
-  expect(screen.queryByLabelText("About this demo")).toBeNull();
+  expect(screen.queryByRole("navigation", { name: "Demo" })).toBeNull();
 });

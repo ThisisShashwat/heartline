@@ -11,7 +11,7 @@ accessibilityTests({
   predicted: "run-predicted",
   open: async (page, subject) => {
     await page.goto(at("dashboard/index.html"));
-    await expect(page.getByLabel("About this demo")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Back to the demo's home page" })).toBeVisible();
     await page.getByLabel(/^Subject/).selectOption(subject);
     await expect(page.locator(".chart canvas")).toBeVisible();
   },

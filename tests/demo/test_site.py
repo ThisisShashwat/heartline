@@ -158,7 +158,8 @@ def test_the_home_page_links_the_three_parts_and_five_pages_of_the_guide_and_say
         "docs/guide/flags.html",
         "docs/guide/privacy.html",
     ]
-    assert "synthetic" in page
+    assert "Demo data" not in page  # no notice above the page
+    assert "twelve invented subjects" in page  # the lead says what the data is
     assert "open-source toolkit for understanding and auditing" in page
     assert "uv run heartline synth" in page
     assert "http" not in page

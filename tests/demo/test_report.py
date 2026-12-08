@@ -1,12 +1,12 @@
-"""The demo's sample report (T100): a reviewer's report of one synthetic subject that says it is
-synthetic, links back to the demo's home page, and has no script and no fetch."""
+"""The demo's sample report (T100): a reviewer's report of one synthetic subject that links back
+to the demo's home page and has no script and no fetch."""
 
 import html
 import re
 
 import pytest
 
-from heartline.demo.report import FILE, HOME, NOTICE, SUBJECT, render_sample, write_sample
+from heartline.demo.report import FILE, HOME, SUBJECT, render_sample, write_sample
 from heartline.durations.base import EngineParams
 from heartline.report.build import build_report
 from heartline.report.html import render_html
@@ -24,10 +24,9 @@ def test_it_is_the_report_of_the_synthetic_subject(page):
     assert "<h2" in page
 
 
-def test_it_says_in_its_first_lines_that_it_is_synthetic(page):
+def test_it_has_no_demo_notice_only_the_reports_own(page):
     start = html.unescape(page[: page.index("</header>")])
-    assert "Demo data, synthetic." in start
-    assert "not a person's time" in start
+    assert "Demo data" not in start
     assert "Generated data." in start  # the report's own notice of a subject from `heartline synth`
 
 
@@ -56,7 +55,7 @@ def test_its_only_link_out_is_the_one_back_to_the_home_page(page):
 
 def test_the_report_without_the_demos_additions_has_no_link_out_at_all(database):
     with connect(database[0], read_only=True) as con:
-        plain = render_html(build_report(con, SUBJECT, EngineParams()), NOTICE)
+        plain = render_html(build_report(con, SUBJECT, EngineParams()), None)
     assert [h for h in re.findall(r'href="([^"]*)"', plain) if not h.startswith("#")] == []
 
 

@@ -78,13 +78,12 @@ button[aria-pressed="true"]:focus-visible { outline: 3px solid var(--text); outl
 .skip { position: absolute; left: -999px; top: 0; padding: 0.5rem 1rem; background: var(--text); color: var(--page); }
 .skip:focus { left: 16px; top: 8px; z-index: 2; }
 
-/* The static demo's notice, above every view (web/src/demo): data that is generated, said where nobody
-   can miss it. The orange is the second series colour, which is no more than a signal here. */
+/* The static demo's link back to its home page, above every view (web/src/demo). The orange is the
+   second series colour, which is no more than a signal here. */
 .demo-banner {
   margin: 0 0 1rem; padding: 0.5rem 0.75rem; background: var(--surface);
   border: 1px solid var(--baseline); border-left: 4px solid var(--series-2); border-radius: 4px;
 }
-.demo-banner p { margin: 0; }
 .demo-banner a { color: inherit; }
 
 .controls { display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem; }

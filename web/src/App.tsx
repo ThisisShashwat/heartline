@@ -19,7 +19,7 @@ const VIEWS = [
 
 type ViewId = (typeof VIEWS)[number]["id"];
 
-/** `demo` is given by the static demo (web/src/demo), which has a banner above every view. */
+/** `demo` is given by the static demo (web/src/demo), which has a link back to its home page above every view. */
 export function App({ api, tz, demo }: { api: Api; tz: string; demo?: DemoMeta }) {
   const [view, setView] = useState<ViewId>("overview");
   // The cohort view reads every subject, about half a second each, so it is not asked for until
@@ -41,7 +41,7 @@ export function App({ api, tz, demo }: { api: Api; tz: string; demo?: DemoMeta }
       <a className="skip" href="#content">
         Skip to the view
       </a>
-      {demo && <DemoBanner meta={demo} />}
+      {demo && <DemoBanner />}
       <h1>heartline</h1>
       <nav aria-label="Views">
         {VIEWS.map((v) => (

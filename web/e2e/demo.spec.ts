@@ -1,16 +1,15 @@
-/* The dashboard of the static demo, opened from `file://`: every view has data and the banner, and a
+/* The dashboard of the static demo, opened from `file://`: every view has data and the link home, and a
    request the snapshot lacks is a console error, which fails the test (fixtures.ts). */
 import { type Page, expect } from "@playwright/test";
 import { test } from "./fixtures";
 import { at } from "./site";
 
 const SHOTS = "e2e-output/shots";
-const BANNER = "Demo data, synthetic: this is not a real person's time.";
-const banner = (page: Page) => page.getByLabel("About this demo");
+const home = (page: Page) => page.getByRole("link", { name: "Back to the demo's home page" });
 
 async function open(page: Page) {
   await page.goto(at("dashboard/index.html"));
-  await expect(banner(page)).toContainText(BANNER);
+  await expect(home(page)).toBeVisible();
   await expect(page.locator(".chart canvas")).toBeVisible();
 }
 
@@ -74,7 +73,7 @@ test("the runs view has rows for the observed and predicted subjects the snapsho
   await showView(page, "Runs");
   await page.getByLabel(/^Observed subject/).selectOption("run-observed");
   await page.getByLabel(/^Predicted subject/).selectOption("run-predicted");
-  await expect(banner(page)).toContainText(BANNER);
+  await expect(home(page)).toBeVisible();
   const perRun = page.locator("table", { hasText: "Precision" });
   await expect(perRun.locator("tbody tr")).toHaveCount(3);
   await page.screenshot({ path: `${SHOTS}/demo-runs.png`, fullPage: true });
@@ -83,7 +82,7 @@ test("the runs view has rows for the observed and predicted subjects the snapsho
 test("the cohort has a row for every subject, who stands out and the flag evidence", async ({ page }) => {
   await open(page);
   await showView(page, "Cohort");
-  await expect(banner(page)).toContainText(BANNER);
+  await expect(home(page)).toBeVisible();
   await expect(page.getByRole("button", { name: /^Open the overview of / })).toHaveCount(14);
   await expect(page.getByRole("heading", { name: "Who stands out" })).toBeVisible();
   const heads = page.locator("th[scope=col] button.sort");
