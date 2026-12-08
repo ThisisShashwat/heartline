@@ -2,7 +2,8 @@
 
 A site with no server behind it: the dashboard, a sample report and this documentation, over
 **synthetic data** that nothing real went into. It opens from disk (`file://`) or from any static
-host, GitHub Pages included. Every page of it says the data is synthetic.
+host, GitHub Pages included. The home page says its subjects are invented and the sample report
+says its data is generated; no page has a notice above it.
 
 This page says how it is made. Build it with `uv run heartline demo build` and open
 `build/demo/index.html`.
@@ -11,7 +12,7 @@ This page says how it is made. Build it with `uv run heartline demo build` and o
 
 ```text
 build/demo/
-  index.html          the home page: the banner, what heartline is, a two-minute tour that links each
+  index.html          the home page: what heartline is, a two-minute tour that links each
                       of the three below (and five pages of the guide), and a quickstart
   report.html         the sample report (relative link back to index.html)
   dashboard/          index.html, one script in assets/, and demo-data.js, the snapshot
@@ -126,8 +127,7 @@ subjects, and a request the dashboard makes that is not in it is answered with a
 ## The dashboard
 
 `npm run build:demo` builds the dashboard to read the snapshot in place of `/api`, as one classic
-script that opens from `file://`; every view has the banner "Demo data, synthetic: this is not a
-real person's time". How, and the one thing that differs from a server (a zoomed window of a subject
+script that opens from `file://`; every view has a link back to the demo's home page. How, and the one thing that differs from a server (a zoomed window of a subject
 with more than 5,000 heartbeats stays in buckets), is in [web.md](web.md#the-demo-build-t099).
 
 ## The sample report
@@ -136,10 +136,11 @@ with more than 5,000 heartbeats stays in buckets), is in [web.md](web.md#the-dem
 `autonomous-1`, the synthetic subject whose flags have evidence (`ai_coding_only_time`,
 `sparse_prompts`, `agent_tool_only` and, over the demo's three days, `unbroken_agent_session` and
 `round_the_clock_days`), in the report's two groups: "Signs that nobody was attending" and "What produced
-these heartbeats". It is the report `heartline report` writes, with two additions: a notice in front, "Demo data, synthetic",
-and a link back to `index.html`, the demo's home page, which sits beside it. The report itself keeps
+these heartbeats". It is the report `heartline report` writes (which says that its data is generated, as it does for
+any input from `heartline synth`), with one addition: a link back to `index.html`, the demo's home
+page, which sits beside it. The report itself keeps
 what every report has, no script and no fetch, and `tests/demo/test_report.py` holds that, that the
-link is the only one that leaves the page, and that it says in its first lines that it is synthetic.
+link is the only one that leaves the page, and that the demo adds no notice in front.
 
 ## Testing the snapshot
 
@@ -171,7 +172,7 @@ in both themes, widths of 1,280 and 390 px, the keyboard, the names; docs/web.md
 page, the sample report and five pages of the documentation, in both themes at both widths. The others:
 the home page and its links, the
 documentation's home page and another page, the sample report's headline and its link back, and each
-view of the dashboard (overview, runs, cohort) with data and the banner. Each test records every
+view of the dashboard (overview, runs, cohort) with data and the link back home. Each test records every
 request the page makes and fails when one is not to a file, and fails on any script error or
 console error, which is what a request the snapshot lacks is. A test deletes no key and breaks
 nothing of the real build: it copies the built site, renames one key of the copy's snapshot, and

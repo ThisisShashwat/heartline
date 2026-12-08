@@ -8,6 +8,10 @@ checklist and says what is still undecided.
 
 ### Changed
 
+- **The demo has no notice above its pages.** The home page, every view of the dashboard and the
+  sample report no longer open with "Demo data, synthetic". The home page still says its subjects
+  are invented, the report still says its data is generated (as `heartline report` does for any
+  input from `heartline synth`), and the link back to the home page stays (`docs/demo.md`).
 - **A table never cuts a value to fit the window.** At 80 columns, the default of macOS Terminal and
   most Linux terminals and what is used when output goes to a file, `sessions`, `durations compare`,
   `gaps`, `inspect head` and `cohort table` printed `2024…` for a time and `(0.8…` for a ratio. A table
